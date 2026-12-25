@@ -7,7 +7,11 @@ import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +22,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +49,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.cycleoffline.data.BackupCodec
 import app.cycleoffline.data.BackupCrypto
 import app.cycleoffline.data.PinStore
@@ -66,6 +87,8 @@ fun Settings.toBackupMap(): Map<String, String> = mapOf(
     "remindFertile" to remindFertile.toString(),
     "remindDaily" to remindDaily.toString(),
     "reminderHour" to reminderHour.toString(),
+    "userName" to userName,
+    "unitsMetric" to unitsMetric.toString(),
 )
 
 fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
@@ -83,6 +106,8 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     remindFertile = m["remindFertile"]?.toBooleanStrictOrNull() ?: remindFertile,
     remindDaily = m["remindDaily"]?.toBooleanStrictOrNull() ?: remindDaily,
     reminderHour = m["reminderHour"]?.toIntOrNull() ?: reminderHour,
+    userName = m["userName"] ?: userName,
+    unitsMetric = m["unitsMetric"]?.toBooleanStrictOrNull() ?: unitsMetric,
 )
 
 @Composable
@@ -151,138 +176,307 @@ fun ProfileScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    var expandedRow by remember { mutableStateOf<String?>(null) }
+    var nameDialog by remember { mutableStateOf(false) }
+    var deleteDialog by remember { mutableStateOf(false) }
+    fun toggleRow(row: String) { expandedRow = if (expandedRow == row) null else row }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         item {
-            Spacer(Modifier.height(18.dp))
-            Text("Profile", style = MaterialTheme.typography.headlineMedium)
-            SectionCard("My goal") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Mode.values().forEach { m ->
-                        FilterChip(selected = settings.mode == m,
-                            onClick = { onSettings(settings.copy(mode = m)) },
-                            label = { Text(if (m == Mode.TTC) "TTC" else m.label) })
-                    }
-                }
-                if (settings.mode == Mode.PREGNANCY) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("Due date: ${settings.dueEpochDay?.let { LocalDate.ofEpochDay(it).format(dateFmt) } ?: "sample (24w3d)"}")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            onSettings(settings.copy(dueEpochDay =
-                                PregnancyMath.dueDateFromWeeksPregnant(12, 0).toEpochDay()))
-                        }) { Text("Set 12 weeks") }
-                        OutlinedButton(onClick = {
-                            onSettings(settings.copy(dueEpochDay =
-                                PregnancyMath.dueDateFromWeeksPregnant(30, 0).toEpochDay()))
-                        }) { Text("Set 30 weeks") }
-                    }
-                }
-            }
-            SectionCard("Cycle settings") {
-                Text("Cycle length: ${settings.cycleLength} days")
-                Slider(settings.cycleLength.toFloat(),
-                    { onSettings(settings.copy(cycleLength = it.toInt())) }, valueRange = 21f..40f, steps = 18)
-                Text("Period length: ${settings.periodLength} days")
-                Slider(settings.periodLength.toFloat(),
-                    { onSettings(settings.copy(periodLength = it.toInt())) }, valueRange = 2f..10f, steps = 7)
-                Text("Luteal phase: ${settings.lutealLength} days")
-                Slider(settings.lutealLength.toFloat(),
-                    { onSettings(settings.copy(lutealLength = it.toInt())) }, valueRange = 9f..18f, steps = 8)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(settings.smartCalculate, { onSettings(settings.copy(smartCalculate = it)) })
-                    Spacer(Modifier.size(10.dp))
-                    Text("Smart-calculate from my history (ignores irregular cycles)")
-                }
-            }
-            SectionCard("Reminders") {
-                Text(
-                    "Scheduled on this phone only — no account, no cloud, discreet wording.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                ReminderToggle("Period ahead (2 days before)", settings.remindPeriod) {
-                    onSettings(settings.copy(remindPeriod = it))
-                }
-                ReminderToggle("Fertile window starts", settings.remindFertile) {
-                    onSettings(settings.copy(remindFertile = it))
-                }
-                ReminderToggle("Daily insight", settings.remindDaily) {
-                    onSettings(settings.copy(remindDaily = it))
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Reminder time: ${"%02d:00".format(settings.reminderHour)}")
-                Slider(settings.reminderHour.toFloat(),
-                    { onSettings(settings.copy(reminderHour = it.toInt())) },
-                    valueRange = 5f..22f, steps = 16)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            message = "Notifications are allowed on this Android version."
-                        }
-                    }) { Text("Allow notifications") }
-                    if (!ReminderScheduler.canScheduleExact(context)) {
-                        OutlinedButton(onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                context.startActivity(
-                                    Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                        .setData(Uri.parse("package:${context.packageName}"))
-                                )
-                            }
-                        }) { Text("Allow exact alarms") }
-                    }
-                }
-                if (!ReminderScheduler.canScheduleExact(context)) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Exact alarms aren't granted yet, so reminders may arrive a little late.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
+            Spacer(Modifier.height(20.dp))
+            SelvaneHeader(settings, onSettingsMode(settings, onSettings), {})
+            Spacer(Modifier.height(26.dp))
+            Text("Profile", fontFamily = FontFamily.Serif, fontSize = 42.sp)
+            Spacer(Modifier.height(20.dp))
+            // Identity card
+            Card(
+                Modifier.fillMaxWidth().clickable { nameDialog = true },
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Box(
+                    Modifier.background(
+                        Brush.radialGradient(
+                            listOf(Brand.PlumDeep, MaterialTheme.colorScheme.surface),
+                            center = Offset(900f, 60f), radius = 620f,
+                        )
                     )
+                ) {
+                    Column(Modifier.padding(24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AvatarDisc(settings.userName, size = 76)
+                            Spacer(Modifier.size(18.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    settings.userName.ifBlank { "Your name" },
+                                    fontFamily = FontFamily.Serif, fontSize = 30.sp,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(modeLongLabel(settings.mode),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                            }
+                            MoonDots()
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(Brand.PlumInk.copy(alpha = 0.55f))
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(Icons.Filled.Lock, contentDescription = null,
+                                tint = Brand.RoseGold, modifier = Modifier.size(17.dp))
+                            Text("Offline vault active", color = Brand.Apricot,
+                                fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text("Tap to edit your name — it never leaves this phone.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
                 }
             }
-            SectionCard("App lock") {
-                Text(
-                    if (pinSet) "PIN lock is on. Selvane asks for your PIN when it opens."
-                    else "Optional PIN lock for when Selvane opens. Only a salted hash is stored.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = { pinDialog = true }) {
-                    Text(if (pinSet) "Change or remove PIN" else "Set a PIN")
+            Spacer(Modifier.height(18.dp))
+            // Cycle & preferences
+            PlumCard {
+                Text("Cycle & preferences",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                SettingsRow("Tracking mode", modePillLabel(settings.mode)) { toggleRow("mode") }
+                if (expandedRow == "mode") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 14.dp)) {
+                        Mode.values().forEach { m ->
+                            FilterChip(selected = settings.mode == m,
+                                onClick = { onSettings(settings.copy(mode = m)) },
+                                label = { Text(if (m == Mode.TTC) "TTC" else m.label) })
+                        }
+                    }
+                    if (settings.mode == Mode.PREGNANCY) {
+                        Text("Due date: ${settings.dueEpochDay?.let { LocalDate.ofEpochDay(it).format(dateFmt) } ?: "sample (24w3d)"}",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(vertical = 10.dp)) {
+                            OutlinedButton(onClick = {
+                                onSettings(settings.copy(dueEpochDay =
+                                    PregnancyMath.dueDateFromWeeksPregnant(12, 0).toEpochDay()))
+                            }) { Text("Set 12 weeks") }
+                            OutlinedButton(onClick = {
+                                onSettings(settings.copy(dueEpochDay =
+                                    PregnancyMath.dueDateFromWeeksPregnant(30, 0).toEpochDay()))
+                            }) { Text("Set 30 weeks") }
+                        }
+                    }
                 }
-            }
-            SectionCard("Appearance") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                DividerLine()
+                SettingsRow("Cycle length", "${settings.cycleLength} days") { toggleRow("cycle") }
+                if (expandedRow == "cycle") {
+                    Slider(settings.cycleLength.toFloat(),
+                        { onSettings(settings.copy(cycleLength = it.toInt())) },
+                        valueRange = 21f..40f, steps = 18)
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 12.dp)) {
+                        Switch(settings.smartCalculate, { onSettings(settings.copy(smartCalculate = it)) })
+                        Spacer(Modifier.size(10.dp))
+                        Text("Smart-calculate from my history (ignores irregular cycles)",
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                DividerLine()
+                SettingsRow("Period length", "${settings.periodLength} days") { toggleRow("period") }
+                if (expandedRow == "period") {
+                    Slider(settings.periodLength.toFloat(),
+                        { onSettings(settings.copy(periodLength = it.toInt())) },
+                        valueRange = 2f..10f, steps = 7)
+                }
+                DividerLine()
+                SettingsRow("Luteal phase", "${settings.lutealLength} days") { toggleRow("luteal") }
+                if (expandedRow == "luteal") {
+                    Slider(settings.lutealLength.toFloat(),
+                        { onSettings(settings.copy(lutealLength = it.toInt())) },
+                        valueRange = 9f..18f, steps = 8)
+                }
+                DividerLine()
+                val anyReminder = settings.remindPeriod || settings.remindFertile || settings.remindDaily
+                SettingsRow(
+                    "Reminders",
+                    if (anyReminder) "On · ${"%d:00 %s".format(
+                        if (settings.reminderHour % 12 == 0) 12 else settings.reminderHour % 12,
+                        if (settings.reminderHour < 12) "AM" else "PM")}" else "Off",
+                ) { toggleRow("reminders") }
+                if (expandedRow == "reminders") {
+                    Column(Modifier.padding(bottom = 14.dp)) {
+                        Text("Scheduled on this phone only — no account, no cloud, discreet wording.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(8.dp))
+                        ReminderToggle("Period ahead (2 days before)", settings.remindPeriod) {
+                            onSettings(settings.copy(remindPeriod = it))
+                        }
+                        ReminderToggle("Fertile window starts", settings.remindFertile) {
+                            onSettings(settings.copy(remindFertile = it))
+                        }
+                        ReminderToggle("Daily insight", settings.remindDaily) {
+                            onSettings(settings.copy(remindDaily = it))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("Reminder time: ${"%02d:00".format(settings.reminderHour)}")
+                        Slider(settings.reminderHour.toFloat(),
+                            { onSettings(settings.copy(reminderHour = it.toInt())) },
+                            valueRange = 5f..22f, steps = 16)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    message = "Notifications are allowed on this Android version."
+                                }
+                            }) { Text("Allow notifications") }
+                            if (!ReminderScheduler.canScheduleExact(context)) {
+                                OutlinedButton(onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        context.startActivity(
+                                            Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                                .setData(Uri.parse("package:${context.packageName}"))
+                                        )
+                                    }
+                                }) { Text("Allow exact alarms") }
+                            }
+                        }
+                        if (!ReminderScheduler.canScheduleExact(context)) {
+                            Spacer(Modifier.height(6.dp))
+                            Text("Exact alarms aren't granted yet, so reminders may arrive a little late.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                DividerLine()
+                SettingsRow("Units", if (settings.unitsMetric) "kg, cm" else "lb, in") {
+                    onSettings(settings.copy(unitsMetric = !settings.unitsMetric))
+                }
+                DividerLine()
+                SettingsRow("Moonphase Plum dark theme", trailing = {
                     Switch(settings.darkTheme, { onSettings(settings.copy(darkTheme = it)) })
-                    Spacer(Modifier.size(10.dp))
-                    Text("Moonphase Plum dark theme")
+                })
+            }
+            Spacer(Modifier.height(18.dp))
+            // Privacy centre
+            Card(
+                Modifier.fillMaxWidth()
+                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(24.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Privacy centre", fontFamily = FontFamily.Serif, fontSize = 27.sp,
+                            modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.Lock, contentDescription = null,
+                            tint = Brand.RoseGold, modifier = Modifier.size(26.dp))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    PrivacyCheck("No internet permission")
+                    PrivacyCheck("No account or cloud sync")
+                    PrivacyCheck("No ads or analytics")
+                    PrivacyCheck("Data stored only on this phone")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Predictions are estimates, not medical advice or contraception.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            SectionCard("Privacy centre") {
-                Text("• No internet permission — this app cannot send your data anywhere.\n" +
-                    "• No account, no ads, no analytics, no trackers.\n" +
-                    "• All logs live in a local database on this phone.\n" +
-                    "• Backups are encrypted with your password (AES-GCM) to a file you choose.\n" +
-                    "• Predictions are estimates, not medical advice or contraception.")
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { exportDialog = true }) { Text("Export backup") }
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import backup") }
-                }
+            Spacer(Modifier.height(18.dp))
+            // Data actions
+            PlumCard {
+                SettingsRow("Export my data", onClick = { exportDialog = true }, trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50)).background(Brand.PlumDeep)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text("(encrypted file)", color = Brand.Apricot, fontSize = 13.sp)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                })
+                DividerLine()
+                SettingsRow("Import data") { importLauncher.launch(arrayOf("*/*")) }
+                DividerLine()
+                SettingsRow("PIN lock", trailing = {
+                    Switch(checked = pinSet, onCheckedChange = { pinDialog = true })
+                })
+                DividerLine()
+                SettingsRow("Delete everything", labelColor = Brand.RoseGold,
+                    onClick = { deleteDialog = true }, trailing = {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete everything",
+                            tint = Brand.RoseGold, modifier = Modifier.size(20.dp))
+                    })
             }
-            SectionCard("About") {
-                Text("${Brand.AppName} 0.2.0 — ${Brand.Tagline}\n" +
-                    "Reminders are scheduled locally on this device. " +
-                    "Content is original and bundled; nothing is downloaded.")
-            }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(26.dp))
+            Text(
+                "Selvane · works fully offline",
+                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${Brand.AppName} 0.3.0 — ${Brand.Tagline}",
+                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(28.dp))
         }
     }
 
+    if (nameDialog) {
+        var draft by remember { mutableStateOf(settings.userName) }
+        AlertDialog(
+            onDismissRequest = { nameDialog = false },
+            title = { Text("Your name") },
+            text = {
+                Column {
+                    Text("Used only for greetings on this phone.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(draft, { draft = it.take(30) },
+                        label = { Text("Name") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSettings(settings.copy(userName = draft.trim())); nameDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { nameDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (deleteDialog) {
+        AlertDialog(
+            onDismissRequest = { deleteDialog = false },
+            title = { Text("Delete everything?") },
+            text = {
+                Text("This permanently deletes all logs, letters, habits and saved items on this phone, " +
+                    "and returns Selvane to first-run. Encrypted backups you exported are not touched. " +
+                    "This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteDialog = false
+                    scope.launch {
+                        repo.deleteAllData()
+                        pinStore.clearPin(); pinSet = false
+                        onSettings(Settings(onboarded = false, darkTheme = settings.darkTheme))
+                        message = "Everything was deleted from this phone."
+                    }
+                }) { Text("Delete everything", color = Brand.RoseGold) }
+            },
+            dismissButton = { TextButton(onClick = { deleteDialog = false }) { Text("Keep my data") } },
+        )
+    }
     if (pinDialog) {
         PinManageDialog(
             pinSet = pinSet,
@@ -488,4 +682,27 @@ private fun PinManageDialog(
             }
         },
     )
+}
+
+
+private fun onSettingsMode(settings: Settings, onSettings: (Settings) -> Unit): (Mode) -> Unit =
+    { mode -> onSettings(settings.copy(mode = mode)) }
+
+@Composable
+private fun DividerLine() {
+    Box(Modifier.fillMaxWidth().height(1.dp)
+        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
+}
+
+@Composable
+private fun PrivacyCheck(text: String) {
+    Row(
+        Modifier.padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Filled.CheckCircle, contentDescription = null,
+            tint = Brand.RoseGold, modifier = Modifier.size(24.dp))
+        Text(text, fontSize = 16.sp)
+    }
 }

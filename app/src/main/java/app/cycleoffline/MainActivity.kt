@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
             remindFertile = p.getBoolean("remindFertile", false),
             remindDaily = p.getBoolean("remindDaily", false),
             reminderHour = p.getInt("reminderHour", 9),
+            userName = p.getString("userName", "") ?: "",
+            unitsMetric = p.getBoolean("unitsMetric", true),
         )
     }
 
@@ -106,6 +108,8 @@ class MainActivity : ComponentActivity() {
             .putBoolean("remindFertile", s.remindFertile)
             .putBoolean("remindDaily", s.remindDaily)
             .putInt("reminderHour", s.reminderHour)
+            .putString("userName", s.userName)
+            .putBoolean("unitsMetric", s.unitsMetric)
             .apply()
     }
 }

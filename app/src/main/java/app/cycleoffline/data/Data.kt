@@ -275,8 +275,8 @@ class Repository(private val db: AppDatabase) {
             db.periodDao().insertLog(PeriodLogEntity(date.plusDays(i.toLong()).toEpochDay(), flow = "medium"))
         }
     }
-    suspend fun saveSymptoms(date: LocalDate, symptoms: Set<String>, note: String?, water: Int) =
-        db.symptomDao().upsert(SymptomLogEntity(date.toEpochDay(), symptoms.joinToString(","), note, water))
+    suspend fun saveSymptoms(date: LocalDate, symptoms: Set<String>, note: String?, water: Int, sleepHours: Float? = null) =
+        db.symptomDao().upsert(SymptomLogEntity(date.toEpochDay(), symptoms.joinToString(","), note, water, sleepHours))
     suspend fun saveWeight(date: LocalDate, kg: Double, week: Int?) =
         db.weightDao().upsert(WeightLogEntity(date.toEpochDay(), kg, week))
     suspend fun startKickSession(date: LocalDate): Long =
@@ -339,6 +339,16 @@ class Repository(private val db: AppDatabase) {
         if (data.articleState.isNotEmpty()) db.contentDao().insertArticles(data.articleState)
         if (data.babyNameFavorites.isNotEmpty()) db.contentDao().insertBabyNames(data.babyNameFavorites)
         if (data.storiesSaved.isNotEmpty()) db.contentDao().insertStories(data.storiesSaved)
+    }
+
+    /** Delete every user record (Profile > Delete everything). Settings/PIN handled by caller. */
+    suspend fun deleteAllData() {
+        db.periodDao().clearLogs(); db.periodDao().clearCycles()
+        db.symptomDao().clear(); db.weightDao().clear(); db.kickDao().clear()
+        db.letterDao().clear(); db.todoDao().clear()
+        db.habitDao().clearHistoryAll(); db.habitDao().clearTasks()
+        db.contentDao().clearAffirmations(); db.contentDao().clearArticles()
+        db.contentDao().clearBabyNames(); db.contentDao().clearStories()
     }
 
     /** Demo seed so first launch shows a living app. All content original. */

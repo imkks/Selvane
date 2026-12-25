@@ -21,6 +21,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +75,7 @@ fun HomeScreen(
     onLog: () -> Unit,
     onWellbeing: () -> Unit,
     onCalendar: () -> Unit,
+    onProfile: () -> Unit,
     onPeriodStarted: () -> Unit,
 ) {
     val today = LocalDate.now()
@@ -78,38 +88,23 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            SelvaneHeader(settings, onMode, onProfile)
+            Spacer(Modifier.height(26.dp))
+            if (settings.mode != Mode.PREGNANCY) {
                 Text(
-                    Brand.AppName,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 30.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    greeting + if (settings.userName.isNotBlank()) ", ${settings.userName}" else "",
+                    style = MaterialTheme.typography.headlineLarge,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Mode.values().forEach { m ->
-                        FilterChip(
-                            selected = settings.mode == m,
-                            onClick = { onMode(m) },
-                            label = { Text(if (m == Mode.TTC) "TTC" else m.label, fontSize = 12.sp) },
-                        )
-                    }
-                }
+                Text(
+                    today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
-            Spacer(Modifier.height(22.dp))
-            Text(greeting, style = MaterialTheme.typography.headlineLarge)
-            Text(
-                today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
             Spacer(Modifier.height(8.dp))
         }
         if (settings.mode == Mode.PREGNANCY) {
-            item { PregnancyHome(gestational, dueDate, repo) }
+            item { PregnancyHome(settings, gestational, dueDate, repo, onProfile) }
         } else {
             item {
                 OrbitalRing(settings, prediction)
@@ -136,6 +131,7 @@ fun HomeScreen(
                     InfoCard(
                         title = "Fertile window",
                         value = "${prediction.fertileStart.format(shortFmt)} – ${prediction.fertileEnd.format(shortFmt)}",
+                        valueSize = 22,
                         sub = "peak ${prediction.ovulationDay.format(shortFmt)}",
                         subColor = Brand.Violet,
                         modifier = Modifier.weight(1f),
@@ -165,10 +161,18 @@ fun HomeScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(insightTitle(prediction.phase), style = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.height(10.dp))
+                    var insightExpanded by remember { mutableStateOf(false) }
                     Text(
                         Content.dailyInsight(prediction.phase.name, settings.mode.key),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
+                        maxLines = if (insightExpanded) Int.MAX_VALUE else 2,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (insightExpanded) "Read less" else "Read more",
+                        color = Brand.RoseGold, fontWeight = FontWeight.Medium, fontSize = 15.sp,
+                        modifier = Modifier.clickable { insightExpanded = !insightExpanded },
                     )
                 }
             }
@@ -201,17 +205,13 @@ fun HomeScreen(
             Text("Your tools", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ToolTile("▦", "Calendar", Brand.RoseGold, Modifier.weight(1f), onCalendar)
-                ToolTile("✓", "Habits", Brand.Violet, Modifier.weight(1f), onWellbeing)
-                ToolTile("≈", "Breath", Brand.Apricot, Modifier.weight(1f), onWellbeing)
-                ToolTile("✦", "Affirmations", Brand.RoseSoft, Modifier.weight(1f), onWellbeing)
+                ToolTile(Icons.Filled.DateRange, "Calendar", Brand.RoseGold, Modifier.weight(1f), onCalendar)
+                ToolTile(Icons.Filled.CheckCircle, "Habits", Brand.Violet, Modifier.weight(1f), onWellbeing)
+                ToolTile(null, "Breath", Brand.Apricot, Modifier.weight(1f), onWellbeing)
+                ToolTile(Icons.Filled.Star, "Affirmations", Brand.RoseSoft, Modifier.weight(1f), onWellbeing)
             }
             Spacer(Modifier.height(22.dp))
-            Text(
-                "🔒  Everything stays on your phone. No account, no cloud.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            PrivacyNote()
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -240,6 +240,7 @@ private fun LegendDot(color: androidx.compose.ui.graphics.Color, label: String) 
 private fun InfoCard(
     title: String, value: String, sub: String,
     subColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier,
+    valueSize: Int = 27,
 ) {
     Card(
         modifier,
@@ -250,7 +251,7 @@ private fun InfoCard(
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(26.dp))
-            Text(value, fontFamily = FontFamily.Serif, fontSize = 27.sp, lineHeight = 32.sp)
+            Text(value, fontFamily = FontFamily.Serif, fontSize = valueSize.sp, lineHeight = (valueSize + 5).sp, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(6.dp))
             Text(sub, color = subColor, style = MaterialTheme.typography.bodyMedium)
         }
@@ -259,7 +260,7 @@ private fun InfoCard(
 
 @Composable
 private fun ToolTile(
-    glyph: String, label: String, color: androidx.compose.ui.graphics.Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     Card(
@@ -271,7 +272,11 @@ private fun ToolTile(
             Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(glyph, color = color, fontSize = 24.sp)
+            if (icon != null) {
+                Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(26.dp))
+            } else {
+                Text("≈", color = color, fontSize = 26.sp) // breath waves
+            }
             Spacer(Modifier.height(8.dp))
             Text(label, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1)
         }

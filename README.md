@@ -24,6 +24,13 @@ Debug APK: `~/workspace/your_files/Selvane-debug.apk`.
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
 
+## Native parity (v0.3.0)
+All 8 approved Stitch screens rebuilt natively (first-run, Home, Calendar,
+Log symptoms, Pregnancy Home, Discover, Wellbeing, Profile & Privacy).
+Per-screen gap report: [PARITY.md](PARITY.md). Shared parity components in
+`ui/Components.kt`; sleep/weight logging, ambient noise, delete-everything,
+name + units settings added in this pass.
+
 ## Design — Selvane Moonphase Plum
 Plum-ink `#17101F`, raised plum `#241830`, rose-gold `#C98A7D`, muted violet
 `#9B7EB8`, apricot `#E8C4A0`, ivory `#F3EBE3`. Serif headlines, pill shapes,
