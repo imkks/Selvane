@@ -1,0 +1,104 @@
+# Selvane — Moonphase Plum · offline period / TTC / pregnancy tracker
+
+Original native Android app built from the Femin offline feature structure
+(`~/workspace/your_files/femin-offline-full-feature-list.md`). No Femin code, text,
+images or branding are used; all content here is original placeholder content.
+Name + design picked by Keshav 26 Dec 2026 from the Stitch directions in
+`~/workspace/femin-offline-design/` (project 418814856470205613).
+
+**Offline by construction:** the manifest declares **no `INTERNET` permission**
+(verified in the built APK — only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
+`RECEIVE_BOOT_COMPLETED`). No account, ads, analytics or trackers. All data lives
+in a local Room database; settings in SharedPreferences; the optional PIN hash
+in DataStore.
+
+## Build
+```bash
+./build.sh :core:health:test :app:testDebugUnitTest :app:assembleDebug
+```
+`build.sh` carries the Muse-VM Gradle recipe (IPv6 daemon IPC, proxy props,
+egress-CA truststore) adapted from Homefolio. Toolchain: AGP 8.7.3, Kotlin 2.1.0,
+Compose BOM 2025.01.00, Room 2.6.1, JDK 17, compileSdk/targetSdk 35, minSdk 26.
+
+Debug APK: `~/workspace/your_files/Selvane-debug.apk`.
+Package id is still `app.cycleoffline` (rename before release if desired);
+the app label/wordmark is **Selvane**.
+
+## Design — Selvane Moonphase Plum
+Plum-ink `#17101F`, raised plum `#241830`, rose-gold `#C98A7D`, muted violet
+`#9B7EB8`, apricot `#E8C4A0`, ivory `#F3EBE3`. Serif headlines, pill shapes,
+orbital moon-phase ring (rose period arc, violet fertile arc, apricot today
+moon + phase dots, legend). Dark plum is the primary look; light mode is a
+coherent ivory variant. Tokens live in `ui/Theme.kt`; Home in `ui/Home.kt`.
+Adaptive icon: crescent moon + orbit ring/dot on plum
+(`res/drawable/ic_launcher_foreground.xml`).
+
+## Architecture
+- `:core:health` — pure-Kotlin, unit-tested (9 tests): cycle prediction
+  (next period, ovulation = next period − luteal length, fertile window, phases,
+  conception level, smart-calculate with irregular-cycle exclusion, calendar
+  day classification), pregnancy maths (due date from LMP / weeks, gestational
+  age, trimester, size comparisons), BMI + healthy weight-gain bands.
+- `:app` — Compose Material3 shell, Room database (13 entities: period logs/cycles,
+  symptom logs, weight, kick sessions, letters, mom to-dos, habits + history,
+  affirmation/article state, baby-name favourites, saved stories), repository
+  with demo seed, original bundled content (`data/Content.kt`).
+- `reminders/` — local exact-alarm reminders + boot reschedule.
+- `data/Backup.kt` — encrypted backup codec/crypto + PIN hashing (unit-tested).
+- `data/PinStore.kt` — DataStore-backed PIN hash storage.
+
+## Implemented
+- Onboarding (mode choice, last-period offset, sample-data path), Selvane wordmark
+- Bottom nav: Home / Calendar / Discover / Profile; mode switch
+  Period ⇄ Trying to conceive ⇄ Pregnancy
+- Home (Selvane design): greeting, orbital moon-phase ring + legend,
+  next-period / fertile-window cards, insight card, rose log CTA + Mood/Flow/Sleep
+  chips, tool tiles (Calendar/Habits/Breath/Affirmations), privacy note,
+  conception level in TTC mode, period-started
+- Calendar: month grid with period/fertile/ovulation markers, symptom dots,
+  day detail, My Cycles history, smart cycle length
+- Symptom logging sheet: searchable, 6 original categories, water, note — persisted
+- Pregnancy home: week/trimester, due-date countdown ring, size comparison,
+  baby/mom/tip week card, kick counter, weight tracker with BMI gain band,
+  to-do list (preset + custom), baby names with favourites, letters to baby
+- Discover: original articles with category/mode filtering, read + save state
+- Wellbeing: affirmations with likes, guided breath training (4-4-6),
+  habit tracker with completions, yoga entry
+- **Local reminders** (Profile toggles + reminder hour): period-ahead
+  (2 days before), fertile-window start, daily insight. Exact alarms when
+  granted (`SCHEDULE_EXACT_ALARM`), inexact fallback, notification-permission
+  priming + exact-alarm settings shortcut, `AlarmReceiver` posts discreet
+  notifications, `BootCompletedReceiver` reschedules after reboot/update.
+  No FCM, no network.
+- **PIN lock** (optional): set/change/remove in Profile, salted PBKDF2 hash in
+  DataStore (PIN never stored), lock screen on cold start in Selvane style.
+- **Encrypted export/import**: password-based (≥8 chars) AES-256-GCM with
+  PBKDF2-HMAC-SHA256 (210k iterations, random salt/IV), via the system file
+  picker (create/open document). Import replaces current data + settings.
+  Round-trip, wrong-password and PIN-hash behaviour are unit-tested
+  (`app/src/test/.../BackupTest.kt`, 5 tests).
+- Demo seed data so first launch is alive; state survives restart (Room + prefs)
+
+### Backup file format (v1)
+```
+SELVANE-BACKUP-1
+kdf=PBKDF2WithHmacSHA256 iterations=210000 salt=<base64> iv=<base64>
+cipher=AES/GCM/NoPadding
+<base64 ciphertext>
+```
+Plaintext payload: `SELVANE-DATA-1` header, then tab-separated records
+(`setting`, `period_log`, `period_cycle`, `symptom_log`, `weight_log`, `kick`,
+`letter`, `todo`, `habit`, `habit_history`, `affirmation`, `article`,
+`baby_name`, `story`); free-text fields are Base64 so notes/letters survive
+verbatim. Default filename `selvane-backup-<date>.selvane`. The password never
+leaves the device; without it the file cannot be opened (GCM authentication
+fails on a wrong password or tampering).
+
+## Next
+1. Full Stitch screen set parity (onboarding, calendar, log, pregnancy, discover,
+   profile) + rename package id before release
+2. Content packs: full article set, week cards 1–46, affirmations, baby-name
+   dataset, illustrated yoga — all original/commissioned
+3. Scripted consult decision-tree (original Q&A), stories viewer, baby-size viewer
+4. Biometric unlock option, discreet notification wording options, widgets
+5. Release signing, Play listing, privacy policy (easy: no data collected)

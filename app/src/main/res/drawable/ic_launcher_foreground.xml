@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Orbital ring -->
+    <path android:strokeColor="#C98A7D" android:strokeWidth="2.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,20 a34,34 0 1,0 0.001,0" />
+    <!-- Crescent moon (outer circle minus offset circle, even-odd) -->
+    <path android:fillColor="#E8C4A0" android:fillType="evenOdd"
+        android:pathData="M54,34 a20,20 0 1,0 0.001,0 M63,38 a16,16 0 1,0 0.001,0" />
+    <!-- Orbit dot -->
+    <path android:fillColor="#9B7EB8"
+        android:pathData="M84,34 a4.5,4.5 0 1,0 0.001,0" />
+    <path android:fillColor="#C98A7D"
+        android:pathData="M26,78 a3,3 0 1,0 0.001,0" />
+</vector>
