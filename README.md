@@ -2,17 +2,19 @@
 
 Original native Android app built from the Femin offline feature structure
 (`~/workspace/your_files/femin-offline-full-feature-list.md`). No Femin code, text,
-images or branding are used; all content here is original placeholder content.
+images or branding are used; all content here is original.
 Name + design picked by Keshav 26 Dec 2026 from the Stitch directions in
 `~/workspace/femin-offline-design/` (project 418814856470205613).
 
 **Offline by construction:** the manifest declares **no `INTERNET` permission**
-(verified in the built APK — only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
-`RECEIVE_BOOT_COMPLETED`). No account, ads, analytics or trackers. All data lives
+(verified in the built APK — `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
+`RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`). No account, ads, analytics or trackers. All data lives
 in a local Room database; settings in SharedPreferences; the optional PIN hash
 in DataStore.
 
 ## Build
+Fonts (Fraunces + Inter, OFL) are gitignored binaries: run `./fetch-fonts.sh`
+after checkout (or unzip `selvane-binaries.zip` at repo root), then:
 ```bash
 ./build.sh :core:health:test :app:testDebugUnitTest :app:assembleDebug
 ```
@@ -23,6 +25,36 @@ Compose BOM 2025.01.00, Room 2.6.1, JDK 17, compileSdk/targetSdk 35, minSdk 26.
 Debug APK: `~/workspace/your_files/Selvane-debug.apk`.
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
+
+## UX Wave 1 + 2 (v0.4.0, 26 Dec 2026)
+Roadmap/audits: `~/workspace/femin-offline-design/UX-ROADMAP.md`.
+- Trust+loop: real late-period state (predictions never roll forward),
+  prediction ranges + basis, Period-started primary CTA (Undo/Yesterday/flow),
+  autosave logging (frequent-first, same-as-yesterday, no invented defaults),
+  one-glance Home, mode-aware tabs, TTC two-week-wait + negative-month care,
+  end-of-pregnancy/loss flow (nothing deleted).
+- Craft: bundled Fraunces + Inter (OFL, `FONTS-LICENSE`), 6-step type scale,
+  motion+haptics language with reduced-motion respect, semantic one-job
+  colours + shape-encoded phases, living garden from real logs, contrast
+  fixes, 48dp targets, TalkBack semantics.
+- Your body said: pattern engine with honest sample thresholds (n>=5/group,
+  >=3 cycles) + cold-start progress, cycle recap; 60-second evening
+  check-in ritual with forgiving streak + tomorrow forecast.
+- Pregnancy+consult: 46 original week cards, week-turning reveal, daily
+  one-liners, partner share card, letters keepsake (text), offline consult
+  "Ask Selvane" — 150 original Q&A, every answer ends what-to-log / commonly
+  normal / when to see a clinician. General info only, no diagnosis.
+- Privacy she can feel: biometric unlock (PIN fallback), discreet mode
+  (neutral notifications), hide-from-recents/FLAG_SECURE, monthly vault
+  report from real data, export-as-care prompt. Cold-start crash-safety
+  audit: guarded seed/settings/PIN/receivers, branded loading/retry.
+- Evidence: tests 42/42 (HealthMath 14, Patterns 23, Backup 5), APK 12.2 MB
+  v0.4.0, fonts inside APK, still no INTERNET permission.
+- Honest gaps: visual check on-device; letters keepsake is text not PDF;
+  partner share is text card; no postpartum mode; demo seed still creates
+  sample cycles on first run; Profile mode chips bypass loss-flow intercept;
+  light theme token-coherent, not design-approved; package id rename,
+  trademark check, release signing still pending.
 
 ## Native parity (v0.3.0)
 All 8 approved Stitch screens rebuilt natively (first-run, Home, Calendar,

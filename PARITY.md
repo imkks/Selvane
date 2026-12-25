@@ -150,3 +150,13 @@ Pregnancy Home (long scroll, ring centre text), Discover featured card
 - APK: `~/workspace/your_files/Selvane-debug.apk` (9.6 MB, v0.3.0).
 - Permissions (aapt2): POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM,
   RECEIVE_BOOT_COMPLETED + dynamic-receiver — **no INTERNET**.
+
+## UX Wave 1 + 2 (v0.4.0) — changelog
+See README "UX Wave 1 + 2" for the full list. Build evidence:
+`./build.sh :core:health:test :app:testDebugUnitTest :app:assembleDebug`
+BUILD SUCCESSFUL, tests 42/42, APK 12.2 MB v0.4.0 (fraunces.ttf + inter.ttf
+inside), permissions POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM /
+RECEIVE_BOOT_COMPLETED / USE_BIOMETRIC (+USE_FINGERPRINT legacy from
+biometric lib) — no INTERNET. Visual parity still on-device; highest risk:
+Home density, check-in sheet with keyboard, Fraunces variable-font weights,
+biometric prompt on real hardware.

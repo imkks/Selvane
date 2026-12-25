@@ -1,8 +1,13 @@
 package app.cycleoffline.ui
 
+import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -50,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,16 +64,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.cycleoffline.data.ConsultGuide
 import app.cycleoffline.data.Content
+import app.cycleoffline.data.WeekCards
 import app.cycleoffline.data.Repository
 import app.cycleoffline.health.BmiMath
 import app.cycleoffline.health.GestationalAge
-import app.cycleoffline.health.PregnancyMath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -109,7 +117,29 @@ fun PregnancyHome(
     var letterTitle by remember { mutableStateOf("") }
     var letterBody by remember { mutableStateOf("") }
     var todoInput by remember { mutableStateOf("") }
-    val (baby, mom, tip) = Content.weekCard(gestational.weeks)
+    val context = LocalContext.current
+    // Week card for the current week, clamped so out-of-range dates can
+    // never crash or index past the 46 cards.
+    val cardWeek = gestational.weeks.coerceIn(1, 46)
+    val weekCard = WeekCards.forWeek(cardWeek)
+    val (baby, mom, tip) = Triple(weekCard.baby, weekCard.mom, weekCard.tip)
+    val oneLiner = WeekCards.oneLiner(LocalDate.now().dayOfYear)
+    // Week-turning reveal: shown once when the week has advanced past the
+    // last week she actually saw (persisted), dismissible, never on first run.
+    val prefs = remember {
+        context.getSharedPreferences("selvane_pregnancy", Context.MODE_PRIVATE)
+    }
+    val lastSeenWeek = remember { prefs.getInt("last_seen_week", 0) }
+    var showWeekReveal by rememberSaveable {
+        mutableStateOf(lastSeenWeek in 1 until cardWeek)
+    }
+    LaunchedEffect(cardWeek) {
+        // First run or due-date change moving the week backwards: quietly
+        // re-baseline instead of celebrating a week that did not turn.
+        if (lastSeenWeek == 0 || cardWeek < lastSeenWeek) {
+            prefs.edit().putInt("last_seen_week", cardWeek).apply()
+        }
+    }
     val todayKicks = kicks.filter { it.dateEpochDay == LocalDate.now().toEpochDay() }.sumOf { it.count }
     val latestWeight = weights.maxByOrNull { it.dateEpochDay }?.weightKg
     val greeting = when (LocalTime.now().hour) {
@@ -123,7 +153,7 @@ fun PregnancyHome(
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
         )
         Spacer(Modifier.height(6.dp))
-        Text("Week ${gestational.weeks}", fontFamily = FontFamily.Serif, fontSize = 52.sp)
+        Text("Week ${gestational.weeks}", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 52.sp)
         Spacer(Modifier.height(4.dp))
         Text(
             "${trimesterLabel(gestational.trimester)} · ${gestational.daysUntilDue} days to go",
@@ -132,17 +162,57 @@ fun PregnancyHome(
         Spacer(Modifier.height(10.dp))
         PregnancyRing(gestational, dueDate)
         Spacer(Modifier.height(18.dp))
+        AnimatedVisibility(
+            visible = showWeekReveal,
+            enter = fadeIn(tween(600)) + expandVertically(tween(600)),
+        ) {
+            Column {
+                PlumCard {
+                    Eyebrow("A new week turns")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Week ${weekCard.week} — ${weekCard.title}",
+                        fontFamily = SelvaneFonts.DisplaySerif,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(weekCard.baby, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "A few lines in a letter tonight will be a keepsake later.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    RosePillButton("Lovely, thank you") {
+                        prefs.edit().putInt("last_seen_week", cardWeek).apply()
+                        showWeekReveal = false
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+        // Daily one-liner, rotating by day of year.
+        PlumCard {
+            Eyebrow("For today")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "“$oneLiner”", fontFamily = SelvaneFonts.DisplaySerif,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
         // Size card
         PlumCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "About the size of ${PregnancyMath.sizeComparison(gestational.weeks)}",
+                        "About the size of ${weekCard.sizeComparison}",
                         fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 23.sp,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Week ${gestational.weeks} of 40 · due ${dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}",
+                        "${weekCard.title} · due ${dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}",
                         color = Brand.RoseGold, fontSize = 15.sp,
                     )
                 }
@@ -160,6 +230,38 @@ fun PregnancyHome(
         EyebrowCard("Your body", mom)
         Spacer(Modifier.height(14.dp))
         EyebrowCard("Today's tip", tip)
+        Spacer(Modifier.height(14.dp))
+        // Partner share card: plain-text summary via the system share sheet,
+        // only when she taps. No weight, kicks or other health data included.
+        PlumCard {
+            Eyebrow("Share this week")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Send a partner or someone close a short week-${weekCard.week} note. " +
+                    "Only the text below is shared, and only when you tap.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                WeekCards.partnerShareText(
+                    weekCard, gestational.daysUntilDue,
+                    dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(16.dp))
+            RosePillButton("Share with partner") {
+                sharePlainText(
+                    context,
+                    "Week ${weekCard.week} — ${weekCard.title}",
+                    WeekCards.partnerShareText(
+                        weekCard, gestational.daysUntilDue,
+                        dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
+                    ),
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             ToolCard(
@@ -276,6 +378,31 @@ fun PregnancyHome(
                 Text(letter.body)
                 TextButton(onClick = { scope.launch { repo.deleteLetter(letter.id) } }) { Text("Delete") }
             }
+            if (letters.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Keepsake export: all your letters as one formatted text, " +
+                        "shared or saved wherever you choose. Nothing leaves the phone until you tap.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = {
+                    val keepsake = WeekCards.lettersKeepsakeText(
+                        letters.sortedBy { it.createdEpochDay }.map { letter ->
+                            Triple(
+                                letter.title, letter.body,
+                                LocalDate.ofEpochDay(letter.createdEpochDay)
+                                    .format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
+                            )
+                        }
+                    )
+                    if (keepsake.isNotBlank()) {
+                        sharePlainText(context, "Letters to my baby", keepsake)
+                    }
+                }) { Text("Share letters keepsake") }
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(letterTitle, { letterTitle = it }, label = { Text("Title") },
                 modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
@@ -289,6 +416,51 @@ fun PregnancyHome(
                 }
             }) { Text("Save letter") }
         }
+    }
+}
+
+/**
+ * User-initiated plain-text share via the Android share sheet. Wrapped so a
+ * device with no suitable app (or a dismissed sheet) can never crash us.
+ */
+private fun sharePlainText(context: Context, subject: String, body: String) {
+    try {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        context.startActivity(Intent.createChooser(send, subject))
+    } catch (e: Exception) {
+        // No app can handle the share, or the sheet was unavailable.
+        // Sharing is optional; failing quietly beats crashing.
+    }
+}
+
+/** Entry card for the offline consult guide (Discover + Wellbeing). */
+@Composable
+private fun ConsultEntryCard(onOpen: () -> Unit) {
+    PlumCard(Modifier.clickable(onClick = onOpen)) {
+        Eyebrow("Ask Selvane · offline guide")
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Questions at 2am, answered calmly",
+            fontFamily = SelvaneFonts.DisplaySerif,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "${ConsultGuide.all.size} written answers across period, conceiving, " +
+                "pregnancy and wellbeing — searchable, offline, no paywall. " +
+                "General information only, not a clinician.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Open the guide →", color = Brand.RoseGold,
+            fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+        )
     }
 }
 
@@ -356,7 +528,7 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "${gestational.weeks} weeks + ${gestational.days} days",
-                    fontFamily = FontFamily.Serif, fontSize = 27.sp,
+                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 27.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -387,6 +559,7 @@ fun DiscoverScreen(
     var category by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
+    var showConsult by rememberSaveable { mutableStateOf(false) }
     val categories = listOf("All", "Saved") + Content.articles.map { it.category }.distinct()
     val visible = Content.articles.filter { article ->
         val inCategory = when (category) {
@@ -400,12 +573,20 @@ fun DiscoverScreen(
     val featured = visible.firstOrNull()
     val rest = visible.drop(1)
 
+    if (showConsult) {
+        ConsultScreen(
+            initialTopic = ConsultGuide.topicForMode(settings.mode.key),
+            onBack = { showConsult = false },
+        )
+        return
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
             Spacer(Modifier.height(26.dp))
-            Text("Discover", fontFamily = FontFamily.Serif, fontSize = 42.sp)
+            Text("Discover", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
             Spacer(Modifier.height(6.dp))
             Text("Guides that work offline",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
@@ -429,6 +610,8 @@ fun DiscoverScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(20.dp))
+            ConsultEntryCard { showConsult = true }
             Spacer(Modifier.height(20.dp))
         }
         if (featured == null) {
@@ -482,7 +665,7 @@ fun DiscoverScreen(
                             Eyebrow(featured.category)
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text(featured.title, fontFamily = FontFamily.Serif,
+                        Text(featured.title, fontFamily = SelvaneFonts.DisplaySerif,
                             fontSize = 30.sp, lineHeight = 37.sp)
                         Spacer(Modifier.height(12.dp))
                         Text(
@@ -511,7 +694,7 @@ fun DiscoverScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(article.title, fontFamily = FontFamily.Serif,
+                            Text(article.title, fontFamily = SelvaneFonts.DisplaySerif,
                                 fontSize = 23.sp, lineHeight = 29.sp)
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -545,7 +728,7 @@ fun DiscoverScreen(
                 Eyebrow("Small rituals")
                 Spacer(Modifier.height(10.dp))
                 Text("Affirmations, breath, habits and gentle yoga — kept in your night garden.",
-                    fontFamily = FontFamily.Serif, fontSize = 21.sp, lineHeight = 27.sp)
+                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 21.sp, lineHeight = 27.sp)
                 Spacer(Modifier.height(16.dp))
                 RosePillButton("Open Wellbeing") { onWellbeing() }
             }
@@ -581,6 +764,7 @@ fun WellbeingScreen(
         mutableStateOf((LocalDate.now().toEpochDay() % Content.affirmations.size).toInt())
     }
     var yogaOpen by remember { mutableStateOf(false) }
+    var showConsult by rememberSaveable { mutableStateOf(false) }
     var ambient by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now().toEpochDay()
 
@@ -614,6 +798,11 @@ fun WellbeingScreen(
         label = "breathScale",
     )
 
+    if (showConsult) {
+        ConsultScreen(initialTopic = "Wellbeing", onBack = { showConsult = false })
+        return
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
@@ -622,7 +811,7 @@ fun WellbeingScreen(
                 Spacer(Modifier.weight(1f))
                 MoonDots()
             }
-            Text("Wellbeing", fontFamily = FontFamily.Serif, fontSize = 42.sp)
+            Text("Wellbeing", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
             Spacer(Modifier.height(6.dp))
             Text("Small rituals, only for you",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
@@ -640,7 +829,7 @@ fun WellbeingScreen(
                     Column(Modifier.padding(24.dp)) {
                         Eyebrow("Today's affirmation")
                         Spacer(Modifier.height(16.dp))
-                        Text("“${affirmation.text}”", fontFamily = FontFamily.Serif,
+                        Text("“${affirmation.text}”", fontFamily = SelvaneFonts.DisplaySerif,
                             fontSize = 27.sp, lineHeight = 35.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(affirmation.category,
@@ -681,7 +870,7 @@ fun WellbeingScreen(
             Spacer(Modifier.height(16.dp))
             // Breath card
             PlumCard {
-                Text("Breathe with the moon", fontFamily = FontFamily.Serif, fontSize = 26.sp)
+                Text("Breathe with the moon", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 26.sp)
                 Spacer(Modifier.height(6.dp))
                 Text("4-4-6 guided breathing · 3 minutes" +
                     if (breathCycle > 0) " · $breathCycle cycles done" else "",
@@ -716,7 +905,7 @@ fun WellbeingScreen(
             // Habits card
             PlumCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Today's habits", fontFamily = FontFamily.Serif, fontSize = 26.sp,
+                    Text("Today's habits", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 26.sp,
                         modifier = Modifier.weight(1f))
                     if (streak > 0) {
                         Box(
@@ -827,6 +1016,8 @@ fun WellbeingScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
                 )
             }
+            Spacer(Modifier.height(16.dp))
+            ConsultEntryCard { showConsult = true }
             Spacer(Modifier.height(28.dp))
         }
     }

@@ -29,11 +29,122 @@ class HealthMathTest {
         assertEquals(0, CycleMath.predict(lmp, today = LocalDate.of(2026, 12, 3)).conceptionLevel)
     }
 
-    @Test fun rollsForwardAcrossCycles() {
-        // 70 days after LMP with 28-day cycles: current cycle started day 56.
+    @Test fun neverRollsForwardPastExpectedPeriod() {
+        // Wave 1 trust rule: an unconfirmed predicted start is never silently
+        // rolled into a fresh cycle. 70 days after LMP with 28-day cycles and
+        // no new start logged is late, not "day 15 of a predicted cycle".
         val p = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(70))
-        assertEquals(15, p.cycleDay)
-        assertEquals(lmp.plusDays(84), p.nextPeriodStart)
+        assertEquals(CyclePhase.LATE, p.phase)
+        assertEquals(42, p.daysLate) // expected at +28
+        assertEquals(71, p.cycleDay)
+        assertEquals(lmp.plusDays(28), p.nextPeriodStart)
+        assertEquals(-42, p.daysUntilNextPeriod)
+        assertTrue(p.isLate)
+    }
+
+    @Test fun latePeriodStates() {
+        // Day before expected: still luteal, not late.
+        val before = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(27))
+        assertEquals(CyclePhase.LUTEAL, before.phase)
+        assertEquals(0, before.daysLate)
+        assertEquals(1, before.daysUntilNextPeriod)
+        // Expected day: due state, 0 days late.
+        val due = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(28))
+        assertEquals(CyclePhase.LATE, due.phase)
+        assertEquals(0, due.daysLate)
+        assertTrue(due.isExpectedToday)
+        assertTrue(due.isDueOrLate)
+        // 3 days past: late, conception estimate drops away.
+        val late = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(31))
+        assertEquals(CyclePhase.LATE, late.phase)
+        assertEquals(3, late.daysLate)
+        assertEquals(32, late.cycleDay)
+        assertEquals(0, late.conceptionLevel)
+        // Logging the new start resets to a normal period phase.
+        val restarted = CycleMath.predict(lmp.plusDays(31), 28, 5, 14, lmp.plusDays(32))
+        assertEquals(CyclePhase.PERIOD, restarted.phase)
+        assertEquals(0, restarted.daysLate)
+        assertEquals(2, restarted.cycleDay)
+    }
+
+    @Test fun predictionRangeFromHistory() {
+        val today = lmp.plusDays(10)
+        // No history: early estimate, wide window, low confidence, basis 0.
+        val early = CycleMath.predict(lmp, 28, 5, 14, today)
+        assertEquals(0, early.basisCycleCount)
+        assertEquals(PredictionConfidence.LOW, early.confidence)
+        assertEquals(lmp.plusDays(25), early.earliestNextPeriod)
+        assertEquals(lmp.plusDays(28), early.mostLikelyNextPeriod)
+        assertEquals(lmp.plusDays(31), early.latestNextPeriod)
+
+        // Regular history narrows the window around the most-likely day.
+        val regular = CycleMath.predict(lmp, 28, 5, 14, today,
+            historyLengths = listOf(27, 28, 29, 28, 28, 27))
+        assertEquals(6, regular.basisCycleCount)
+        assertEquals(0, regular.excludedCycleCount)
+        assertEquals(27, regular.typicalCycleMinDays)
+        assertEquals(29, regular.typicalCycleMaxDays)
+        assertEquals(lmp.plusDays(27), regular.earliestNextPeriod)
+        assertEquals(lmp.plusDays(29), regular.latestNextPeriod)
+        assertEquals(PredictionConfidence.HIGH, regular.confidence)
+
+        // Irregular history widens the window instead of being dropped.
+        val irregular = CycleMath.predict(lmp, 28, 5, 14, today,
+            historyLengths = listOf(24, 33, 26, 35, 28))
+        val regularWidth = regular.latestNextPeriod.toEpochDay() - regular.earliestNextPeriod.toEpochDay()
+        val irregularWidth = irregular.latestNextPeriod.toEpochDay() - irregular.earliestNextPeriod.toEpochDay()
+        assertTrue(irregularWidth > regularWidth)
+        assertEquals(PredictionConfidence.LOW, irregular.confidence)
+
+        // A set-aside outlier is counted and widens the window.
+        val withOutlier = CycleMath.predict(lmp, 28, 5, 14, today,
+            historyLengths = listOf(27, 28, 29, 28, 45))
+        assertEquals(1, withOutlier.excludedCycleCount)
+        assertEquals(4, withOutlier.basisCycleCount)
+        assertTrue(withOutlier.latestNextPeriod.isAfter(lmp.plusDays(29)))
+        assertTrue(withOutlier.earliestNextPeriod.isBefore(lmp.plusDays(27)))
+    }
+
+    @Test fun smartCycleExplainsExclusions() {
+        val r = CycleMath.smartCycle(listOf(28, 29, 27, 28, 45))
+        assertEquals(28, r.lengthDays)
+        assertEquals(4, r.usedCount)
+        assertEquals(1, r.excludedCount)
+        assertEquals(27, r.usedMinDays)
+        assertEquals(29, r.usedMaxDays)
+        assertTrue(r.irregular)
+        val none = CycleMath.smartCycle(listOf(10, 90), fallback = 30)
+        assertEquals(30, none.lengthDays)
+        assertEquals(0, none.usedCount)
+        assertEquals(2, none.excludedCount)
+    }
+
+    @Test fun ttcTwoWeekWait() {
+        // Ovulation at lmp+14 (28-day cycle, luteal 14).
+        val before = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(10))
+        assertNull(before.daysSinceOvulation)
+        val ovDay = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(14))
+        assertEquals(CyclePhase.OVULATION, ovDay.phase)
+        assertEquals(0, ovDay.daysSinceOvulation)
+        val tww = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(21))
+        assertEquals(CyclePhase.LUTEAL, tww.phase)
+        assertEquals(7, tww.daysSinceOvulation)
+        // Fertile hero data: window spans ovulation -5..+1.
+        assertEquals(lmp.plusDays(9), tww.fertileStart)
+        assertEquals(lmp.plusDays(15), tww.fertileEnd)
+    }
+
+    @Test fun weirdInputsNeverCrash() {
+        // Corrupt settings degrade to coerced values, not exceptions.
+        val p = CycleMath.predict(lmp, cycleLengthDays = 0, periodLengthDays = -3,
+            lutealLengthDays = 999, today = lmp.plusDays(5),
+            historyLengths = listOf(-1, 0, 10_000))
+        assertEquals(15, p.cycleLengthUsed)
+        assertEquals(0, p.basisCycleCount)
+        val future = CycleMath.predict(lmp.plusDays(10), 28, 5, 14, lmp)
+        assertEquals(1, future.cycleDay)
+        assertEquals(0, future.daysLate)
+        assertNull(CycleMath.classifyDay(lmp.minusDays(100_000), lmp))
     }
 
     @Test fun customLutealShiftsOvulation() {

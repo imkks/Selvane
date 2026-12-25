@@ -1,6 +1,8 @@
 package app.cycleoffline.ui
 
 import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -41,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.cycleoffline.biometricReady
 import app.cycleoffline.data.BackupCodec
 import app.cycleoffline.data.BackupCrypto
 import app.cycleoffline.data.PinStore
@@ -72,6 +76,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 fun Settings.toBackupMap(): Map<String, String> = mapOf(
     "mode" to mode.key,
@@ -89,13 +95,18 @@ fun Settings.toBackupMap(): Map<String, String> = mapOf(
     "reminderHour" to reminderHour.toString(),
     "userName" to userName,
     "unitsMetric" to unitsMetric.toString(),
+    "discreetMode" to discreetMode.toString(),
+    "biometricUnlock" to biometricUnlock.toString(),
+    "hideFromRecents" to hideFromRecents.toString(),
 )
 
 fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     mode = Mode.values().firstOrNull { it.key == m["mode"] } ?: mode,
-    cycleLength = m["cycleLength"]?.toIntOrNull() ?: cycleLength,
-    periodLength = m["periodLength"]?.toIntOrNull() ?: periodLength,
-    lutealLength = m["lutealLength"]?.toIntOrNull() ?: lutealLength,
+    // Coerced to the Profile slider ranges: an out-of-range restored value
+    // would crash Material3 Slider when this screen composes.
+    cycleLength = (m["cycleLength"]?.toIntOrNull() ?: cycleLength).coerceIn(21, 40),
+    periodLength = (m["periodLength"]?.toIntOrNull() ?: periodLength).coerceIn(2, 10),
+    lutealLength = (m["lutealLength"]?.toIntOrNull() ?: lutealLength).coerceIn(9, 18),
     dueEpochDay = m["dueEpochDay"]?.toLongOrNull(),
     heightCm = m["heightCm"]?.toDoubleOrNull() ?: heightCm,
     prePregnancyWeightKg = m["prePregnancyWeightKg"]?.toDoubleOrNull() ?: prePregnancyWeightKg,
@@ -105,9 +116,12 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     remindPeriod = m["remindPeriod"]?.toBooleanStrictOrNull() ?: remindPeriod,
     remindFertile = m["remindFertile"]?.toBooleanStrictOrNull() ?: remindFertile,
     remindDaily = m["remindDaily"]?.toBooleanStrictOrNull() ?: remindDaily,
-    reminderHour = m["reminderHour"]?.toIntOrNull() ?: reminderHour,
+    reminderHour = (m["reminderHour"]?.toIntOrNull() ?: reminderHour).coerceIn(5, 22),
     userName = m["userName"] ?: userName,
     unitsMetric = m["unitsMetric"]?.toBooleanStrictOrNull() ?: unitsMetric,
+    discreetMode = m["discreetMode"]?.toBooleanStrictOrNull() ?: discreetMode,
+    biometricUnlock = m["biometricUnlock"]?.toBooleanStrictOrNull() ?: biometricUnlock,
+    hideFromRecents = m["hideFromRecents"]?.toBooleanStrictOrNull() ?: hideFromRecents,
 )
 
 @Composable
@@ -126,7 +140,39 @@ fun ProfileScreen(
     var pendingExportPassword by remember { mutableStateOf<CharArray?>(null) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { pinSet = pinStore.isPinSet() }
+    LaunchedEffect(Unit) { pinSet = runCatching { pinStore.isPinSet() }.getOrDefault(false) }
+
+    // Vault report data: her real record, counted live from Room.
+    val periodLogs by repo.periodLogs.collectAsState(initial = null)
+    val symptomLogs by repo.symptoms.collectAsState(initial = null)
+    val weightLogs by repo.weights.collectAsState(initial = null)
+    val letters by repo.letters.collectAsState(initial = null)
+    val cycles by repo.cycles.collectAsState(initial = null)
+    val vaultLoaded = periodLogs != null && symptomLogs != null &&
+        weightLogs != null && letters != null && cycles != null
+    val recordCount = (periodLogs?.size ?: 0) + (symptomLogs?.size ?: 0) +
+        (weightLogs?.size ?: 0) + (letters?.size ?: 0)
+    val trackedDays = remember(periodLogs, symptomLogs, weightLogs) {
+        (periodLogs.orEmpty().map { it.dateEpochDay } +
+            symptomLogs.orEmpty().map { it.dateEpochDay } +
+            weightLogs.orEmpty().map { it.dateEpochDay }).toSet()
+    }
+    val firstDay = trackedDays.minOrNull()
+        ?: cycles.orEmpty().minOfOrNull { it.startEpochDay }
+    val vaultPrefs = remember { context.getSharedPreferences("vault", Context.MODE_PRIVATE) }
+    var lastExportDay by remember {
+        mutableStateOf(vaultPrefs.getLong("lastExportEpochDay", -1L).takeIf { it >= 0 })
+    }
+    var exportPromptDismissedDay by remember {
+        mutableStateOf(vaultPrefs.getLong("exportPromptDismissedEpochDay", -1L).takeIf { it >= 0 })
+    }
+    val todayEpochDay = LocalDate.now().toEpochDay()
+    // Export as care, not nag: only once the record is worth keeping, at most
+    // a gentle card, and "Not now" silences it for a month.
+    val showExportPrompt = vaultLoaded && recordCount >= 10 &&
+        (exportPromptDismissedDay == null || todayEpochDay - exportPromptDismissedDay!! >= 30) &&
+        (if (lastExportDay == null) trackedDays.size >= 14
+         else todayEpochDay - lastExportDay!! >= 90)
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -150,6 +196,9 @@ fun ProfileScreen(
                             it.write(envelope.toByteArray(Charsets.UTF_8))
                         } ?: error("Could not open the chosen file")
                     }
+                    val exportDay = LocalDate.now().toEpochDay()
+                    vaultPrefs.edit().putLong("lastExportEpochDay", exportDay).apply()
+                    lastExportDay = exportDay
                     message = "Encrypted backup saved. Keep the password safe — without it the file can't be opened."
                 } catch (e: Exception) {
                     message = "Export failed: ${e.message}"
@@ -186,7 +235,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onSettingsMode(settings, onSettings), {})
             Spacer(Modifier.height(26.dp))
-            Text("Profile", fontFamily = FontFamily.Serif, fontSize = 42.sp)
+            Text("Profile", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
             Spacer(Modifier.height(20.dp))
             // Identity card
             Card(
@@ -209,7 +258,7 @@ fun ProfileScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     settings.userName.ifBlank { "Your name" },
-                                    fontFamily = FontFamily.Serif, fontSize = 30.sp,
+                                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 30.sp,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(modeLongLabel(settings.mode),
@@ -227,7 +276,14 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Filled.Lock, contentDescription = null,
                                 tint = Brand.RoseGold, modifier = Modifier.size(17.dp))
-                            Text("Offline vault active", color = Brand.Apricot,
+                            Text(
+                                when {
+                                    !vaultLoaded -> "Your record, on this phone"
+                                    recordCount == 0 -> "Your record begins here"
+                                    recordCount == 1 -> "1 record · kept on this phone"
+                                    else -> "$recordCount records · kept on this phone"
+                                },
+                                color = Brand.Apricot,
                                 fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
                         Spacer(Modifier.height(10.dp))
@@ -305,7 +361,10 @@ fun ProfileScreen(
                 ) { toggleRow("reminders") }
                 if (expandedRow == "reminders") {
                     Column(Modifier.padding(bottom = 14.dp)) {
-                        Text("Scheduled on this phone only — no account, no cloud, discreet wording.",
+                        Text(
+                            if (settings.discreetMode)
+                                "Wording is discreet: reminders say only \u201CA quiet note from Selvane.\u201D"
+                            else "Reminders name what they're about. Discreet wording is under Discretion, below.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(8.dp))
@@ -369,20 +428,133 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.padding(24.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Privacy centre", fontFamily = FontFamily.Serif, fontSize = 27.sp,
+                        Text("Privacy centre", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 27.sp,
                             modifier = Modifier.weight(1f))
                         Icon(Icons.Filled.Lock, contentDescription = null,
                             tint = Brand.RoseGold, modifier = Modifier.size(26.dp))
                     }
-                    Spacer(Modifier.height(18.dp))
-                    PrivacyCheck("No internet permission")
-                    PrivacyCheck("No account or cloud sync")
-                    PrivacyCheck("No ads or analytics")
-                    PrivacyCheck("Data stored only on this phone")
+                    Spacer(Modifier.height(6.dp))
+                    // Monthly vault report: proof, not slogan — every number
+                    // below is counted from her record or read from Android
+                    // itself, and she can verify the permissions in Settings.
+                    val monthName = LocalDate.now().month
+                        .getDisplayName(TextStyle.FULL, Locale.getDefault())
+                    Text("Your $monthName vault report",
+                        color = Brand.Apricot, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(10.dp))
+                    val dbBytes = remember {
+                        runCatching { context.getDatabasePath("cycle-offline.db").length() }
+                            .getOrDefault(0L)
+                    }
+                    val heldPermissions = remember {
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            context.packageManager
+                                .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+                                .requestedPermissions?.toList().orEmpty()
+                        }.getOrDefault(emptyList())
+                    }
+                    val hasInternet = Manifest.permission.INTERNET in heldPermissions
+                    VaultRow(
+                        "Held on this phone",
+                        if (!vaultLoaded) "Counting…"
+                        else "$recordCount records" +
+                            if (dbBytes > 0) " · ${formatBytes(dbBytes)}" else "",
+                    )
+                    VaultRow(
+                        "Days you've tracked",
+                        if (!vaultLoaded) "Counting…"
+                        else buildString {
+                            append("${trackedDays.size}")
+                            firstDay?.let {
+                                append(" · since ${LocalDate.ofEpochDay(it).format(shortFmt)}")
+                            }
+                        },
+                    )
+                    VaultRow(
+                        "Sent anywhere",
+                        if (hasInternet) "Selvane can reach the internet on this install"
+                        else "0 bytes — Selvane has no internet permission",
+                    )
+                    VaultRow(
+                        "Last encrypted export",
+                        lastExportDay?.let { LocalDate.ofEpochDay(it).format(dateFmt) }
+                            ?: "None yet",
+                    )
+                    VaultRow(
+                        "Permissions held",
+                        heldPermissions.map { humanPermission(it) }
+                            .ifEmpty { listOf("None") }.joinToString(" · "),
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text("Predictions are estimates, not medical advice or contraception.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            // Discretion: privacy she can feel, each toggle explained honestly.
+            PlumCard {
+                Text("Discretion",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                PrivacyToggle(
+                    label = "Discreet notifications",
+                    explanation = "Reminders say only \u201CA quiet note from Selvane\u201D — " +
+                        "nothing about periods or fertile days, even on the lock screen.",
+                    checked = settings.discreetMode,
+                ) { onSettings(settings.copy(discreetMode = it)) }
+                DividerLine()
+                PrivacyToggle(
+                    label = "Hide from recent apps",
+                    explanation = "Selvane won't appear in recent apps, and screenshots " +
+                        "are blocked while this is on. Open it again from its icon.",
+                    checked = settings.hideFromRecents,
+                ) { onSettings(settings.copy(hideFromRecents = it)) }
+                DividerLine()
+                val biometricAvailable = remember { biometricReady(context) }
+                PrivacyToggle(
+                    label = "Biometric unlock",
+                    explanation = when {
+                        !pinSet -> "Set a PIN below first — fingerprint or face sits " +
+                            "beside it, never instead of it."
+                        !biometricAvailable -> "This phone has no fingerprint or face " +
+                            "set up, so your PIN does the job."
+                        else -> "Fingerprint or face opens Selvane. " +
+                            "Your PIN always works too."
+                    },
+                    checked = settings.biometricUnlock && pinSet && biometricAvailable,
+                    enabled = pinSet && biometricAvailable,
+                ) { onSettings(settings.copy(biometricUnlock = it)) }
+            }
+            if (showExportPrompt) {
+                Spacer(Modifier.height(18.dp))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = Brand.PlumDeep),
+                ) {
+                    Column(Modifier.padding(24.dp)) {
+                        Text("Your garden is growing",
+                            fontFamily = SelvaneFonts.DisplaySerif, fontSize = 24.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "$recordCount records, all on this one phone. " +
+                                "Keep an encrypted copy somewhere safe, in case the phone is lost?",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { exportDialog = true }) { Text("Export a copy") }
+                            TextButton(onClick = {
+                                vaultPrefs.edit()
+                                    .putLong("exportPromptDismissedEpochDay", todayEpochDay)
+                                    .apply()
+                                exportPromptDismissedDay = todayEpochDay
+                            }) { Text("Not now") }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -416,13 +588,7 @@ fun ProfileScreen(
             }
             Spacer(Modifier.height(26.dp))
             Text(
-                "Selvane · works fully offline",
-                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "${Brand.AppName} 0.3.0 — ${Brand.Tagline}",
+                "${Brand.AppName} 0.4.0 — ${Brand.Tagline}",
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
             )
@@ -467,10 +633,17 @@ fun ProfileScreen(
                 TextButton(onClick = {
                     deleteDialog = false
                     scope.launch {
-                        repo.deleteAllData()
-                        pinStore.clearPin(); pinSet = false
-                        onSettings(Settings(onboarded = false, darkTheme = settings.darkTheme))
-                        message = "Everything was deleted from this phone."
+                        runCatching {
+                            repo.deleteAllData()
+                            pinStore.clearPin(); pinSet = false
+                            vaultPrefs.edit().clear().apply()
+                            lastExportDay = null; exportPromptDismissedDay = null
+                            onSettings(Settings(onboarded = false, darkTheme = settings.darkTheme))
+                        }.onSuccess {
+                            message = "Everything was deleted from this phone."
+                        }.onFailure {
+                            message = "Deleting didn't finish. Please try again."
+                        }
                     }
                 }) { Text("Delete everything", color = Brand.RoseGold) }
             },
@@ -483,14 +656,22 @@ fun ProfileScreen(
             onDismiss = { pinDialog = false },
             onSet = { pin ->
                 scope.launch {
-                    pinStore.setPin(pin); pinSet = true; pinDialog = false
-                    message = "PIN lock is on."
+                    runCatching { pinStore.setPin(pin) }
+                        .onSuccess {
+                            pinSet = true; pinDialog = false
+                            message = "PIN lock is on."
+                        }
+                        .onFailure { message = "The PIN couldn't be saved. Please try again." }
                 }
             },
             onRemove = { current ->
                 scope.launch {
                     if (pinStore.verify(current)) {
                         pinStore.clearPin(); pinSet = false; pinDialog = false
+                        // No PIN, no biometric: it only ever sits beside one.
+                        if (settings.biometricUnlock) {
+                            onSettings(settings.copy(biometricUnlock = false))
+                        }
                         message = "PIN lock removed."
                     } else message = "That PIN didn't match."
                 }
@@ -695,14 +876,53 @@ private fun DividerLine() {
 }
 
 @Composable
-private fun PrivacyCheck(text: String) {
+private fun VaultRow(label: String, value: String) {
     Row(
-        Modifier.padding(vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(Icons.Filled.CheckCircle, contentDescription = null,
-            tint = Brand.RoseGold, modifier = Modifier.size(24.dp))
-        Text(text, fontSize = 16.sp)
+            tint = Brand.RoseGold, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 16.sp)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium)
+        }
     }
+}
+
+@Composable
+private fun PrivacyToggle(
+    label: String,
+    explanation: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(Modifier.padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 16.sp)
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(explanation, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
+/** Plain words for the permissions Selvane holds, for the vault report. */
+private fun humanPermission(permission: String): String = when (permission) {
+    Manifest.permission.POST_NOTIFICATIONS -> "Notifications"
+    Manifest.permission.SCHEDULE_EXACT_ALARM -> "Exact alarms"
+    Manifest.permission.RECEIVE_BOOT_COMPLETED -> "Restart reminders after reboot"
+    Manifest.permission.USE_BIOMETRIC -> "Fingerprint / face unlock"
+    Manifest.permission.INTERNET -> "Internet"
+    else -> permission.substringAfterLast('.').lowercase().replace('_', ' ')
 }

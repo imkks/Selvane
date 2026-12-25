@@ -4,3 +4,6 @@ core/*/build/
 .gradle/
 local.properties
 *.apk
+
+# Bundled font binaries cannot be pushed; run ./fetch-fonts.sh after checkout
+app/src/main/res/font/*.ttf

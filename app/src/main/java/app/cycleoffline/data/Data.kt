@@ -130,11 +130,30 @@ data class StorySavedEntity(
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertLogs(l: List<PeriodLogEntity>)
     @Query("DELETE FROM period_cycles") suspend fun clearCycles()
     @Query("DELETE FROM period_logs") suspend fun clearLogs()
+    // Wave 1 (Stream A): undo / flow support. Queries only — no schema change.
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay = :day LIMIT 1")
+    suspend fun cycleByStart(day: Long): PeriodCycleEntity?
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay < :day ORDER BY startEpochDay DESC LIMIT 1")
+    suspend fun cycleBefore(day: Long): PeriodCycleEntity?
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay > :day ORDER BY startEpochDay ASC LIMIT 1")
+    suspend fun cycleAfter(day: Long): PeriodCycleEntity?
+    @Query("DELETE FROM period_cycles WHERE startEpochDay = :day")
+    suspend fun deleteCycleByStart(day: Long)
+    @Query("SELECT * FROM period_logs WHERE dateEpochDay = :day LIMIT 1")
+    suspend fun logByDate(day: Long): PeriodLogEntity?
+    @Query("SELECT * FROM period_logs WHERE dateEpochDay BETWEEN :fromDay AND :toDay")
+    suspend fun logsBetween(fromDay: Long, toDay: Long): List<PeriodLogEntity>
+    @Query("DELETE FROM period_logs WHERE dateEpochDay BETWEEN :fromDay AND :toDay")
+    suspend fun deleteLogsBetween(fromDay: Long, toDay: Long)
+    @Query("DELETE FROM period_logs WHERE dateEpochDay = :day")
+    suspend fun deleteLogByDate(day: Long)
 }
 
 @Dao interface SymptomDao {
     @Query("SELECT * FROM symptom_logs ORDER BY dateEpochDay DESC")
     fun all(): Flow<List<SymptomLogEntity>>
+    @Query("SELECT * FROM symptom_logs WHERE dateEpochDay = :day LIMIT 1")
+    suspend fun byDate(day: Long): SymptomLogEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(s: SymptomLogEntity)
     @Query("SELECT * FROM symptom_logs") suspend fun allOnce(): List<SymptomLogEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(l: List<SymptomLogEntity>)
@@ -148,6 +167,7 @@ data class StorySavedEntity(
     @Query("SELECT * FROM weight_logs") suspend fun allOnce(): List<WeightLogEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(l: List<WeightLogEntity>)
     @Query("DELETE FROM weight_logs") suspend fun clear()
+    @Query("DELETE FROM weight_logs WHERE dateEpochDay = :day") suspend fun deleteByDate(day: Long)
 }
 
 @Dao interface KickDao {
@@ -255,6 +275,15 @@ abstract class AppDatabase : RoomDatabase() {
 
 // ---- Repository + seed ----
 
+/** Snapshot returned by [Repository.logPeriodStart] so Undo restores the prior state exactly. */
+data class PeriodStartUndo(
+    val date: LocalDate,
+    val periodDays: Int,
+    val replacedCycle: PeriodCycleEntity?,
+    val previousCycleBefore: PeriodCycleEntity?,
+    val previousLogs: List<PeriodLogEntity>,
+)
+
 class Repository(private val db: AppDatabase) {
     val cycles = db.periodDao().cycles()
     val periodLogs = db.periodDao().logs()
@@ -269,12 +298,107 @@ class Repository(private val db: AppDatabase) {
     val articleState = db.contentDao().articles()
     val babyNameFavs = db.contentDao().babyNames()
 
-    suspend fun logPeriodStart(date: LocalDate, periodDays: Int) {
-        db.periodDao().insertCycle(PeriodCycleEntity(startEpochDay = date.toEpochDay(), periodDays = periodDays))
-        for (i in 0 until periodDays) {
-            db.periodDao().insertLog(PeriodLogEntity(date.plusDays(i.toLong()).toEpochDay(), flow = "medium"))
+    /**
+     * Log a period start. Idempotent per start date (re-tapping never creates
+     * a duplicate cycle), fills the previous cycle's length so smart-calculate
+     * actually learns, and returns an undo snapshot that restores exactly
+     * what was there before — including any flow logs the user already had.
+     * [flow] is spotting|light|medium|heavy; null keeps the previous default
+     * for the span so callers that don't ask don't invent a change of record.
+     */
+    suspend fun logPeriodStart(
+        date: LocalDate,
+        periodDays: Int,
+        flow: String? = null,
+    ): PeriodStartUndo {
+        val days = periodDays.coerceIn(1, 15)
+        val dao = db.periodDao()
+        val existingCycle = dao.cycleByStart(date.toEpochDay())
+        val previousCycle = dao.cycleBefore(date.toEpochDay())
+        val nextCycle = dao.cycleAfter(date.toEpochDay())
+        val previousLogs = dao.logsBetween(date.toEpochDay(), date.plusDays(days - 1L).toEpochDay())
+        val undo = PeriodStartUndo(
+            date = date,
+            periodDays = days,
+            replacedCycle = existingCycle,
+            previousCycleBefore = previousCycle,
+            previousLogs = previousLogs,
+        )
+        val cycleLength = nextCycle?.let {
+            (it.startEpochDay - date.toEpochDay()).toInt().takeIf { len -> len in 1..120 }
+        }
+        dao.insertCycle(
+            PeriodCycleEntity(
+                id = existingCycle?.id ?: 0,
+                startEpochDay = date.toEpochDay(),
+                periodDays = days,
+                cycleLengthDays = cycleLength ?: existingCycle?.cycleLengthDays,
+            )
+        )
+        // The cycle before this one now has a known length.
+        if (previousCycle != null) {
+            val len = (date.toEpochDay() - previousCycle.startEpochDay).toInt()
+            if (len in 1..120 && previousCycle.cycleLengthDays != len) {
+                dao.insertCycle(previousCycle.copy(cycleLengthDays = len))
+            }
+        }
+        for (i in 0 until days) {
+            val day = date.plusDays(i.toLong())
+            val prior = previousLogs.firstOrNull { it.dateEpochDay == day.toEpochDay() }
+            dao.insertLog(
+                PeriodLogEntity(
+                    dateEpochDay = day.toEpochDay(),
+                    flow = flow ?: prior?.flow ?: "medium",
+                    note = prior?.note,
+                )
+            )
+        }
+        return undo
+    }
+
+    /** Undo a [logPeriodStart], restoring the exact prior cycle/logs. */
+    suspend fun undoPeriodStart(undo: PeriodStartUndo) {
+        val dao = db.periodDao()
+        dao.deleteCycleByStart(undo.date.toEpochDay())
+        dao.deleteLogsBetween(
+            undo.date.toEpochDay(),
+            undo.date.plusDays(undo.periodDays - 1L).toEpochDay(),
+        )
+        undo.replacedCycle?.let { dao.insertCycle(it) }
+        undo.previousCycleBefore?.let { dao.insertCycle(it) }
+        if (undo.previousLogs.isNotEmpty()) dao.insertLogs(undo.previousLogs)
+    }
+
+    /** Set/clear flow for one day without touching cycles. Null flow removes the log row. */
+    suspend fun setFlowForDay(date: LocalDate, flow: String?) {
+        val dao = db.periodDao()
+        val prior = dao.logByDate(date.toEpochDay())
+        if (flow == null) {
+            if (prior?.note.isNullOrBlank()) dao.deleteLogByDate(date.toEpochDay())
+            else dao.insertLog(prior!!.copy(flow = null))
+        } else {
+            dao.insertLog(PeriodLogEntity(date.toEpochDay(), flow = flow, note = prior?.note))
         }
     }
+
+    /** Append a line to a day's note (e.g. "Took a pregnancy test — negative"), preserving symptoms. */
+    suspend fun appendDayNote(date: LocalDate, line: String) {
+        val dao = db.symptomDao()
+        val prior = dao.byDate(date.toEpochDay())
+        val note = listOfNotNull(prior?.note?.takeIf { it.isNotBlank() }, line)
+            .joinToString("\n")
+        dao.upsert(
+            SymptomLogEntity(
+                dateEpochDay = date.toEpochDay(),
+                symptomsCsv = prior?.symptomsCsv ?: "",
+                note = note,
+                waterGlasses = prior?.waterGlasses ?: 0,
+                sleepHours = prior?.sleepHours,
+            )
+        )
+    }
+
+    suspend fun deleteWeight(date: LocalDate) = db.weightDao().deleteByDate(date.toEpochDay())
     suspend fun saveSymptoms(date: LocalDate, symptoms: Set<String>, note: String?, water: Int, sleepHours: Float? = null) =
         db.symptomDao().upsert(SymptomLogEntity(date.toEpochDay(), symptoms.joinToString(","), note, water, sleepHours))
     suspend fun saveWeight(date: LocalDate, kg: Double, week: Int?) =
