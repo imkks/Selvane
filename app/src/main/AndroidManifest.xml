@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Offline by construction: deliberately NO android.permission.INTERNET.
-         Only local reminder notifications, alarms and (optionally, off by
-         default) biometric unlock are requested. -->
+    <!-- User health records, predictions and PIN stay 100% on-device.
+         INTERNET is used only when the user opts in to download optional
+         studio soundscapes or content pack updates from our static Cloudflare R2 CDN. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

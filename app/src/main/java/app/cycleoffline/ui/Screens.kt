@@ -66,14 +66,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cycleoffline.data.ConsultGuide
 import app.cycleoffline.data.Content
-import app.cycleoffline.data.WeekCards
+import app.cycleoffline.data.FileAmbientPlayer
+import app.cycleoffline.data.RemotePackStore
+import app.cycleoffline.data.RemoteSoundscape
 import app.cycleoffline.data.Repository
+import app.cycleoffline.data.ResourcePacks
+import app.cycleoffline.data.SoundEffects
+import app.cycleoffline.data.StoryGuide
+import app.cycleoffline.data.WeekCards
 import app.cycleoffline.health.BmiMath
 import app.cycleoffline.health.GestationalAge
 import kotlinx.coroutines.delay
@@ -230,6 +237,34 @@ fun PregnancyHome(
         EyebrowCard("Your body", mom)
         Spacer(Modifier.height(14.dp))
         EyebrowCard("Today's tip", tip)
+        val weekRefs = remember(cardWeek) { ResourcePacks.weekReferences(context)[cardWeek].orEmpty() }
+        var refsExpanded by rememberSaveable(cardWeek) { mutableStateOf(false) }
+        if (weekRefs.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            PlumCard(Modifier.clickable { refsExpanded = !refsExpanded }) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow("Clinical references (${weekRefs.size})")
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (refsExpanded) "Hide" else "Show",
+                        color = Brand.RoseSoft,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                if (refsExpanded) {
+                    Spacer(Modifier.height(10.dp))
+                    weekRefs.forEach { ref ->
+                        Text(
+                            "• ${ref.title}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(14.dp))
         // Partner share card: plain-text summary via the system share sheet,
         // only when she taps. No weight, kicks or other health data included.
@@ -324,15 +359,54 @@ fun PregnancyHome(
                 }) { Text("Log") }
             }
         }
+        var todoCategory by rememberSaveable { mutableStateOf("All") }
+        val todoCategories = remember(todos) {
+            listOf("All") + todos.map { it.category }.distinct()
+        }
+        val filteredTodos = remember(todos, todoCategory) {
+            if (todoCategory == "All") todos else todos.filter { it.category == todoCategory }
+        }
+        val doneTodosCount = remember(todos) { todos.count { it.done } }
         SectionCard("To-do list") {
             if (todos.isEmpty()) {
                 Text("All clear. Add anything you want to remember below.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    "$doneTodosCount of ${todos.size} completed",
+                    color = Brand.RoseGold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    todoCategories.forEach { cat ->
+                        val sel = todoCategory == cat
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (sel) Brand.RoseGold else Brand.PlumDeep)
+                                .clickable { todoCategory = cat }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                cat, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            todos.forEach { todo ->
+            filteredTodos.forEach { todo ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(todo.done, { scope.launch { repo.setTodoDone(todo.id, it) } })
+                    Checkbox(todo.done, { checked ->
+                        scope.launch { repo.setTodoDone(todo.id, checked) }
+                        if (checked) SoundEffects.playSmallSuccess(context)
+                    })
                     Column {
                         Text(todo.title)
                         Text(todo.category, style = MaterialTheme.typography.bodyMedium,
@@ -340,6 +414,7 @@ fun PregnancyHome(
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(todoInput, { todoInput = it }, label = { Text("Add your own") },
                     modifier = Modifier.weight(1f))
@@ -554,24 +629,60 @@ fun DiscoverScreen(
     onProfile: () -> Unit,
     onWellbeing: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val states by repo.articleState.collectAsState(initial = emptyList())
+    val savedStories by repo.savedStories.collectAsState(initial = emptyList())
+    val allStories = remember { ResourcePacks.stories(context) }
     var category by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
+    var openStory by remember { mutableStateOf<StoryGuide?>(null) }
     var showConsult by rememberSaveable { mutableStateOf(false) }
-    val categories = listOf("All", "Saved") + Content.articles.map { it.category }.distinct()
+
+    val savedStoryIds = remember(savedStories) { savedStories.map { it.storyId }.toSet() }
+    val categories = remember(allStories) {
+        (listOf("All", "Saved") +
+            Content.articles.map { it.category } +
+            allStories.map { it.category }).distinct()
+    }
     val visible = Content.articles.filter { article ->
         val inCategory = when (category) {
             "All" -> settings.mode.key in article.modes
             "Saved" -> states.any { it.articleId == article.id && it.saved }
-            else -> article.category == category
+            else -> article.category.equals(category, ignoreCase = true)
         }
         inCategory && (query.isBlank() ||
             article.title.contains(query, true) || article.category.contains(query, true))
     }
+    val visibleStories = remember(allStories, category, query, settings.mode, savedStoryIds) {
+        allStories.filter { story ->
+            val inCategory = when (category) {
+                "All" -> settings.mode.key in story.modes
+                "Saved" -> story.id in savedStoryIds
+                else -> story.category.equals(category, ignoreCase = true)
+            }
+            inCategory && (query.isBlank() ||
+                story.title.contains(query, true) ||
+                story.category.contains(query, true) ||
+                story.slides.any { it.text.contains(query, true) })
+        }
+    }
     val featured = visible.firstOrNull()
     val rest = visible.drop(1)
+
+    val activeStory = openStory
+    if (activeStory != null) {
+        StoryReaderScreen(
+            story = activeStory,
+            saved = activeStory.id in savedStoryIds,
+            onToggleSave = {
+                scope.launch { repo.toggleStorySaved(activeStory.id, activeStory.id !in savedStoryIds) }
+            },
+            onBack = { openStory = null },
+        )
+        return
+    }
 
     if (showConsult) {
         ConsultScreen(
@@ -588,10 +699,12 @@ fun DiscoverScreen(
             Spacer(Modifier.height(26.dp))
             Text("Discover", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
             Spacer(Modifier.height(6.dp))
-            Text("Guides that work offline",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+            Text(
+                "Guides & ${allStories.size} quick stories that work offline",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
+            )
             Spacer(Modifier.height(20.dp))
-            SearchPill(query, { query = it }, "Search guides")
+            SearchPill(query, { query = it }, "Search guides & stories")
             Spacer(Modifier.height(16.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -614,17 +727,92 @@ fun DiscoverScreen(
             ConsultEntryCard { showConsult = true }
             Spacer(Modifier.height(20.dp))
         }
-        if (featured == null) {
+        if (visibleStories.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow("Quick stories · ${visibleStories.size}")
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Tap to read",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    visibleStories.take(24).forEach { story ->
+                        val isSaved = story.id in savedStoryIds
+                        Card(
+                            Modifier.width(236.dp).clickable { openStory = story },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        ) {
+                            Column(Modifier.padding(18.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        story.category.uppercase(),
+                                        color = Brand.RoseGold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 1.sp,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                    )
+                                    if (isSaved) {
+                                        Icon(
+                                            Icons.Filled.Favorite,
+                                            contentDescription = "Saved",
+                                            tint = Brand.RoseGold,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    story.title,
+                                    fontFamily = SelvaneFonts.DisplaySerif,
+                                    fontSize = 19.sp,
+                                    lineHeight = 24.sp,
+                                    maxLines = 3,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    story.slides.first().text,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    maxLines = 2,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    "${story.slides.size} card" +
+                                        (if (story.slides.size == 1) "" else "s") +
+                                        " · ${story.minutes} min",
+                                    color = Brand.Apricot,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+        }
+        if (featured == null && visibleStories.isEmpty()) {
             item {
                 EmptyState(
                     if (category == "Saved") "Nothing saved yet" else "No guides found",
                     if (category == "Saved")
-                        "Tap the bookmark on any guide and it will wait for you here, offline."
+                        "Tap the heart on any guide or story and it will wait for you here, offline."
                     else "Try another search or category — every guide here is bundled in the app.",
                 )
                 Spacer(Modifier.height(16.dp))
             }
-        } else {
+        } else if (featured != null) {
             item {
                 val state = states.firstOrNull { it.articleId == featured.id }
                 Card(
@@ -737,6 +925,122 @@ fun DiscoverScreen(
     }
 }
 
+@Composable
+private fun StoryReaderScreen(
+    story: StoryGuide,
+    saved: Boolean,
+    onToggleSave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var slideIndex by rememberSaveable(story.id) { mutableStateOf(0) }
+    val safeIdx = slideIndex.coerceIn(0, (story.slides.size - 1).coerceAtLeast(0))
+    val slide = story.slides[safeIdx]
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        item {
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹ Back", color = Brand.RoseSoft) }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(onClick = onToggleSave),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (saved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (saved) "Saved" else "Save story",
+                        tint = Brand.RoseGold,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Eyebrow("${story.category} · ${safeIdx + 1} of ${story.slides.size}")
+            Spacer(Modifier.height(10.dp))
+            Text(story.title, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 32.sp, lineHeight = 38.sp)
+            Spacer(Modifier.height(16.dp))
+            if (story.slides.size > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    story.slides.indices.forEach { idx ->
+                        Box(
+                            Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50))
+                                .background(
+                                    if (idx <= safeIdx) Brand.RoseGold
+                                    else MaterialTheme.colorScheme.surface,
+                                )
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Box(
+                    Modifier.background(
+                        Brush.linearGradient(listOf(Brand.PlumDeep, Brand.RaisedPlum))
+                    )
+                ) {
+                    Column(Modifier.padding(24.dp)) {
+                        Text(
+                            slide.title,
+                            fontFamily = SelvaneFonts.DisplaySerif,
+                            fontSize = 24.sp,
+                            lineHeight = 30.sp,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            slide.text,
+                            fontSize = 17.sp,
+                            lineHeight = 26.sp,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            if (story.slides.size > 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { if (safeIdx > 0) slideIndex = safeIdx - 1 },
+                        enabled = safeIdx > 0,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Previous") }
+                    Button(
+                        onClick = {
+                            if (safeIdx < story.slides.lastIndex) slideIndex = safeIdx + 1 else onBack()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (safeIdx < story.slides.lastIndex) "Next card" else "Done") }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            if (story.references.isNotEmpty()) {
+                PlumCard {
+                    Eyebrow("Clinical references (${story.references.size})")
+                    Spacer(Modifier.height(10.dp))
+                    story.references.forEach { ref ->
+                        Text(
+                            "• ${ref.title}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
 /**
  * Wellbeing — parity with selvane-wellbeing.png: serif title + moon dots,
  * affirmation hero (gradient, heart, New affirmation), breath card with
@@ -752,37 +1056,83 @@ fun WellbeingScreen(
     onProfile: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val liked by repo.affirmationState.collectAsState(initial = emptyList())
     val habits by repo.habits.collectAsState(initial = emptyList())
     val history by repo.habitHistory.collectAsState(initial = emptyList())
+    val affirmationCategories = remember { ResourcePacks.affirmationCategories(context) }
+    val allAffirmations = remember(affirmationCategories) {
+        affirmationCategories.flatMap { it.items }.ifEmpty { Content.affirmations }
+    }
+    var selectedAffCategory by rememberSaveable { mutableStateOf("All") }
     var habitInput by remember { mutableStateOf("") }
     var breathing by remember { mutableStateOf(false) }
+    var breathSoundOn by rememberSaveable { mutableStateOf(true) }
     var breathPhase by remember { mutableStateOf("READY") }
     var breathCycle by remember { mutableStateOf(0) }
-    var affirmationIndex by remember {
-        mutableStateOf((LocalDate.now().toEpochDay() % Content.affirmations.size).toInt())
+    var affirmationIndex by rememberSaveable {
+        mutableStateOf((LocalDate.now().toEpochDay() % allAffirmations.size.coerceAtLeast(1)).toInt())
     }
     var yogaOpen by remember { mutableStateOf(false) }
+    var soundscapesOpen by remember { mutableStateOf(false) }
     var showConsult by rememberSaveable { mutableStateOf(false) }
-    var ambient by remember { mutableStateOf<String?>(null) }
+    // Prefix "synth:" for built-in offline noise, "r2:<id>" for downloaded studio tracks.
+    var activeSoundKey by remember { mutableStateOf<String?>(null) }
+    var activeSoundLabel by remember { mutableStateOf<String?>(null) }
+    var r2Soundscapes by remember { mutableStateOf(RemotePackStore.cachedSoundscapes(context)) }
+    var downloadedIds by remember { mutableStateOf(RemotePackStore.downloadedSoundscapeIds(context)) }
+    var downloadingId by remember { mutableStateOf<String?>(null) }
+    var cdnStatus by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now().toEpochDay()
 
-    LaunchedEffect(breathing) {
-        if (!breathing) { breathPhase = "READY"; return@LaunchedEffect }
+    fun stopAllAmbient() {
+        AmbientNoise.stop()
+        FileAmbientPlayer.stop()
+        activeSoundKey = null
+        activeSoundLabel = null
+    }
+
+    LaunchedEffect(breathing, breathSoundOn) {
+        if (!breathing) {
+            breathPhase = "READY"
+            SoundEffects.stop()
+            return@LaunchedEffect
+        }
         while (breathing) {
-            breathPhase = "BREATHE IN"; delay(4000)
+            breathPhase = "BREATHE IN"
+            if (breathSoundOn) SoundEffects.playInhale(context)
+            delay(4000)
             if (!breathing) break
-            breathPhase = "HOLD"; delay(4000)
+            breathPhase = "HOLD"
+            if (breathSoundOn) SoundEffects.playBreathCue(context)
+            delay(4000)
             if (!breathing) break
-            breathPhase = "BREATHE OUT"; delay(6000)
+            breathPhase = "BREATHE OUT"
+            if (breathSoundOn) SoundEffects.playExhale(context)
+            delay(6000)
             breathCycle++
         }
     }
-    DisposableEffect(Unit) { onDispose { AmbientNoise.stop() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            AmbientNoise.stop()
+            FileAmbientPlayer.stop()
+            SoundEffects.stop()
+        }
+    }
 
-    val affirmation = Content.affirmations[affirmationIndex % Content.affirmations.size]
-    val isLiked = liked.any { it.affirmationId == affirmation.id && it.liked }
+    val likedIds = remember(liked) { liked.filter { it.liked }.map { it.affirmationId }.toSet() }
+    val activeAffirmations = remember(allAffirmations, affirmationCategories, selectedAffCategory, likedIds) {
+        when (selectedAffCategory) {
+            "All" -> allAffirmations
+            "Liked" -> allAffirmations.filter { it.id in likedIds }.ifEmpty { allAffirmations }
+            else -> affirmationCategories.firstOrNull { it.category == selectedAffCategory }?.items
+                ?: allAffirmations
+        }
+    }
+    val affirmation = activeAffirmations[affirmationIndex.mod(activeAffirmations.size.coerceAtLeast(1))]
+    val isLiked = affirmation.id in likedIds
     val doneToday = habits.count { h -> history.any { it.taskId == h.id && it.dateEpochDay == today } }
     val streak = run {
         val days = history.map { it.dateEpochDay }.toSet()
@@ -815,7 +1165,38 @@ fun WellbeingScreen(
             Spacer(Modifier.height(6.dp))
             Text("Small rituals, only for you",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
+            // Affirmation category chips
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                val affChips = remember(affirmationCategories, likedIds.size) {
+                    buildList {
+                        add("All")
+                        if (likedIds.isNotEmpty()) add("Liked")
+                        addAll(affirmationCategories.map { it.category })
+                    }
+                }
+                affChips.forEach { chip ->
+                    val sel = selectedAffCategory == chip
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(if (sel) Brand.RoseGold else MaterialTheme.colorScheme.surface)
+                            .clickable {
+                                selectedAffCategory = chip
+                                affirmationIndex = 0
+                            }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            chip, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
             // Affirmation hero
             Card(
                 Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
@@ -827,7 +1208,7 @@ fun WellbeingScreen(
                     )
                 ) {
                     Column(Modifier.padding(24.dp)) {
-                        Eyebrow("Today's affirmation")
+                        Eyebrow("Today's affirmation · ${activeAffirmations.size} in set")
                         Spacer(Modifier.height(16.dp))
                         Text("“${affirmation.text}”", fontFamily = SelvaneFonts.DisplaySerif,
                             fontSize = 27.sp, lineHeight = 35.sp)
@@ -870,11 +1251,28 @@ fun WellbeingScreen(
             Spacer(Modifier.height(16.dp))
             // Breath card
             PlumCard {
-                Text("Breathe with the moon", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 26.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("4-4-6 guided breathing · 3 minutes" +
-                    if (breathCycle > 0) " · $breathCycle cycles done" else "",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Breathe with the moon", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 26.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("4-4-6 guided breathing · 3 minutes" +
+                            if (breathCycle > 0) " · $breathCycle cycles done" else "",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(Brand.PlumDeep)
+                            .clickable { breathSoundOn = !breathSoundOn }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (breathSoundOn) "♪ Cues on" else "Cues off",
+                            color = if (breathSoundOn) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(190.dp), contentAlignment = Alignment.Center) {
@@ -943,7 +1341,12 @@ fun WellbeingScreen(
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable {
-                                    scope.launch { repo.setHabitDone(habit.id, LocalDate.now(), !done) }
+                                    val becomingDone = !done
+                                    scope.launch { repo.setHabitDone(habit.id, LocalDate.now(), becomingDone) }
+                                    if (becomingDone) {
+                                        if (doneToday + 1 >= habits.size) SoundEffects.playHabitComplete(context)
+                                        else SoundEffects.playSmallSuccess(context)
+                                    }
                                 }
                                 .padding(vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -984,16 +1387,85 @@ fun WellbeingScreen(
                     sub = "12 min, trimester friendly", modifier = Modifier.weight(1f),
                 ) { yogaOpen = !yogaOpen }
                 ToolCard(
-                    glyph = "☾", title = "Ambient sounds",
-                    sub = ambient?.let { "Playing: $it" } ?: "Rain, Night garden",
+                    glyph = "☾", title = "Soundscapes",
+                    sub = activeSoundLabel?.let { "Playing: $it" } ?: "Offline & studio audio",
                     modifier = Modifier.weight(1f),
-                ) {
-                    val next = when (ambient) {
-                        null -> "Rain"; "Rain" -> "Night garden"; "Night garden" -> "Ocean"; else -> null
-                    }
-                    ambient = next
-                    if (next == null) AmbientNoise.stop() else AmbientNoise.play(next)
-                }
+                ) { soundscapesOpen = !soundscapesOpen }
+            }
+            if (soundscapesOpen) {
+                Spacer(Modifier.height(14.dp))
+                SoundscapesPanel(
+                    activeSoundKey = activeSoundKey,
+                    r2Soundscapes = r2Soundscapes,
+                    downloadedIds = downloadedIds,
+                    downloadingId = downloadingId,
+                    cdnStatus = cdnStatus,
+                    onPlayOffline = { name ->
+                        val key = "synth:$name"
+                        if (activeSoundKey == key) {
+                            stopAllAmbient()
+                        } else {
+                            FileAmbientPlayer.stop()
+                            AmbientNoise.play(name)
+                            activeSoundKey = key
+                            activeSoundLabel = name
+                        }
+                    },
+                    onPlayOrDownloadR2 = { track ->
+                        val key = "r2:${track.id}"
+                        if (activeSoundKey == key) {
+                            stopAllAmbient()
+                        } else if (track.id in downloadedIds) {
+                            AmbientNoise.stop()
+                            val ok = FileAmbientPlayer.play(RemotePackStore.cachedAudioFile(context, track.id), track.loop)
+                            if (ok) {
+                                activeSoundKey = key
+                                activeSoundLabel = track.title
+                                cdnStatus = null
+                            } else {
+                                cdnStatus = "Could not play ${track.title}. Try downloading again."
+                            }
+                        } else {
+                            downloadingId = track.id
+                            cdnStatus = "Downloading ${track.title}…"
+                            scope.launch {
+                                val res = RemotePackStore.downloadSoundscape(context, track)
+                                downloadingId = null
+                                res.onSuccess { file ->
+                                    downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
+                                    AmbientNoise.stop()
+                                    if (FileAmbientPlayer.play(file, track.loop)) {
+                                        activeSoundKey = key
+                                        activeSoundLabel = track.title
+                                    }
+                                    cdnStatus = "${track.title} saved for offline playback."
+                                }.onFailure { err ->
+                                    cdnStatus = err.message ?: "Download unavailable right now."
+                                }
+                            }
+                        }
+                    },
+                    onRemoveR2 = { track ->
+                        if (activeSoundKey == "r2:${track.id}") stopAllAmbient()
+                        RemotePackStore.deleteSoundscape(context, track.id)
+                        downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
+                    },
+                    onRefreshCdn = {
+                        cdnStatus = "Checking Cloudflare pack catalog…"
+                        scope.launch {
+                            RemotePackStore.fetchManifest(context)
+                                .onSuccess { manifest ->
+                                    if (manifest.soundscapes.isNotEmpty()) {
+                                        r2Soundscapes = manifest.soundscapes
+                                    }
+                                    cdnStatus = "Catalog up to date (${manifest.soundscapes.size} studio tracks)."
+                                }
+                                .onFailure { err ->
+                                    cdnStatus = err.message ?: "Could not reach Cloudflare CDN."
+                                }
+                        }
+                    },
+                )
             }
             if (yogaOpen) {
                 Spacer(Modifier.height(14.dp))
@@ -1003,22 +1475,137 @@ fun WellbeingScreen(
                     Text(
                         "Cat-cow (1 min) · Side stretch (2 min) · Supported squat (2 min) · " +
                             "Wall calf stretch (2 min) · Seated breathing (3 min) · Rest on your side (2 min).\n\n" +
-                            "Move within comfort and stop if anything hurts. Illustrated sequences " +
-                            "ship with the content pack.",
+                            "Move within comfort and stop if anything hurts. Video sequences " +
+                            "are staged for the optional Cloudflare media pack.",
                         fontSize = 15.sp, lineHeight = 22.sp,
                     )
                 }
             }
-            if (ambient != null) {
+            if (activeSoundLabel != null) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    "♪ $ambient — generated on this phone, tap the tile to change or stop.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "♪ Playing: $activeSoundLabel",
+                        color = Brand.RoseGold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { stopAllAmbient() }) { Text("Stop", color = Brand.RoseSoft) }
+                }
             }
             Spacer(Modifier.height(16.dp))
             ConsultEntryCard { showConsult = true }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun SoundscapesPanel(
+    activeSoundKey: String?,
+    r2Soundscapes: List<RemoteSoundscape>,
+    downloadedIds: Set<String>,
+    downloadingId: String?,
+    cdnStatus: String?,
+    onPlayOffline: (String) -> Unit,
+    onPlayOrDownloadR2: (RemoteSoundscape) -> Unit,
+    onRemoveR2: (RemoteSoundscape) -> Unit,
+    onRefreshCdn: () -> Unit,
+) {
+    PlumCard {
+        Eyebrow("Built-in offline")
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            listOf("Rain", "Night garden", "Ocean").forEach { name ->
+                val playing = activeSoundKey == "synth:$name"
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (playing) Brand.RoseGold else Brand.PlumDeep)
+                        .clickable { onPlayOffline(name) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        if (playing) "■ $name" else "▶ $name",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (playing) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("Studio soundscapes · CDN")
+            Spacer(Modifier.weight(1f))
+            if (RemotePackStore.isCdnConfigured) {
+                Text(
+                    "Refresh",
+                    color = Brand.RoseSoft,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable(onClick = onRefreshCdn),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (RemotePackStore.isCdnConfigured)
+                "Downloaded once from our static Cloudflare CDN and kept offline on this phone."
+            else
+                "Ready for Cloudflare R2 — once your CDN URL is published, tap any studio track to save it offline.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (!cdnStatus.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(cdnStatus, color = Brand.Apricot, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        r2Soundscapes.forEach { track ->
+            val downloaded = track.id in downloadedIds
+            val playing = activeSoundKey == "r2:${track.id}"
+            val busy = downloadingId == track.id
+            val sizeLabel = if (track.bytes >= 1_000_000L) "%.1f MB".format(track.bytes / 1_048_576.0)
+            else "${(track.bytes / 1024L).coerceAtLeast(1)} KB"
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "${track.subtitle} · $sizeLabel" + if (downloaded) " · Offline" else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
+                }
+                if (downloaded) {
+                    TextButton(onClick = { onRemoveR2(track) }) {
+                        Text("Remove", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (playing) Brand.RoseGold else Brand.PlumDeep)
+                        .clickable(enabled = !busy) { onPlayOrDownloadR2(track) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        when {
+                            busy -> "…"
+                            playing -> "Stop"
+                            downloaded -> "Play"
+                            else -> "Get"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (playing) Brand.PlumInk else Brand.RoseGold,
+                    )
+                }
+            }
         }
     }
 }

@@ -473,9 +473,19 @@ fun ProfileScreen(
                     )
                     VaultRow(
                         "Sent anywhere",
-                        if (hasInternet) "Selvane can reach the internet on this install"
+                        if (hasInternet) "0 bytes of your data — internet is only for optional media packs"
                         else "0 bytes — Selvane has no internet permission",
                     )
+                    val cdnCachedBytes = remember {
+                        runCatching { app.cycleoffline.data.RemotePackStore.cachedBytes(context) }
+                            .getOrDefault(0L)
+                    }
+                    if (cdnCachedBytes > 0L) {
+                        VaultRow(
+                            "Downloaded media cache",
+                            formatBytes(cdnCachedBytes),
+                        )
+                    }
                     VaultRow(
                         "Last encrypted export",
                         lastExportDay?.let { LocalDate.ofEpochDay(it).format(dateFmt) }

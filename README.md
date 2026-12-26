@@ -26,6 +26,17 @@ Debug APK: `~/workspace/your_files/Selvane-debug.apk`.
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
 
+## English Resource Packs & Cloudflare R2
+- **Bundled offline (`app/src/main/assets/content/` + `res/raw/sfx_*.ogg`, ~515 KB compressed):**
+  44 affirmation categories (2,373 items), 221 quick stories (441 slides + clinical references),
+  53 cleaned pregnancy checklist items, 348 pregnancy week references, and 8 Ogg Vorbis breath/habit/heartbeat SFX.
+- **Cloudflare R2 optional media (`cloudflare-r2/dist/v1/`, ~9.5 MB):**
+  7 Ogg Vorbis studio soundscapes (5.8 MB, down from 40 MB raw WAV/MP3), OTA English content packs,
+  9 celebration/wellbeing Lottie animations, 5 persona avatar loops, and 6 mode backgrounds, indexed by `v1/manifest.json` with SHA-256 checksums.
+- Rebuild packs: `python3 scripts/prepare_resources.py --source <extracted_dir>`
+- Publish to R2: `./cloudflare-r2/publish.sh <r2-bucket-name>`
+- Point APK at your R2 URL: `gradle :app:assembleRelease -PcdnBaseUrl=https://<your-r2-domain>`
+
 ## UX Wave 1 + 2 (v0.4.0, 26 Dec 2026)
 Roadmap/audits: `~/workspace/femin-offline-design/UX-ROADMAP.md`.
 - Trust+loop: real late-period state (predictions never roll forward),

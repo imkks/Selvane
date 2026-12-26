@@ -13,6 +13,9 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
+        val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as? String)
+            ?.trim()?.trimEnd('/') ?: ""
+        buildConfigField("String", "CDN_BASE_URL", "\"$cdnBaseUrl\"")
     }
     buildTypes { release { isMinifyEnabled = true; isShrinkResources = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

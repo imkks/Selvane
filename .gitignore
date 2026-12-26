@@ -7,3 +7,6 @@ local.properties
 
 # Bundled font binaries cannot be pushed; run ./fetch-fonts.sh after checkout
 app/src/main/res/font/*.ttf
+
+# Staged Cloudflare R2 binary bundle (regenerated via scripts/prepare_resources.py)
+cloudflare-r2/dist/

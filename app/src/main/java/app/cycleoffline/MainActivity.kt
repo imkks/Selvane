@@ -84,8 +84,14 @@ class MainActivity : FragmentActivity() {
         // Database construction is lazy (no I/O until first query), but guard
         // it anyway: a failure here must show a retry screen, not a crash.
         val repo = runCatching { Repository(AppDatabase.get(this)) }.getOrNull()
-        if (repo != null) {
-            lifecycleScope.launch { runCatching { repo.seedIfEmpty() } }
+        lifecycleScope.launch {
+            runCatching { app.cycleoffline.data.ResourcePacks.warmUp(applicationContext) }
+            if (repo != null) {
+                runCatching {
+                    val presetTodos = app.cycleoffline.data.ResourcePacks.momTodos(applicationContext)
+                    repo.seedIfEmpty(presetTodos)
+                }
+            }
         }
 
         // null = still checking, true = locked, false = unlocked / no PIN.

@@ -229,6 +229,7 @@ data class StorySavedEntity(
     @Query("DELETE FROM baby_name_favorites WHERE name = :name") suspend fun removeBabyName(name: String)
     @Query("SELECT * FROM stories_saved") fun stories(): Flow<List<StorySavedEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveStory(s: StorySavedEntity)
+    @Query("DELETE FROM stories_saved WHERE storyId = :storyId") suspend fun removeStory(storyId: String)
     @Query("SELECT * FROM affirmation_state") suspend fun affirmationsOnce(): List<AffirmationStateEntity>
     @Query("SELECT * FROM article_state") suspend fun articlesOnce(): List<ArticleStateEntity>
     @Query("SELECT * FROM baby_name_favorites") suspend fun babyNamesOnce(): List<BabyNameFavoriteEntity>
@@ -297,6 +298,7 @@ class Repository(private val db: AppDatabase) {
     val affirmationState = db.contentDao().affirmations()
     val articleState = db.contentDao().articles()
     val babyNameFavs = db.contentDao().babyNames()
+    val savedStories = db.contentDao().stories()
 
     /**
      * Log a period start. Idempotent per start date (re-tapping never creates
@@ -424,6 +426,10 @@ class Repository(private val db: AppDatabase) {
         if (fav) db.contentDao().addBabyName(BabyNameFavoriteEntity(name, origin))
         else db.contentDao().removeBabyName(name)
     }
+    suspend fun toggleStorySaved(storyId: String, saved: Boolean) {
+        if (saved) db.contentDao().saveStory(StorySavedEntity(storyId, LocalDate.now().toEpochDay()))
+        else db.contentDao().removeStory(storyId)
+    }
 
     suspend fun snapshot(settings: Map<String, String>): BackupData = BackupData(
         settings = settings,
@@ -475,8 +481,8 @@ class Repository(private val db: AppDatabase) {
         db.contentDao().clearBabyNames(); db.contentDao().clearStories()
     }
 
-    /** Demo seed so first launch shows a living app. All content original. */
-    suspend fun seedIfEmpty() {
+    /** Demo seed so first launch shows a living app. */
+    suspend fun seedIfEmpty(presetTodos: List<PresetTodo> = emptyList()) {
         if (db.periodDao().cycleCount() > 0) return
         val today = LocalDate.now()
         // Three past cycles: starts 84, 56, 27 days ago (lengths 28, 29) -> today is cycle day 28-ish demo,
@@ -494,15 +500,21 @@ class Repository(private val db: AppDatabase) {
         db.weightDao().upsert(WeightLogEntity(today.minusDays(7).toEpochDay(), 61.5))
         db.weightDao().upsert(WeightLogEntity(today.toEpochDay(), 61.8))
         if (db.todoDao().count() == 0) {
-            listOf(
-                "Book first antenatal visit" to "First trimester",
-                "Start a daily vitamin routine" to "First trimester",
-                "Plan the anatomy scan" to "Second trimester",
-                "Choose a hospital or birth centre" to "Second trimester",
-                "Pack the hospital bag" to "Hospital bag",
-                "Install the car seat" to "Third trimester",
-                "Stock easy freezer meals" to "Bringing baby home",
-            ).forEach { (t, c) -> db.todoDao().insert(MomTodoEntity(title = t, category = c)) }
+            if (presetTodos.isNotEmpty()) {
+                presetTodos.forEach { t ->
+                    db.todoDao().insert(MomTodoEntity(title = t.title, category = t.category))
+                }
+            } else {
+                listOf(
+                    "Book first antenatal visit" to "First trimester",
+                    "Start a daily vitamin routine" to "First trimester",
+                    "Plan the anatomy scan" to "Second trimester",
+                    "Choose a hospital or birth centre" to "Second trimester",
+                    "Pack the hospital bag" to "Hospital bag",
+                    "Install the car seat" to "Third trimester",
+                    "Stock easy freezer meals" to "Bringing baby home",
+                ).forEach { (t, c) -> db.todoDao().insert(MomTodoEntity(title = t, category = c)) }
+            }
         }
         if (db.habitDao().count() == 0) {
             listOf("Drink a glass of water", "Ten-minute walk", "Vitamins", "Stretch before bed")
