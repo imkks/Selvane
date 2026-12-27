@@ -5,7 +5,7 @@ Approved design: 8 Stitch screens in `~/workspace/femin-offline-design/.stitch/d
 Method: `approved_design_native_parity` skill. Creative direction:
 **your cycle as a moonphase, kept in a private night garden** — orbital
 moon-phase rings, moon dots, crescent/star motifs, serif headlines,
-pill shapes, quiet plum chrome. Tokens are named values in
+quiet plum chrome (pill only for primary CTA/chips since the v0.4.1 unslop pass — see `UNSLOP.md`). Tokens are named values in
 `ui/Theme.kt` (`Brand.*`); shared shapes live in `ui/Components.kt`
 (header + mode pill, MoonDots, NightGarden backdrop, RosePillButton,
 SearchPill, StepperRow, Eyebrow, PrivacyNote, EmptyState, NightGardenArt).

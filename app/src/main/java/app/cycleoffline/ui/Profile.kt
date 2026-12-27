@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,6 +90,7 @@ fun Settings.toBackupMap(): Map<String, String> = mapOf(
     "userName" to userName,
     "unitsMetric" to unitsMetric.toString(),
     "discreetMode" to discreetMode.toString(),
+    "autoDownload" to autoDownload.toString(),
     "biometricUnlock" to biometricUnlock.toString(),
     "hideFromRecents" to hideFromRecents.toString(),
 )
@@ -120,6 +115,7 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     userName = m["userName"] ?: userName,
     unitsMetric = m["unitsMetric"]?.toBooleanStrictOrNull() ?: unitsMetric,
     discreetMode = m["discreetMode"]?.toBooleanStrictOrNull() ?: discreetMode,
+    autoDownload = m["autoDownload"]?.toBooleanStrictOrNull() ?: autoDownload,
     biometricUnlock = m["biometricUnlock"]?.toBooleanStrictOrNull() ?: biometricUnlock,
     hideFromRecents = m["hideFromRecents"]?.toBooleanStrictOrNull() ?: hideFromRecents,
 )
@@ -161,10 +157,10 @@ fun ProfileScreen(
         ?: cycles.orEmpty().minOfOrNull { it.startEpochDay }
     val vaultPrefs = remember { context.getSharedPreferences("vault", Context.MODE_PRIVATE) }
     var lastExportDay by remember {
-        mutableStateOf(vaultPrefs.getLong("lastExportEpochDay", -1L).takeIf { it >= 0 })
+        mutableStateOf(runCatching { vaultPrefs.getLong("lastExportEpochDay", -1L) }.getOrDefault(-1L).takeIf { it >= 0 })
     }
     var exportPromptDismissedDay by remember {
-        mutableStateOf(vaultPrefs.getLong("exportPromptDismissedEpochDay", -1L).takeIf { it >= 0 })
+        mutableStateOf(runCatching { vaultPrefs.getLong("exportPromptDismissedEpochDay", -1L) }.getOrDefault(-1L).takeIf { it >= 0 })
     }
     val todayEpochDay = LocalDate.now().toEpochDay()
     // Export as care, not nag: only once the record is worth keeping, at most
@@ -201,7 +197,7 @@ fun ProfileScreen(
                     lastExportDay = exportDay
                     message = "Encrypted backup saved. Keep the password safe — without it the file can't be opened."
                 } catch (e: Exception) {
-                    message = "Export failed: ${e.message}"
+                    message = "That copy could not be saved"
                 } finally {
                     password.fill(' ')
                 }
@@ -219,7 +215,7 @@ fun ProfileScreen(
                             ?: error("Could not read the chosen file")
                     }
                 } catch (e: Exception) {
-                    message = "Import failed: ${e.message}"
+                    message = "That backup could not be opened"
                 }
             }
         }
@@ -230,52 +226,44 @@ fun ProfileScreen(
     var deleteDialog by remember { mutableStateOf(false) }
     fun toggleRow(row: String) { expandedRow = if (expandedRow == row) null else row }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onSettingsMode(settings, onSettings), {})
-            Spacer(Modifier.height(26.dp))
-            Text("Profile", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
+            Spacer(Modifier.height(24.dp))
+            Text("Profile", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
             Spacer(Modifier.height(20.dp))
             // Identity card
             Card(
                 Modifier.fillMaxWidth().clickable { nameDialog = true },
-                shape = RoundedCornerShape(28.dp),
+                shape = Radius.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Box(
-                    Modifier.background(
-                        Brush.radialGradient(
-                            listOf(Brand.PlumDeep, MaterialTheme.colorScheme.surface),
-                            center = Offset(900f, 60f), radius = 620f,
-                        )
-                    )
+                    Modifier.background(MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(Modifier.padding(24.dp)) {
+                    Column(Modifier.padding(Space.Card)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AvatarDisc(settings.userName, size = 76)
-                            Spacer(Modifier.size(18.dp))
+                            Spacer(Modifier.size(20.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     settings.userName.ifBlank { "Your name" },
-                                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 30.sp,
+                                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 28.sp,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(modeLongLabel(settings.mode),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
                             }
-                            MoonDots()
-                        }
+                                                    }
                         Spacer(Modifier.height(20.dp))
                         Row(
-                            Modifier.clip(RoundedCornerShape(50))
-                                .background(Brand.PlumInk.copy(alpha = 0.55f))
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(Icons.Filled.Lock, contentDescription = null,
-                                tint = Brand.RoseGold, modifier = Modifier.size(17.dp))
+                            Icon(SelvaneIcons.Lock, contentDescription = null,
+                                tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
                             Text(
                                 when {
                                     !vaultLoaded -> "Your record, on this phone"
@@ -284,34 +272,34 @@ fun ProfileScreen(
                                     else -> "$recordCount records · kept on this phone"
                                 },
                                 color = Brand.Apricot,
-                                fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text("Tap to edit your name — it never leaves this phone.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             // Cycle & preferences
             PlumCard {
                 Text("Cycle & preferences",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
                 SettingsRow("Tracking mode", modePillLabel(settings.mode)) { toggleRow("mode") }
                 if (expandedRow == "mode") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 14.dp)) {
+                        modifier = Modifier.padding(bottom = 16.dp)) {
                         Mode.values().forEach { m ->
                             FilterChip(selected = settings.mode == m,
                                 onClick = { onSettings(settings.copy(mode = m)) },
-                                label = { Text(if (m == Mode.TTC) "TTC" else m.label) })
+                                label = { Text(m.label) })
                         }
                     }
                     if (settings.mode == Mode.PREGNANCY) {
                         Text("Due date: ${settings.dueEpochDay?.let { LocalDate.ofEpochDay(it).format(dateFmt) } ?: "sample (24w3d)"}",
                             style = MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(vertical = 10.dp)) {
+                            modifier = Modifier.padding(vertical = 12.dp)) {
                             OutlinedButton(onClick = {
                                 onSettings(settings.copy(dueEpochDay =
                                     PregnancyMath.dueDateFromWeeksPregnant(12, 0).toEpochDay()))
@@ -326,13 +314,13 @@ fun ProfileScreen(
                 DividerLine()
                 SettingsRow("Cycle length", "${settings.cycleLength} days") { toggleRow("cycle") }
                 if (expandedRow == "cycle") {
-                    Slider(settings.cycleLength.toFloat(),
+                    Slider(settings.cycleLength.coerceIn(21, 40).toFloat(),
                         { onSettings(settings.copy(cycleLength = it.toInt())) },
                         valueRange = 21f..40f, steps = 18)
                     Row(verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(bottom = 12.dp)) {
                         Switch(settings.smartCalculate, { onSettings(settings.copy(smartCalculate = it)) })
-                        Spacer(Modifier.size(10.dp))
+                        Spacer(Modifier.size(12.dp))
                         Text("Smart-calculate from my history (ignores irregular cycles)",
                             style = MaterialTheme.typography.bodyMedium)
                     }
@@ -340,14 +328,14 @@ fun ProfileScreen(
                 DividerLine()
                 SettingsRow("Period length", "${settings.periodLength} days") { toggleRow("period") }
                 if (expandedRow == "period") {
-                    Slider(settings.periodLength.toFloat(),
+                    Slider(settings.periodLength.coerceIn(2, 10).toFloat(),
                         { onSettings(settings.copy(periodLength = it.toInt())) },
                         valueRange = 2f..10f, steps = 7)
                 }
                 DividerLine()
                 SettingsRow("Luteal phase", "${settings.lutealLength} days") { toggleRow("luteal") }
                 if (expandedRow == "luteal") {
-                    Slider(settings.lutealLength.toFloat(),
+                    Slider(settings.lutealLength.coerceIn(9, 18).toFloat(),
                         { onSettings(settings.copy(lutealLength = it.toInt())) },
                         valueRange = 9f..18f, steps = 8)
                 }
@@ -360,7 +348,7 @@ fun ProfileScreen(
                         if (settings.reminderHour < 12) "AM" else "PM")}" else "Off",
                 ) { toggleRow("reminders") }
                 if (expandedRow == "reminders") {
-                    Column(Modifier.padding(bottom = 14.dp)) {
+                    Column(Modifier.padding(bottom = 16.dp)) {
                         Text(
                             if (settings.discreetMode)
                                 "Wording is discreet: reminders say only \u201CA quiet note from Selvane.\u201D"
@@ -368,21 +356,21 @@ fun ProfileScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(8.dp))
-                        ReminderToggle("Period ahead (2 days before)", settings.remindPeriod) {
+                        ReminderToggle("Period in two days", settings.remindPeriod) {
                             onSettings(settings.copy(remindPeriod = it))
                         }
                         ReminderToggle("Fertile window starts", settings.remindFertile) {
                             onSettings(settings.copy(remindFertile = it))
                         }
-                        ReminderToggle("Daily insight", settings.remindDaily) {
+                        ReminderToggle("Daily note", settings.remindDaily) {
                             onSettings(settings.copy(remindDaily = it))
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text("Reminder time: ${"%02d:00".format(settings.reminderHour)}")
-                        Slider(settings.reminderHour.toFloat(),
+                        Slider(settings.reminderHour.coerceIn(5, 22).toFloat(),
                             { onSettings(settings.copy(reminderHour = it.toInt())) },
                             valueRange = 5f..22f, steps = 16)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedButton(onClick = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -402,7 +390,7 @@ fun ProfileScreen(
                             }
                         }
                         if (!ReminderScheduler.canScheduleExact(context)) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text("Exact alarms aren't granted yet, so reminders may arrive a little late.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium)
@@ -414,34 +402,35 @@ fun ProfileScreen(
                     onSettings(settings.copy(unitsMetric = !settings.unitsMetric))
                 }
                 DividerLine()
-                SettingsRow("Moonphase Plum dark theme", trailing = {
+                SettingsRow("Dark theme", trailing = {
                     Switch(settings.darkTheme, { onSettings(settings.copy(darkTheme = it)) })
                 })
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             // Privacy centre
             Card(
                 Modifier.fillMaxWidth()
-                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
+                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.35f), Radius.Card),
+                shape = Radius.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(Modifier.padding(24.dp)) {
+                Column(Modifier.padding(Space.Card)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Privacy centre", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 27.sp,
+                        Text("Privacy centre", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 28.sp,
                             modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.Lock, contentDescription = null,
-                            tint = Brand.RoseGold, modifier = Modifier.size(26.dp))
+                        Icon(SelvaneIcons.Lock, contentDescription = null,
+                            tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     // Monthly vault report: proof, not slogan — every number
                     // below is counted from her record or read from Android
                     // itself, and she can verify the permissions in Settings.
                     val monthName = LocalDate.now().month
                         .getDisplayName(TextStyle.FULL, Locale.getDefault())
-                    Text("Your $monthName vault report",
-                        color = Brand.Apricot, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(10.dp))
+                    Text("$monthName, on this phone",
+                        color = Brand.Apricot, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(12.dp))
                     val dbBytes = remember {
                         runCatching { context.getDatabasePath("cycle-offline.db").length() }
                             .getOrDefault(0L)
@@ -473,7 +462,7 @@ fun ProfileScreen(
                     )
                     VaultRow(
                         "Sent anywhere",
-                        if (hasInternet) "0 bytes of your data — internet is only for optional media packs"
+                        if (hasInternet) "0 bytes of your data — downloads only bring content in, nothing of yours goes out"
                         else "0 bytes — Selvane has no internet permission",
                     )
                     val cdnCachedBytes = remember {
@@ -502,12 +491,12 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             // Discretion: privacy she can feel, each toggle explained honestly.
             PlumCard {
                 Text("Discretion",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
-                Spacer(Modifier.height(6.dp))
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                Spacer(Modifier.height(8.dp))
                 PrivacyToggle(
                     label = "Discreet notifications",
                     explanation = "Reminders say only \u201CA quiet note from Selvane\u201D — " +
@@ -522,9 +511,17 @@ fun ProfileScreen(
                     checked = settings.hideFromRecents,
                 ) { onSettings(settings.copy(hideFromRecents = it)) }
                 DividerLine()
+                PrivacyToggle(
+                    label = "Auto-download content",
+                    explanation = "New stories, backgrounds and soundscapes download " +
+                        "automatically (big files on Wi-Fi only). Nothing of yours is " +
+                        "ever sent — downloads only bring content in.",
+                    checked = settings.autoDownload,
+                ) { onSettings(settings.copy(autoDownload = it)) }
+                DividerLine()
                 val biometricAvailable = remember { biometricReady(context) }
                 PrivacyToggle(
-                    label = "Biometric unlock",
+                    label = "Fingerprint or face",
                     explanation = when {
                         !pinSet -> "Set a PIN below first — fingerprint or face sits " +
                             "beside it, never instead of it."
@@ -538,15 +535,16 @@ fun ProfileScreen(
                 ) { onSettings(settings.copy(biometricUnlock = it)) }
             }
             if (showExportPrompt) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 Card(
                     Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = Radius.Card,
                     colors = CardDefaults.cardColors(containerColor = Brand.PlumDeep),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
-                    Column(Modifier.padding(24.dp)) {
+                    Column(Modifier.padding(Space.Card)) {
                         Text("Your garden is growing",
-                            fontFamily = SelvaneFonts.DisplaySerif, fontSize = 24.sp)
+                            fontFamily = SelvaneFonts.DisplaySerif, fontSize = 21.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "$recordCount records, all on this one phone. " +
@@ -555,7 +553,7 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(onClick = { exportDialog = true }) { Text("Export a copy") }
                             TextButton(onClick = {
                                 vaultPrefs.edit()
@@ -567,20 +565,16 @@ fun ProfileScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             // Data actions
             PlumCard {
                 SettingsRow("Export my data", onClick = { exportDialog = true }, trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50)).background(Brand.PlumDeep)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Text("(encrypted file)", color = Brand.Apricot, fontSize = 13.sp)
-                        }
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("encrypted file", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium)
+                        Icon(SelvaneIcons.ArrowForward, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SelvaneIcons.IconSize))
                     }
                 })
                 DividerLine()
@@ -590,17 +584,17 @@ fun ProfileScreen(
                     Switch(checked = pinSet, onCheckedChange = { pinDialog = true })
                 })
                 DividerLine()
-                SettingsRow("Delete everything", labelColor = Brand.RoseGold,
+                SettingsRow("Delete everything", labelColor = Brand.Danger,
                     onClick = { deleteDialog = true }, trailing = {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete everything",
-                            tint = Brand.RoseGold, modifier = Modifier.size(20.dp))
+                        Icon(SelvaneIcons.Delete, contentDescription = "Delete everything",
+                            tint = Brand.Danger, modifier = Modifier.size(SelvaneIcons.IconSize))
                     })
             }
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
-                "${Brand.AppName} 0.4.0 — ${Brand.Tagline}",
+                "${Brand.AppName} ${app.cycleoffline.BuildConfig.VERSION_NAME} — ${Brand.Tagline}",
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
             )
             Spacer(Modifier.height(28.dp))
         }
@@ -747,7 +741,7 @@ fun ProfileScreen(
 private fun ReminderToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Switch(checked, onChange)
-        Spacer(Modifier.size(10.dp))
+        Spacer(Modifier.size(12.dp))
         Text(label)
     }
 }
@@ -888,12 +882,12 @@ private fun DividerLine() {
 @Composable
 private fun VaultRow(label: String, value: String) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null,
-            tint = Brand.RoseGold, modifier = Modifier.size(22.dp))
+        Icon(SelvaneIcons.CheckCircle, contentDescription = null,
+            tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 16.sp)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -933,6 +927,7 @@ private fun humanPermission(permission: String): String = when (permission) {
     Manifest.permission.SCHEDULE_EXACT_ALARM -> "Exact alarms"
     Manifest.permission.RECEIVE_BOOT_COMPLETED -> "Restart reminders after reboot"
     Manifest.permission.USE_BIOMETRIC -> "Fingerprint / face unlock"
-    Manifest.permission.INTERNET -> "Internet"
+    Manifest.permission.INTERNET -> "Internet (downloads only)"
+    Manifest.permission.ACCESS_NETWORK_STATE -> "Wi-Fi or mobile data check"
     else -> permission.substringAfterLast('.').lowercase().replace('_', ' ')
 }

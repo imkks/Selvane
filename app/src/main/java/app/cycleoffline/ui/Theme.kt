@@ -8,33 +8,32 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.cycleoffline.R
 
 /**
  * Selvane — Moonphase Plum (picked by Keshav, 26 Dec 2026).
  * Plum-ink #17101F, raised plum #241830, rose-gold #C98A7D,
  * muted violet #9B7EB8, apricot #E8C4A0, ivory #F3EBE3.
- * Serif headlines, pill shapes, orbital moon-phase ring. No green.
+ * Serif headlines, orbital moon-phase ring. No green.
+ * Unslop full pass (0.4.1): quiet chrome, richness only in the ring and
+ * the check-in moon; 4dp spacing grid, nested radii, hairline borders.
  * Reference: ~/workspace/femin-offline-design/.stitch/designs/selvane-home.png
  *
  * Wave 1 craft (UX-ROADMAP #6/#9, ux-audit-craft P0-1/P0-4/P1-4):
- *  - Real bundled type: Fraunces display serif + Inter UI sans (both OFL,
- *    see FONTS-LICENSE; binaries fetched by fetch-fonts.sh, gitignored).
+ *  - System type (Keshav's call, 27 Dec 2026, v0.4.5): platform serif for
+ *    display, platform sans for UI — no bundled fonts, no fetch, CI-clean.
+ *    The exact look varies by phone/OEM.
  *  - Semantic colour: one job per colour (see the alias block in [Brand]).
  *  - Contrast fixes: MutedPlum lifted, light RoseDeep deepened — every
  *    text-on-surface pairing below is ≥4.5:1 (ratios in comments).
  */
 object Brand {
     const val AppName = "Selvane"
-    const val Tagline = "Your cycle, by moonlight. Private and fully offline."
+    const val Tagline = "Your cycle, by moonlight"
 
     // ---- Raw palette (Moonphase Plum) -------------------------------------
     val PlumInk = Color(0xFF17101F)
@@ -126,44 +125,63 @@ object Brand {
 
     val LightCard = Color(0xFFFBF6EF)
     val LightVariant = Color(0xFFEEE1D6)
+
+    /** Hairline border on dark: ivory at 8%. Depth = surface step + hairline. */
+    val HairlineDark = Ivory.copy(alpha = 0.08f)
+
+    /** Hairline border on light: plum ink at 8%. */
+    val HairlineLight = PlumInk.copy(alpha = 0.08f)
 }
 
 /**
- * Bundled type families (audit P0-1). Both are variable OFL fonts fetched by
- * fetch-fonts.sh into res/font (gitignored binaries; licenses in
- * FONTS-LICENSE). Variable files keep one file per family; weight is
- * selected per [Font] entry, and Android (minSdk 26) resolves the wght axis.
- * If a weight is unavailable on an old OEM build the platform falls back to
- * the nearest instance of the same family — never a crash, never a
- * different typeface.
+ * Spacing tokens — everything on the 4dp grid (unslop pass 1).
+ * Page edge 24, card padding 20, group gap 16, related gap 8, section 32.
+ */
+object Space {
+    val Xxs = 4.dp
+    val Xs = 8.dp
+    val Sm = 12.dp
+    val Md = 16.dp
+    val Lg = 20.dp
+    val Xl = 24.dp
+    val Section = 32.dp
+    val Xxl = 40.dp
+    val Page = 24.dp
+    val Card = 20.dp
+}
+
+/**
+ * Radius ladder (unslop pass 7) — nested: inner = outer - padding.
+ * Pill is deliberate only for the primary CTA and chips; cards and panels
+ * get real radii so the eye can tell a surface from a control.
+ */
+object Radius {
+    val Control = RoundedCornerShape(12.dp)
+    val Card = RoundedCornerShape(16.dp)
+    val Panel = RoundedCornerShape(20.dp)
+    val SheetTop = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val Pill = RoundedCornerShape(50)
+}
+
+/**
+ * System type families (Keshav's call, 27 Dec 2026): no bundled fonts and
+ * no font fetch — DisplaySerif is the platform serif, UiSans the platform
+ * sans. This removes the CI failure class entirely (gitignored TTFs absent
+ * on clean checkouts) and ~1.2 MB from the APK. Trade-off, accepted: the
+ * exact serif/sans look varies by phone/OEM, and weights are resolved (or
+ * synthesized) by the platform.
  *
  * Use [DisplaySerif] for voice moments (wordmark, phase, week, affirmation,
  * article titles) and [UiSans] for data and controls. Screens should prefer
- * these / MaterialTheme.typography over FontFamily.Serif / Default.
- *
- * The wght axis is set explicitly per entry: Fraunces' default instance is
- * Black (wght 900), so relying on the file default would render every
- * headline at 900. Variation settings apply on API 26+ (our minSdk).
- * Fraunces keeps its default opsz 9 / WONK 1 character — sturdy, wonky
- * terminals that read as Selvane's signature at display sizes.
+ * these aliases / MaterialTheme.typography so a future type change stays
+ * one edit here.
  */
-@OptIn(ExperimentalTextApi::class)
 object SelvaneFonts {
-    /** Fraunces — high-contrast editorial display serif, the Selvane voice. */
-    val DisplaySerif = FontFamily(
-        Font(R.font.fraunces, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-        Font(R.font.fraunces, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-        Font(R.font.fraunces, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-        Font(R.font.fraunces, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    )
+    /** Platform serif — display/voice moments. */
+    val DisplaySerif: FontFamily = FontFamily.Serif
 
-    /** Inter — UI sans for body, labels, data and controls. */
-    val UiSans = FontFamily(
-        Font(R.font.inter, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-        Font(R.font.inter, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-        Font(R.font.inter, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-        Font(R.font.inter, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    )
+    /** Platform sans — body, labels, data and controls. */
+    val UiSans: FontFamily = FontFamily.SansSerif
 }
 
 /** Tabular (fixed-width) numerals for dates, countdowns, weights, timers. */
@@ -189,7 +207,7 @@ private val DarkScheme = darkColorScheme(
     surfaceVariant = Brand.PlumDeep,
     onSurfaceVariant = Brand.IvoryDim,
     outline = Brand.MutedPlum,
-    outlineVariant = Brand.PlumDeep,
+    outlineVariant = Brand.HairlineDark,
 )
 
 private val LightScheme = lightColorScheme(
@@ -212,47 +230,51 @@ private val LightScheme = lightColorScheme(
     surfaceVariant = Brand.LightVariant,
     onSurfaceVariant = Color(0xFF5C4A63),
     outline = Brand.MutedPlum,
-    outlineVariant = Brand.LightVariant,
+    outlineVariant = Brand.HairlineLight,
 )
 
 /**
  * Six-step type scale (audit P0-1): 56 / 40 / 28 / 21 / 16 / 14 (+12 caption).
- * Serif (Fraunces) for display/headline/title voice; Inter for body/label.
+ * Platform serif for display/headline/title voice; platform sans for body/label.
  * Numeral-bearing styles carry tabular figures so dates and countdowns
  * don't jitter as digits change.
  */
 private val AppTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 56.sp, lineHeight = 62.sp, fontFeatureSettings = "tnum",
+        fontSize = 56.sp, lineHeight = 64.sp, fontFeatureSettings = "tnum",
     ),
     displayMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 40.sp, lineHeight = 46.sp, fontFeatureSettings = "tnum",
+        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
+    ),
+    displaySmall = TextStyle(
+        fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
+        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 40.sp, lineHeight = 46.sp, fontFeatureSettings = "tnum",
+        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
     ),
     headlineMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 28.sp, lineHeight = 34.sp, fontFeatureSettings = "tnum",
+        fontSize = 28.sp, lineHeight = 36.sp, fontFeatureSettings = "tnum",
     ),
     headlineSmall = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium,
-        fontSize = 21.sp, lineHeight = 27.sp,
+        fontSize = 21.sp, lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium,
-        fontSize = 21.sp, lineHeight = 27.sp, fontFeatureSettings = "tnum",
+        fontSize = 21.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum",
     ),
     titleMedium = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp, lineHeight = 22.sp, fontFeatureSettings = "tnum",
+        fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum",
     ),
     titleSmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp, lineHeight = 19.sp, fontFeatureSettings = "tnum",
+        fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum",
     ),
     bodyLarge = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
@@ -260,15 +282,15 @@ private val AppTypography = Typography(
     ),
     bodyMedium = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
-        fontSize = 14.sp, lineHeight = 21.sp, fontFeatureSettings = "tnum",
+        fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum",
     ),
     bodySmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
-        fontSize = 12.sp, lineHeight = 17.sp, fontFeatureSettings = "tnum",
+        fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum",
     ),
     labelLarge = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp, lineHeight = 19.sp, fontFeatureSettings = "tnum",
+        fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum",
     ),
     labelMedium = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Medium,
@@ -276,18 +298,18 @@ private val AppTypography = Typography(
     ),
     labelSmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Medium,
-        fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp,
+        fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp,
         fontFeatureSettings = "tnum",
     ),
 )
 
-// Radius ladder (audit P1-2): controls 12, cards 24, sheets 28, heroes 36.
+// Radius ladder (unslop pass 7): control 12, card 16, panel 20.
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
-    small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(24.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    extraSmall = Radius.Control,
+    small = Radius.Control,
+    medium = Radius.Card,
+    large = Radius.Panel,
+    extraLarge = Radius.Panel,
 )
 
 @Composable

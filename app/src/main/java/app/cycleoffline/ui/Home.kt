@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -123,35 +124,36 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
-            Spacer(Modifier.height(22.dp))
-            val greeting = when (LocalTime.now().hour) {
-                in 5..11 -> "Good morning"
-                in 12..16 -> "Good afternoon"
-                in 17..21 -> "Good evening"
-                else -> "Good night"
-            }
+            Spacer(Modifier.height(24.dp))
             Text(
-                greeting + if (settings.userName.isNotBlank()) ", ${settings.userName}" else "" +
-                    " · " + today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
+                    if (settings.userName.isNotBlank()) " · ${settings.userName}" else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 headlineFor(settings, prediction, gestational, hasCycles),
                 style = MaterialTheme.typography.headlineLarge,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
         }
 
         if (isPregnancy) {
             item {
-                PregnancySummaryCard(gestational, dueDate, onBabyMom)
-                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().clip(Radius.Panel)) {
+                    HeroBackground(
+                        backgroundIdFor(settings.mode, prediction.phase, gestational.trimester),
+                        Modifier.matchParentSize(),
+                        artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
+                    )
+                    PregnancySummaryCard(gestational, dueDate, onBabyMom)
+                }
+                Spacer(Modifier.height(16.dp))
                 PrimaryLogRow(
                     showPeriodStart = false,
                     startedToday = false,
@@ -160,18 +162,18 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 QuickLogChips(settings, onLog) { showFlowSheet = true }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BodySaidCard(repo, settings, prediction)
                 Spacer(Modifier.height(12.dp))
                 EveningCheckInCard { showEvening = true }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BabyMomToolsCard(onBabyMom)
             }
         } else {
             item {
                 if (!hasCycles) {
                     EmptyCycleCard()
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
                 // Late / due: the most anxious moment gets a calm card, apricot, never alarm red.
                 if (hasCycles && prediction.isDueOrLate && !lateDismissed && !startedToday) {
@@ -182,7 +184,7 @@ fun HomeScreen(
                         onTookTest = { showTestSheet = true },
                         onNotYet = { lateDismissed = true },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 } else if (hasCycles && prediction.isDueOrLate && lateDismissed && !startedToday) {
                     Text(
                         "No rush. The estimate stays here whenever you're ready.",
@@ -256,7 +258,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BodySaidCard(repo, settings, prediction)
                 Spacer(Modifier.height(12.dp))
                 EveningCheckInCard { showEvening = true }
@@ -265,19 +267,30 @@ fun HomeScreen(
             if (hasCycles) {
                 item {
                     Spacer(Modifier.height(20.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(Radius.Panel)
+                    ) {
+                        HeroBackground(
+                            backgroundIdFor(settings.mode, prediction.phase, gestational.trimester),
+                            Modifier.matchParentSize(),
+                            artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
+                        )
+                        Column {
                     OrbitalRing(settings, prediction)
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         LegendDot(Brand.RoseGold, "Period")
-                        Spacer(Modifier.size(18.dp))
+                        Spacer(Modifier.size(20.dp))
                         LegendDot(Brand.Violet, "Fertile window")
-                        Spacer(Modifier.size(18.dp))
+                        Spacer(Modifier.size(20.dp))
                         LegendDot(Brand.Apricot, if (prediction.isLate) "Late" else "Today")
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         InfoCard(
                             title = if (prediction.isDueOrLate) "Period expected" else "Next period",
                             value = rangeLabel(prediction),
@@ -293,7 +306,7 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -320,7 +333,7 @@ fun HomeScreen(
             // TTC states: fertile hero / two-week wait.
             if (settings.mode == Mode.TTC && hasCycles) {
                 item {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     when {
                         prediction.phase == CyclePhase.FERTILE ||
                             prediction.phase == CyclePhase.OVULATION ->
@@ -335,15 +348,16 @@ fun HomeScreen(
         }
 
         item {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = Radius.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(Modifier.padding(22.dp)) {
+                Column(Modifier.padding(Space.Card)) {
                     Text(
-                        "Today's insight · general guidance",
+                        "For today",
                         color = Brand.Apricot,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -384,7 +398,7 @@ fun HomeScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             PrivacyNote()
             Spacer(Modifier.height(28.dp))
         }
@@ -494,11 +508,12 @@ private fun QuietCard(
     Card(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(22.dp)) { content() }
+        Column(Modifier.padding(Space.Card)) { content() }
     }
 }
 
@@ -513,23 +528,23 @@ private fun PrimaryLogRow(
         if (showPeriodStart) {
             Button(
                 onClick = onPeriodStarted,
-                modifier = Modifier.weight(1.15f).height(58.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1.15f).height(56.dp),
+                shape = Radius.Pill,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (startedToday) Brand.PlumDeep else Brand.RoseGold,
                     contentColor = if (startedToday) Brand.RoseSoft else Brand.PlumInk,
                 ),
             ) {
                 Text(
-                    if (startedToday) "Period started ✓" else "Period started",
+                    "Period started",
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
         OutlinedButton(
             onClick = onLog,
-            modifier = Modifier.weight(1f).height(58.dp),
-            shape = RoundedCornerShape(50),
+            modifier = Modifier.weight(1f).height(56.dp),
+            shape = Radius.Control,
         ) {
             Text("+  Log today", style = MaterialTheme.typography.labelLarge)
         }
@@ -559,8 +574,8 @@ private fun QuickLogChips(settings: Settings, onLog: (String?) -> Unit, onFlow: 
 private fun EveningCheckInCard(onClick: () -> Unit) {
     QuietCard(accent = Brand.Apricot, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("☾", color = Brand.Apricot, style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.size(14.dp))
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.size(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("Evening check-in", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -578,7 +593,7 @@ private fun EveningCheckInCard(onClick: () -> Unit) {
 private fun EmptyCycleCard() {
     QuietCard(accent = Brand.RoseGold) {
         Text("No cycles logged yet", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "When your period starts, tap Period started and Selvane begins " +
                 "learning your rhythm. Until then, dates here are early estimates only.",
@@ -620,11 +635,11 @@ private fun LatePeriodCard(
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onPeriodStarted,
                 modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(50),
+                shape = Radius.Pill,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Brand.RoseGold, contentColor = Brand.PlumInk,
                 ),
@@ -632,7 +647,7 @@ private fun LatePeriodCard(
             OutlinedButton(
                 onClick = onTookTest,
                 modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(50),
+                shape = Radius.Control,
             ) { Text("Took a test", style = MaterialTheme.typography.labelLarge) }
         }
         TextButton(onClick = onNotYet) { Text("Not yet — just waiting") }
@@ -701,14 +716,14 @@ private fun TtcNewCycleCard(onKeepTrying: () -> Unit, onTakeBreak: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
                 onClick = onKeepTrying,
-                modifier = Modifier.weight(1f).height(50.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = Radius.Control,
             ) { Text("Keep trying", style = MaterialTheme.typography.labelLarge) }
-            TextButton(onClick = onTakeBreak, modifier = Modifier.weight(1f).height(50.dp)) {
-                Text("Take a break from TTC")
+            TextButton(onClick = onTakeBreak, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text("Pause trying")
             }
         }
     }
@@ -777,7 +792,7 @@ private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate
             "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
             style = MaterialTheme.typography.headlineMedium,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             buildString {
                 append("${gestational.daysUntilDue} days to go")
@@ -793,8 +808,8 @@ private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate
 @Composable
 private fun BabyMomToolsCard(onBabyMom: () -> Unit) {
     QuietCard(accent = Brand.RoseGold, onClick = onBabyMom) {
-        Text("Baby & Mom", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(6.dp))
+        Text("Baby and you", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
         Text(
             "Kick counter, weight, to-dos, names and letters — all in one place, " +
                 "one tap away in the tab below.",
@@ -807,8 +822,8 @@ private fun BabyMomToolsCard(onBabyMom: () -> Unit) {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.size(6.dp))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.size(8.dp))
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
     }
@@ -821,15 +836,16 @@ private fun InfoCard(
 ) {
     Card(
         modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Space.Card)) {
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Space.Xs))
             Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(sub, color = subColor, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -847,13 +863,13 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Text("Why this date?", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 "Most likely ${prediction.mostLikelyNextPeriod.format(dateFmt)}, " +
                     "within ${rangeLabel(prediction)}.",
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 when {
                     prediction.basisCycleCount == 0 ->
@@ -863,7 +879,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     !settings.smartCalculate ->
                         "Using your set cycle length of ${prediction.cycleLengthUsed} days. " +
                             basisLabel(prediction) +
-                            " Turn on smart-calculate in Profile to let your history set the date."
+                            " Turn on \"learn from my history\" in Profile to let your cycles set the date."
                     else -> basisLabel(prediction) +
                         " The window is your own usual range, not a guess dressed as a date."
                 },
@@ -871,7 +887,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (prediction.excludedCycleCount > 0) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "${prediction.excludedCycleCount} past " +
                         (if (prediction.excludedCycleCount == 1) "cycle was" else "cycles were") +
@@ -885,9 +901,9 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Confidence: " + when (prediction.confidence) {
+                "Pattern: " + when (prediction.confidence) {
                     PredictionConfidence.HIGH -> "high — a regular pattern over several cycles."
                     PredictionConfidence.MEDIUM -> "medium — a pattern is forming."
                     PredictionConfidence.LOW -> "low for now — more logged cycles will sharpen it."
@@ -895,7 +911,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 "All dates are estimates from your logged history on this phone. " +
                     "They are not contraception or medical advice.",
@@ -904,7 +920,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
             )
             Spacer(Modifier.height(20.dp))
             RosePillButton("Got it", onClick = onDismiss)
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -946,7 +962,7 @@ private fun FlowSheet(
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { onPick(null) }) { Text("Clear today's flow") }
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -982,7 +998,7 @@ private fun PregnancyTestSheet(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Text("Took a test", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(guidance, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
             Text(
@@ -990,15 +1006,15 @@ private fun PregnancyTestSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             RosePillButton("It was positive") { onResult("positive") }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { onResult("negative") },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = Radius.Control,
             ) { Text("It was negative", style = MaterialTheme.typography.labelLarge) }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = { onResult("not taken yet") }) {
                     Text("I haven't taken one yet")
@@ -1012,7 +1028,7 @@ private fun PregnancyTestSheet(
 /**
  * Orbital cycle ring: thin track, rose period arc, dashed violet fertile arc
  * (shape-encoded, not colour-only), apricot late arc past the expected start,
- * apricot today moon with glow, moon-phase dots around the orbit.
+ * apricot today moon (signature dot), moon-phase dots around the orbit.
  */
 @Composable
 fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
@@ -1020,7 +1036,8 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     val cycleStart = prediction.cycleStart
     val fertileOffset = ChronoUnit.DAYS.between(cycleStart, prediction.fertileStart).toFloat()
     val fertileSpan = (ChronoUnit.DAYS.between(prediction.fertileStart, prediction.fertileEnd) + 1).toFloat()
-    val todayFrac = (prediction.cycleDay - 1).toFloat() / cycle
+    val todayFracTarget = (prediction.cycleDay - 1).toFloat() / cycle
+    val todayFrac by rememberRingSweep(todayFracTarget)
     val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
     val description = when {
@@ -1037,12 +1054,12 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(262.dp).semantics { contentDescription = description },
+            Modifier.size(264.dp).semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = 2.dp.toPx()
-                val inset = 14.dp.toPx()
+                val inset = 16.dp.toPx()
                 val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                 val topLeft = Offset(inset, inset)
                 drawArc(trackColor, -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
@@ -1050,14 +1067,14 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                 drawArc(
                     Brand.RoseGold, -90f,
                     360f * settings.periodLength.coerceIn(1, 15) / cycle, false,
-                    topLeft, arcSize, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
+                    topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                 )
                 // Fertile arc (violet, dashed — readable without colour)
                 drawArc(
                     Brand.Violet, -90f + 360f * fertileOffset / cycle,
                     360f * fertileSpan / cycle, false, topLeft, arcSize,
                     style = Stroke(
-                        5.dp.toPx(), cap = StrokeCap.Round,
+                        4.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)),
                     ),
                 )
@@ -1066,7 +1083,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     drawArc(
                         Brand.Apricot, -90f,
                         360f * minOf(prediction.daysLate, cycle) / cycle, false,
-                        topLeft, arcSize, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
+                        topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
                 val center = Offset(size.width / 2, size.height / 2)
@@ -1077,18 +1094,17 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                         center.x + (radius * cos(angle)).toFloat(),
                         center.y + (radius * sin(angle)).toFloat(),
                     )
-                    drawCircle(dotColor.copy(alpha = 0.55f), radius = 3.dp.toPx(), center = pos)
+                    drawCircle(dotColor.copy(alpha = 0.55f), radius = 4.dp.toPx(), center = pos)
                 }
                 val angle = Math.toRadians(-90.0 + todayFrac * 360.0)
                 val todayPos = Offset(
                     center.x + (radius * cos(angle)).toFloat(),
                     center.y + (radius * sin(angle)).toFloat(),
                 )
-                drawCircle(Brand.Apricot.copy(alpha = 0.25f), radius = 16.dp.toPx(), center = todayPos)
-                drawCircle(Brand.Apricot, radius = 7.dp.toPx(), center = todayPos)
+                drawCircle(Brand.Apricot, radius = 8.dp.toPx(), center = todayPos)
                 drawCircle(
-                    Brand.PlumInk.copy(alpha = 0.35f), radius = 5.dp.toPx(),
-                    center = todayPos + Offset(3.dp.toPx(), -2.dp.toPx()),
+                    Brand.PlumInk.copy(alpha = 0.35f), radius = 4.dp.toPx(),
+                    center = todayPos + Offset(4.dp.toPx(), -2.dp.toPx()),
                 )
             }
             Column(
@@ -1113,7 +1129,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (prediction.isDueOrLate)
                         "Expected ${prediction.mostLikelyNextPeriod.format(shortFmt)}"

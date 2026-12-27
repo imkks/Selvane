@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -103,6 +104,15 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            // Auto-download: once per process, only after PIN unlock and
+            // onboarding, only if the toggle is on. Background + silent.
+            LaunchedEffect(locked, settings.onboarded, settings.autoDownload) {
+                if (locked == false) {
+                    app.cycleoffline.data.AutoDownload.runOnce(
+                        applicationContext, settings.autoDownload, settings.onboarded,
+                    )
+                }
+            }
             AppTheme(dark = settings.darkTheme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     when {
@@ -178,6 +188,7 @@ class MainActivity : FragmentActivity() {
             discreetMode = p.getBoolean("discreetMode", false),
             biometricUnlock = p.getBoolean("biometricUnlock", false),
             hideFromRecents = p.getBoolean("hideFromRecents", false),
+            autoDownload = p.getBoolean("autoDownload", true),
         )
     }.getOrDefault(Settings())
 
@@ -205,6 +216,7 @@ class MainActivity : FragmentActivity() {
                 .putBoolean("discreetMode", s.discreetMode)
                 .putBoolean("biometricUnlock", s.biometricUnlock)
                 .putBoolean("hideFromRecents", s.hideFromRecents)
+                .putBoolean("autoDownload", s.autoDownload)
                 .apply()
         }
     }
@@ -224,9 +236,9 @@ private fun BrandedLoadingScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("☾", color = Brand.Apricot, fontSize = 52.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 38.sp)
+        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
         Spacer(Modifier.height(24.dp))
         CircularProgressIndicator(color = Brand.RoseGold)
         Spacer(Modifier.height(16.dp))
@@ -244,9 +256,9 @@ private fun StartupErrorScreen(onRetry: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("☾", color = Brand.Apricot, fontSize = 52.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 38.sp)
+        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
         Spacer(Modifier.height(16.dp))
         Text(
             "Selvane couldn't open your record just now. " +
@@ -256,7 +268,7 @@ private fun StartupErrorScreen(onRetry: () -> Unit) {
         Spacer(Modifier.height(28.dp))
         Button(
             onClick = onRetry,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
         ) { Text("Try again") }
     }
 }
@@ -335,9 +347,9 @@ private fun PinLockScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("☾", color = Brand.Apricot, fontSize = 52.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 38.sp)
+        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
         Spacer(Modifier.height(8.dp))
         Text(
             "Enter your PIN to continue.",
@@ -354,11 +366,11 @@ private fun PinLockScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         error?.let {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(it, color = MaterialTheme.colorScheme.error)
         }
         note?.let {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(20.dp))
@@ -370,13 +382,13 @@ private fun PinLockScreen(
                 }
             },
             enabled = pin.length >= 4,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
         ) { Text("Unlock") }
         if (biometricAvailable) {
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { note = null; launchBiometric() },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text("Use fingerprint or face") }
         }
     }

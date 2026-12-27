@@ -1,20 +1,35 @@
 # Selvane — Moonphase Plum · offline period / TTC / pregnancy tracker
 
-Original native Android app built from the Femin offline feature structure
-(`~/workspace/your_files/femin-offline-full-feature-list.md`). No Femin code, text,
-images or branding are used; all content here is original.
+Native Android app built from the Femin offline feature structure
+(`~/workspace/your_files/femin-offline-full-feature-list.md`). App code and
+design are original; the resource packs (affirmations, stories,
+checklist, week references, SFX/soundscapes) were prepared from extracted
+Femin resources by `scripts/prepare_resources.py` — rights/licensing for
+that content must be settled before any public release.
 Name + design picked by Keshav 26 Dec 2026 from the Stitch directions in
 `~/workspace/femin-offline-design/` (project 418814856470205613).
 
-**Offline by construction:** the manifest declares **no `INTERNET` permission**
-(verified in the built APK — `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
-`RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`). No account, ads, analytics or trackers. All data lives
+**Offline means nothing of yours leaves the phone** (Keshav's definition):
+health data, predictions and PIN never leave the device. Inbound downloads
+are fine and automatic: on launch (after unlock + onboarding, toggle in
+Profile, default on) Selvane auto-downloads content packs, backgrounds,
+studio soundscapes and avatar loops from a static Cloudflare R2 CDN —
+anonymous GETs, SHA-256 verified, no user IDs/cookies/telemetry/health
+data sent (Cloudflare, like any download host, sees the phone's IP and
+the file requested). Big files (soundscapes ~6 MB, avatars ~0.5 MB) wait
+for Wi-Fi/unmetered; content + backgrounds (~0.7 MB) use any connection.
+Total auto-download ≈ 7.3 MB, once, then kept offline. The manifest
+declares `INTERNET` + `ACCESS_NETWORK_STATE` (Wi-Fi vs metered check)
+plus `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`,
+`RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`. No account, ads, analytics
+or trackers. All data lives
 in a local Room database; settings in SharedPreferences; the optional PIN hash
 in DataStore.
 
 ## Build
-Fonts (Fraunces + Inter, OFL) are gitignored binaries: run `./fetch-fonts.sh`
-after checkout (or unzip `selvane-binaries.zip` at repo root), then:
+System fonts only (Keshav's call, 27 Dec 2026): platform serif for
+display, platform sans for UI — no bundled font binaries, no font fetch,
+nothing for CI to miss. The exact look varies by phone/OEM.
 ```bash
 ./build.sh :core:health:test :app:testDebugUnitTest :app:assembleDebug
 ```
@@ -22,9 +37,20 @@ after checkout (or unzip `selvane-binaries.zip` at repo root), then:
 egress-CA truststore) adapted from Homefolio. Toolchain: AGP 8.7.3, Kotlin 2.1.0,
 Compose BOM 2025.01.00, Room 2.6.1, JDK 17, compileSdk/targetSdk 35, minSdk 26.
 
-Debug APK: `~/workspace/your_files/Selvane-debug.apk`.
+Debug APK: `~/workspace/your_files/Selvane-v0.4.5.apk` (v0.4.5, versionCode 9).
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
+
+## Unslop full pass (v0.4.1, 26 Dec 2026)
+Nine-pass unslop (skill by Damir Sokolovsky, CC BY 4.0) — see `UNSLOP.md`.
+Quiet chrome, richness only in the orbital ring + check-in moon: 4dp
+spacing grid (`Space` tokens), nested radii (`Radius` tokens, pill only
+for primary CTA/chips), gradients/glow/card shadows deleted, hairline
+borders, sentence-case labels, type enforced to the 6-step scale,
+Selvane's own thin-line icon set (`ui/Icons.kt`, material-icons
+dependency removed), one selected-state language, one easing
+(160/320/480ms) with the ring moon and filling moon animated.
+Version shown in Profile footer.
 
 ## English Resource Packs & Cloudflare R2
 - **Bundled offline (`app/src/main/assets/content/` + `res/raw/sfx_*.ogg`, ~515 KB compressed):**
@@ -33,9 +59,29 @@ the app label/wordmark is **Selvane**.
 - **Cloudflare R2 optional media (`cloudflare-r2/dist/v1/`, ~9.5 MB):**
   7 Ogg Vorbis studio soundscapes (5.8 MB, down from 40 MB raw WAV/MP3), OTA English content packs,
   9 celebration/wellbeing Lottie animations, 5 persona avatar loops, and 6 mode backgrounds, indexed by `v1/manifest.json` with SHA-256 checksums.
+  (Generated original Selvane hero art — phase/trimester heroes + onboarding
+  welcome, Moonphase Plum — is the primary Home hero under a plum scrim,
+  bundled in APK assets; original backgrounds are the fallback layer and
+  avatar loops head Ask Selvane. Art binaries ship via
+  `selvane-art-pack.zip` / R2 `v1/art/` + manifest `art` entries, since
+  binaries cannot be pushed through Muse. Lottie animations are hosted
+  but not yet wired.)
 - Rebuild packs: `python3 scripts/prepare_resources.py --source <extracted_dir>`
 - Publish to R2: `./cloudflare-r2/publish.sh <r2-bucket-name>`
 - Point APK at your R2 URL: `gradle :app:assembleRelease -PcdnBaseUrl=https://<your-r2-domain>`
+
+## v0.4.5 fix branch (27 Dec 2026)
+On top of the resource-packs/CDN commit: CI font fix — bundled
+Fraunces/Inter dropped for system fonts (clean checkouts previously
+failed `compileDebugKotlin` with unresolved `R.font` because the TTFs
+were gitignored and CI never fetched them; now there is nothing to
+fetch), unslop pass, persistent
+debug signing (workspace keystore when present, default fallback in CI),
+Profile crash fix (SettingsRow trailing-lambda trap + Robolectric
+regression test), CDN hardening (https-only, manifest path sanitization,
+size caps, content-pack sync wired into Refresh), system fonts,
+auto-download of content/backgrounds/soundscapes/avatars (Wi-Fi guard
+for big files, Profile off-switch).
 
 ## UX Wave 1 + 2 (v0.4.0, 26 Dec 2026)
 Roadmap/audits: `~/workspace/femin-offline-design/UX-ROADMAP.md`.
@@ -44,7 +90,7 @@ Roadmap/audits: `~/workspace/femin-offline-design/UX-ROADMAP.md`.
   autosave logging (frequent-first, same-as-yesterday, no invented defaults),
   one-glance Home, mode-aware tabs, TTC two-week-wait + negative-month care,
   end-of-pregnancy/loss flow (nothing deleted).
-- Craft: bundled Fraunces + Inter (OFL, `FONTS-LICENSE`), 6-step type scale,
+- Craft: bundled Fraunces + Inter (OFL; superseded in v0.4.5 by system fonts), 6-step type scale,
   motion+haptics language with reduced-motion respect, semantic one-job
   colours + shape-encoded phases, living garden from real logs, contrast
   fixes, 48dp targets, TalkBack semantics.

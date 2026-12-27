@@ -401,7 +401,7 @@ object WeekCards {
     /** Plain-text partner summary — only what the user chooses to share. */
     fun partnerShareText(card: WeekCard, daysToGo: Long, dueDateText: String): String = buildString {
         appendLine("Week ${card.week} — ${card.title}")
-        appendLine("Our baby is about the size of ${card.sizeComparison}.")
+        appendLine("Our baby is ${card.sizeComparison}.")
         if (daysToGo > 0) appendLine("$daysToGo days to go · due $dueDateText")
         else if (daysToGo == 0L) appendLine("Due today ($dueDateText) — babies keep their own schedule.")
         else appendLine("Due date was $dueDateText — waiting, with monitoring.")

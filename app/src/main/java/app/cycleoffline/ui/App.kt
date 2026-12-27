@@ -22,14 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,8 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -112,6 +109,8 @@ data class Settings(
     val discreetMode: Boolean = false,
     val biometricUnlock: Boolean = false,
     val hideFromRecents: Boolean = false,
+    // Auto-download content/media packs (nothing of the user's is ever sent).
+    val autoDownload: Boolean = true,
 )
 
 val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
@@ -232,20 +231,20 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                modifier = Modifier.clip(Radius.SheetTop),
             ) {
                 tabs.forEach { t ->
                     val (label, icon) = when (t) {
-                        Tab.HOME -> "Home" to Icons.Filled.Home
-                        Tab.CALENDAR -> "Calendar" to Icons.Filled.DateRange
-                        Tab.WELLBEING -> "Wellbeing" to Icons.Filled.FavoriteBorder
-                        Tab.BABY_MOM -> "Baby & Mom" to Icons.Filled.Favorite
-                        Tab.PROFILE -> "Profile" to Icons.Filled.Person
+                        Tab.HOME -> "Home" to SelvaneIcons.Home
+                        Tab.CALENDAR -> "Calendar" to SelvaneIcons.Calendar
+                        Tab.WELLBEING -> "Wellbeing" to SelvaneIcons.HeartOutline
+                        Tab.BABY_MOM -> "Baby and you" to SelvaneIcons.Heart
+                        Tab.PROFILE -> "Profile" to SelvaneIcons.Person
                     }
                     NavigationBarItem(
                         selected = !showDiscover && tab == t,
                         onClick = { tab = t; showDiscover = false },
-                        icon = { Icon(icon, contentDescription = label) },
+                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(SelvaneIcons.IconSize)) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Brand.RoseGold,
@@ -298,12 +297,12 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onPositiveTest = { showPositiveTest = true },
                 )
                 tab == Tab.BABY_MOM -> LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = 22.dp)
+                    Modifier.fillMaxSize().padding(horizontal = 24.dp)
                 ) {
                     item {
                         Spacer(Modifier.height(20.dp))
                         SelvaneHeader(s, ::requestMode, onProfile = { tab = Tab.PROFILE })
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(20.dp))
                         PregnancyHome(s, gestational, dueDate ?: today, repo) { tab = Tab.PROFILE }
                         Spacer(Modifier.height(28.dp))
                     }
@@ -433,12 +432,12 @@ private fun PositiveTestSheet(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            Text("☾", color = Brand.Apricot, style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(10.dp))
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.height(12.dp))
             Text("A positive test", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Congratulations — and breathe. There's no rush to do anything " +
+                "Take a breath. There's no rush to do anything " +
                     "today. When you're ready, Selvane can walk with you week by " +
                     "week, still only on this phone.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -477,13 +476,13 @@ private fun DueDateSetup(
     onSetDue: (LocalDate) -> Unit,
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
     ) {
         Spacer(Modifier.height(20.dp))
         SelvaneHeader(settings, onMode, onProfile)
         Spacer(Modifier.height(28.dp))
         Text("A new chapter", style = MaterialTheme.typography.headlineLarge)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             "Selvane doesn't have a due date for you yet, and it won't invent one. " +
                 "Tell it roughly how far along you are, and it will walk from there.",
@@ -506,14 +505,14 @@ private fun DueDateSetupSheet(onDismiss: () -> Unit, onSetDue: (LocalDate) -> Un
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Text("A new chapter", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 "How far along are you, roughly? You can change the due date " +
                     "anytime in Profile — this only sets the starting moon.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             WeeksPicker(onSetDue)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = onDismiss) { Text("Not now") }
@@ -575,12 +574,12 @@ private fun EndOfPregnancyFlow(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
         ) {
-            Text("☾", color = Brand.Apricot, style = MaterialTheme.typography.headlineLarge)
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(12.dp))
             when (step) {
                 0 -> {
                     Text("Before anything changes", style = MaterialTheme.typography.headlineMedium)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         "Whatever has happened, take your time. Nothing you choose " +
                             "here deletes anything — your letters, notes and history " +
@@ -591,11 +590,11 @@ private fun EndOfPregnancyFlow(
                     EndingChoice("My baby has arrived") {
                         ending = PregnancyEnding.ARRIVED; step = 1
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     EndingChoice("My pregnancy has ended") {
                         ending = PregnancyEnding.ENDED; step = 1
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     EndingChoice("I'm just switching views for now") {
                         ending = PregnancyEnding.EXPLORING; step = 1
                     }
@@ -607,10 +606,10 @@ private fun EndOfPregnancyFlow(
                 1 -> {
                     when (ending) {
                         PregnancyEnding.ARRIVED -> {
-                            Text("Welcome, little one", style = MaterialTheme.typography.headlineMedium)
-                            Spacer(Modifier.height(10.dp))
+                            Text("Your baby is here", style = MaterialTheme.typography.headlineMedium)
+                            Spacer(Modifier.height(12.dp))
                             Text(
-                                "Congratulations. Your pregnancy letters and notes " +
+                                "Your pregnancy letters and notes " +
                                     "are kept as a keepsake, and the week-by-week " +
                                     "countdown will quietly stop. Rest and recovery " +
                                     "come first — Selvane will be here when your " +
@@ -620,7 +619,7 @@ private fun EndOfPregnancyFlow(
                         }
                         PregnancyEnding.ENDED -> {
                             Text("I'm so sorry", style = MaterialTheme.typography.headlineMedium)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             Text(
                                 "Thank you for trusting Selvane with this. There is " +
                                     "no right way to feel, and nothing you need to do " +
@@ -642,7 +641,7 @@ private fun EndOfPregnancyFlow(
                         }
                         else -> {
                             Text("Just looking around", style = MaterialTheme.typography.headlineMedium)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                             Text(
                                 "That's fine. Your due date and pregnancy data stay " +
                                     "exactly as they are, and you can come back to " +
@@ -651,7 +650,7 @@ private fun EndOfPregnancyFlow(
                             )
                         }
                     }
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(24.dp))
                     RosePillButton("Continue") { step = 2 }
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         TextButton(onClick = { step = 0 }) { Text("Back") }
@@ -659,33 +658,33 @@ private fun EndOfPregnancyFlow(
                 }
                 else -> {
                     Text("What would feel right now?", style = MaterialTheme.typography.headlineMedium)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         "You can change this anytime. Nothing is deleted either way.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(20.dp))
                     NextChoice(
                         "Track my period",
                         "Gentle cycle tracking, when it returns.",
                         selected = !rest && next == Mode.PERIOD,
                     ) { next = Mode.PERIOD; rest = false }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     if (ending != PregnancyEnding.ARRIVED) {
                         NextChoice(
                             "Trying to conceive",
                             "Fertile windows and the two-week wait, at your pace.",
                             selected = !rest && next == Mode.TTC,
                         ) { next = Mode.TTC; rest = false }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                     NextChoice(
                         "Just rest",
                         "Period tracking with reminders off. Quiet, until you say otherwise.",
                         selected = rest,
                     ) { rest = true }
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(24.dp))
                     RosePillButton("Done") {
                         val exploring = ending == PregnancyEnding.EXPLORING
                         onComplete(
@@ -702,7 +701,7 @@ private fun EndOfPregnancyFlow(
                     }
                 }
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -712,7 +711,7 @@ private fun EndingChoice(label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(56.dp),
-        shape = RoundedCornerShape(50),
+        shape = Radius.Control,
     ) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
@@ -720,31 +719,31 @@ private fun EndingChoice(label: String, onClick: () -> Unit) {
 private fun NextChoice(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(Radius.Card)
             .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
                 if (selected) Brand.RoseGold.copy(alpha = 0.7f)
                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                RoundedCornerShape(28.dp),
+                Radius.Card,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(
-            Modifier.size(26.dp).clip(CircleShape)
+            Modifier.size(24.dp).clip(CircleShape)
                 .background(if (selected) Brand.RoseGold else Color.Transparent)
-                .border(1.5.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
+                .border(1.4.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand.PlumInk))
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Brand.PlumInk))
         }
     }
 }
@@ -768,15 +767,17 @@ private fun Onboarding(
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
-        NightGarden(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().clip(Radius.Panel)) {
+            HeroBackground("", Modifier.matchParentSize(), artId = "onboarding_welcome")
+        NightGarden(Modifier.fillMaxWidth(), litCount = 0, phaseProgress = 0f) {
             Column(
-                Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(top = Space.Section, bottom = Space.Xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                MoonDots()
-                Spacer(Modifier.height(18.dp))
+                MoonDots(litIndex = 0)
+                Spacer(Modifier.height(Space.Lg))
                 Text(Brand.AppName, style = MaterialTheme.typography.headlineLarge)
-                Spacer(Modifier.height(34.dp))
+                Spacer(Modifier.height(32.dp))
                 Text(
                     "Your cycle, kept only\nby you.",
                     style = MaterialTheme.typography.displaySmall,
@@ -784,15 +785,16 @@ private fun Onboarding(
                 )
             }
         }
-        Spacer(Modifier.height(30.dp))
-        TrustRow(Icons.Filled.Lock, "No account. No cloud.")
-        TrustRow(Icons.Filled.Home, "Everything stays on your phone.")
-        TrustRow(Icons.Filled.FavoriteBorder, "No ads, no tracking, ever.")
-        Spacer(Modifier.height(30.dp))
-        Text("What would you like to track?",
+        }
+        Spacer(Modifier.height(32.dp))
+        TrustRow(SelvaneIcons.Lock, "No account · no cloud")
+        TrustRow(SelvaneIcons.Home, "Everything stays on your phone")
+        TrustRow(SelvaneIcons.HeartOutline, "No ads · no tracking")
+        Spacer(Modifier.height(32.dp))
+        Text("Choose what to track",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         ModeCard("My period", "Track your cycle, flow, and daily patterns", mode == Mode.PERIOD) { mode = Mode.PERIOD }
         Spacer(Modifier.height(12.dp))
         ModeCard("Trying to conceive", "Follow fertile windows and ovulation estimates", mode == Mode.TTC) { mode = Mode.TTC }
@@ -803,13 +805,14 @@ private fun Onboarding(
             value = name, onValueChange = { name = it.take(30) },
             label = { Text("Your name (optional)") },
             singleLine = true,
-            shape = RoundedCornerShape(50),
+            shape = Radius.Control,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
         Card(
-            Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+            Modifier.fillMaxWidth(), shape = Radius.Card,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(Modifier.padding(20.dp)) {
                 if (mode == Mode.PREGNANCY) {
@@ -831,18 +834,18 @@ private fun Onboarding(
                 }
             }
         }
-        Spacer(Modifier.height(26.dp))
-        RosePillButton("Get started") { onDone(mode, name.trim(), daysAgo.toInt(), weeks.toInt(), false) }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(24.dp))
+        RosePillButton("Begin") { onDone(mode, name.trim(), daysAgo.toInt(), weeks.toInt(), false) }
+        Spacer(Modifier.height(16.dp))
         Text(
-            "Works fully offline. You can change this anytime.",
+            "Works fully offline · change this anytime",
             Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(onClick = { onDone(mode, name.trim(), daysAgo.toInt(), weeks.toInt(), true) }) {
-                Text("Explore with sample data", color = Brand.RoseSoft)
+                Text("Look around first", color = Brand.RoseSoft)
             }
         }
         Spacer(Modifier.height(28.dp))
@@ -852,11 +855,11 @@ private fun Onboarding(
 @Composable
 private fun TrustRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(
-        Modifier.padding(vertical = 11.dp),
+        Modifier.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = Brand.RoseGold, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize))
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -865,15 +868,15 @@ private fun TrustRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(50))
+            .clip(Radius.Card)
             .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
                 if (selected) Brand.RoseGold.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                RoundedCornerShape(50),
+                Radius.Card,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 26.dp, vertical = 20.dp),
+            .padding(horizontal = Space.Xl, vertical = Space.Lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -885,10 +888,10 @@ private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () 
         Box(
             Modifier.size(28.dp).clip(CircleShape)
                 .background(if (selected) Brand.RoseGold else Color.Transparent)
-                .border(1.5.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
+                .border(1.4.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(11.dp).clip(CircleShape).background(Brand.PlumInk))
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Brand.PlumInk))
         }
     }
 }
@@ -896,11 +899,13 @@ private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () 
 @Composable
 fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth().padding(vertical = Space.Xs),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Space.Card)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             content()
@@ -913,10 +918,12 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
 fun PlumCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(22.dp)) { content() }
+        Column(Modifier.padding(Space.Card)) { content() }
     }
 }
 
@@ -927,36 +934,6 @@ fun phaseLabel(phase: CyclePhase): String = when (phase) {
     CyclePhase.OVULATION -> "Ovulation"
     CyclePhase.LUTEAL -> "Luteal"
     CyclePhase.LATE -> "Period due"
-}
-
-@Composable
-fun CycleRing(progress: Float, centerTop: String, centerBottom: String) {
-    val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    Box(Modifier.size(170.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val inset = 12.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            drawArc(track, -90f, 360f, false, topLeft, arcSize, style = Stroke(2.dp.toPx()))
-            drawArc(
-                Brand.RoseGold, -90f, 360f * progress.coerceIn(0f, 1f), false,
-                topLeft, arcSize, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
-            )
-            val angle = Math.toRadians(-90.0 + progress.coerceIn(0f, 1f) * 360.0)
-            val radius = arcSize.width / 2
-            val pos = Offset(
-                size.width / 2 + (radius * kotlin.math.cos(angle)).toFloat(),
-                size.height / 2 + (radius * kotlin.math.sin(angle)).toFloat(),
-            )
-            drawCircle(Brand.Apricot.copy(alpha = 0.25f), radius = 13.dp.toPx(), center = pos)
-            drawCircle(Brand.Apricot, radius = 6.dp.toPx(), center = pos)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(centerTop, style = MaterialTheme.typography.headlineLarge)
-            Text(centerBottom, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        }
-    }
 }
 
 /**
@@ -992,35 +969,32 @@ private fun CalendarScreen(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Calendar", style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.weight(1f))
-                Box(Modifier.size(9.dp).clip(CircleShape).background(Brand.RoseGold))
-                Spacer(Modifier.size(8.dp))
-                Text("Offline Private", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(20.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                Modifier.fillMaxWidth().clip(Radius.Card)
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MonthArrow("‹", "Previous month") { month = month.minusMonths(1) }
+                MonthArrow(forward = false, desc = "Previous month") { month = month.minusMonths(1) }
                 Text(
                     month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
                     Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge,
                 )
-                MonthArrow("›", "Next month") { month = month.plusMonths(1) }
+                MonthArrow(forward = true, desc = "Next month") { month = month.plusMonths(1) }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             PlumCard {
                 Row(Modifier.fillMaxWidth()) {
                     listOf("M", "T", "W", "T", "F", "S", "S").forEach {
@@ -1034,7 +1008,7 @@ private fun CalendarScreen(
                 val lead = first.dayOfWeek.value - 1 // Monday-first, real maths
                 val days = month.lengthOfMonth()
                 val rows = (lead + days + 6) / 7
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (r in 0 until rows) {
                         Row(Modifier.fillMaxWidth()) {
                             for (c in 0 until 7) {
@@ -1060,18 +1034,18 @@ private fun CalendarScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LegendItem { Box(Modifier.size(14.dp).clip(CircleShape).background(Brand.RoseGold)) }
+                    LegendItem { Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold)) }
                     Text("Logged", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LegendItem {
                         Canvas(Modifier.size(16.dp)) {
-                            drawCircle(Brand.RoseGold, style = Stroke(1.5.dp.toPx(),
+                            drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
                         }
                     }
@@ -1079,7 +1053,7 @@ private fun CalendarScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LegendItem {
                         Canvas(Modifier.size(16.dp)) {
-                            drawCircle(Brand.Violet, style = Stroke(1.5.dp.toPx(),
+                            drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
                         }
                     }
@@ -1093,7 +1067,7 @@ private fun CalendarScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             val selPhase = CycleMath.classifyDay(
                 selected, lastStart, cycleLength, settings.periodLength, settings.lutealLength)
             val selCycleDay = if (cycleStarts.isNotEmpty())
@@ -1132,24 +1106,24 @@ private fun CalendarScreen(
                 val logged = symptomsByDay[selected]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
                 Spacer(Modifier.height(16.dp))
                 if (logged.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         logged.forEach { s -> SmallChip(s) { onLogDay(selected, null) } }
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SmallChip("☺  Mood") { onLogDay(selected, "Mood") }
-                        SmallChip("☾  Sleep") { onLogDay(selected, "Sleep") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SmallChip("Mood") { onLogDay(selected, "Mood") }
+                        SmallChip("Sleep") { onLogDay(selected, "Sleep") }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text("Nothing logged for this day yet — tap Log symptoms to add how it felt.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             RosePillButton("Log symptoms") { onLogDay(selected, null) }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             if (cycleStarts.isEmpty()) {
                 EmptyState(
                     "No cycles logged yet",
@@ -1158,14 +1132,14 @@ private fun CalendarScreen(
             } else {
                 PlumCard {
                     Text("My cycles", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     val lengths = cycleStarts.zipWithNext { a, b ->
                         ChronoUnit.DAYS.between(a, b).toInt()
                     }
                     cycleStarts.asReversed().take(8).forEach { start ->
                         val idx = cycleStarts.indexOf(start)
                         val len = lengths.getOrNull(idx)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.RoseGold))
                             Spacer(Modifier.size(12.dp))
@@ -1176,7 +1150,7 @@ private fun CalendarScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         buildString {
                             append("Cycle length in use: $cycleLength days")
@@ -1206,27 +1180,33 @@ private fun CalendarScreen(
 }
 
 @Composable
-private fun MonthArrow(glyph: String, desc: String, onClick: () -> Unit) {
+private fun MonthArrow(forward: Boolean, desc: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick)
+            .semantics { contentDescription = desc; role = Role.Button },
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            SelvaneIcons.ArrowForward, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(SelvaneIcons.IconSize)
+                .then(if (forward) Modifier else Modifier.rotate(180f)),
+        )
     }
 }
 
 @Composable
 private fun LegendItem(content: @Composable () -> Unit) {
-    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
 private fun SmallChip(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(50))
+        Modifier.clip(Radius.Pill)
             .background(Brand.PlumDeep)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
@@ -1246,48 +1226,50 @@ private fun DayCell(
     Box(Modifier.size(44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         when {
             isActualPeriod -> Box(
-                Modifier.size(42.dp).clip(CircleShape).background(Brand.RoseGold)
+                Modifier.size(44.dp).clip(CircleShape).background(Brand.RoseGold)
             )
-            predictedPeriod -> Canvas(Modifier.size(42.dp)) {
+            predictedPeriod -> Canvas(Modifier.size(44.dp)) {
                 // Hollow dashed = forecast, never confused with a logged fact.
                 drawCircle(
                     Brand.RoseGold.copy(alpha = 0.85f),
-                    style = Stroke(1.5.dp.toPx(),
+                    style = Stroke(1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f))),
                 )
             }
             phase == CyclePhase.OVULATION -> {
-                Canvas(Modifier.size(42.dp)) {
+                Canvas(Modifier.size(44.dp)) {
                     drawCircle(Brand.Violet, style = Stroke(1.8.dp.toPx()))
                 }
-                Text("✦", color = Brand.Apricot, fontSize = 11.sp,
-                    modifier = Modifier.align(Alignment.TopEnd))
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape)
+                        .background(Brand.Apricot)
+                )
             }
-            phase == CyclePhase.FERTILE -> Canvas(Modifier.size(42.dp)) {
+            phase == CyclePhase.FERTILE -> Canvas(Modifier.size(44.dp)) {
                 drawCircle(
                     Brand.Violet.copy(alpha = 0.85f),
-                    style = Stroke(1.5.dp.toPx(),
+                    style = Stroke(1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f))),
                 )
             }
         }
         if (isToday) {
-            Box(Modifier.size(42.dp).clip(CircleShape)
+            Box(Modifier.size(44.dp).clip(CircleShape)
                 .border(2.dp, Brand.Apricot, CircleShape))
         } else if (isSelected && !isActualPeriod) {
-            Box(Modifier.size(42.dp).clip(CircleShape)
-                .border(1.5.dp, Brand.Apricot.copy(alpha = 0.8f), CircleShape))
+            Box(Modifier.size(44.dp).clip(CircleShape)
+                .border(1.4.dp, Brand.Apricot.copy(alpha = 0.8f), CircleShape))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 dayNum.toString(),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isToday || isActualPeriod) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (isToday || isActualPeriod) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isActualPeriod) Brand.PlumInk
                 else MaterialTheme.colorScheme.onSurface,
             )
             if (hasSymptoms) {
-                Box(Modifier.size(5.dp).clip(CircleShape)
+                Box(Modifier.size(4.dp).clip(CircleShape)
                     .background(if (isActualPeriod) Brand.PlumInk else Brand.RoseSoft))
             }
         }
@@ -1370,7 +1352,7 @@ private fun SymptomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
     ) {
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
@@ -1400,19 +1382,19 @@ private fun SymptomSheet(
                             }
                         }
                         Text(
-                            if (saved) "Saved ✓ · only on this phone"
+                            if (saved) "Saved · only on this phone"
                             else "Changes save as you go · only on this phone",
                             color = Brand.Apricot,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape)
+                        Modifier.size(48.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surface)
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.Close, contentDescription = "Close",
+                        Icon(SelvaneIcons.Close, contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                     }
                 }
@@ -1433,8 +1415,8 @@ private fun SymptomSheet(
                             sleepMinutes = nextSleep
                             persist(symptoms = next, waterCount = nextWater, sleep = nextSleep)
                         },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = Radius.Pill,
                     ) {
                         Text(
                             "Same as yesterday (${yesterdaySymptoms.take(3).joinToString(", ")}" +
@@ -1442,7 +1424,7 @@ private fun SymptomSheet(
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
 
                 // Frequent-first: her own most-logged, before any catalogue.
@@ -1466,24 +1448,25 @@ private fun SymptomSheet(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     categories.forEach { c ->
                         val sel = category == c
                         Box(
-                            Modifier.clip(RoundedCornerShape(50))
-                                .background(if (sel) Brand.RoseGold else MaterialTheme.colorScheme.surface)
+                            Modifier.clip(Radius.Pill)
+                                .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+                            .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
                                 .clickable { category = c }
-                                .padding(horizontal = 22.dp, vertical = 13.dp),
+                                .padding(horizontal = 24.dp, vertical = 12.dp),
                         ) {
                             Text(c, style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface)
+                                color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 if (category != "Sleep") {
                     SearchPill(query, { query = it }, "Search symptoms")
                     Spacer(Modifier.height(16.dp))
@@ -1504,7 +1487,7 @@ private fun SymptomSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 rowItems.forEach { (cat, symptom) ->
                                     SymptomPill(
-                                        glyph = symptomGlyph(cat, symptom),
+                                        
                                         label = symptom,
                                         selected = symptom in selected,
                                         modifier = Modifier.weight(1f),
@@ -1514,7 +1497,7 @@ private fun SymptomSheet(
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(20.dp))
                 }
             }
             item {
@@ -1584,23 +1567,23 @@ private fun SymptomSheet(
                         Text("Clear weight")
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     note, { note = it },
                     label = { Text("Note (optional)") },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = Radius.Card,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(20.dp))
                 RosePillButton("Done", onClick = onDismiss)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     "Everything above is already saved, only on this phone.",
                     Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(32.dp))
             }
         }
     }
@@ -1609,18 +1592,18 @@ private fun SymptomSheet(
 @Composable
 private fun UnsetRow(label: String, sub: String, onAdd: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        Modifier.fillMaxWidth().clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(sub, style = MaterialTheme.typography.bodyLarge)
         }
-        OutlinedButton(onClick = onAdd, shape = RoundedCornerShape(50)) {
+        OutlinedButton(onClick = onAdd, shape = Radius.Control) {
             Text("Add", style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -1628,46 +1611,29 @@ private fun UnsetRow(label: String, sub: String, onAdd: () -> Unit) {
 
 @Composable
 private fun SymptomPill(
-    glyph: String,
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) Brand.RoseGold else MaterialTheme.colorScheme.surface)
+        modifier.clip(Radius.Pill)
+            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (selected) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(glyph, style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) Brand.PlumInk else Brand.RoseGold)
+        if (selected) {
+            Icon(SelvaneIcons.Check, contentDescription = null, tint = Brand.RoseSoft,
+                modifier = Modifier.size(SelvaneIcons.IconSize))
+        }
         Text(
             label, style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium, maxLines = 1,
-            color = if (selected) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
-private fun symptomGlyph(category: String, symptom: String): String = when {
-    symptom == "Calm" -> "❀"
-    symptom == "Good energy" -> "⚡"
-    symptom == "Tender breasts" -> "♡"
-    symptom.contains("cramps", true) || symptom == "Cramps" -> "≋"
-    symptom == "Headache" -> "◎"
-    symptom == "Bloating" -> "≈"
-    symptom.contains("discharge", true) || symptom in listOf("Creamy", "Egg-white", "Watery", "Spotting", "None") -> "◐"
-    symptom == "Back pain" -> "†"
-    symptom == "Acne" -> "◍"
-    symptom == "Cravings" -> "♛"
-    category == "Mood" -> "☺"
-    category == "Body" -> "✿"
-    category == "Discharge" -> "◐"
-    category == "Digestion" -> "≋"
-    category == "Activity" -> "➶"
-    category == "Intimacy" -> "♡"
-    else -> "✦"
-}

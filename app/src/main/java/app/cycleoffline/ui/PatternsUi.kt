@@ -29,7 +29,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,17 +83,13 @@ private val MOOD_CHIPS = listOf(
 fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePrediction) {
     // initial = null distinguishes "still loading" from "genuinely empty",
     // so the card never flashes a false cold-start claim.
-    val cycles by produceState<List<PeriodCycleEntity>?>(initialValue = null, repo) {
-        repo.cycles.collect { value = it }
-    }
-    val symptomLogs by produceState<List<SymptomLogEntity>?>(initialValue = null, repo) {
-        repo.symptoms.collect { value = it }
-    }
+    val cycles by repo.cycles.collectAsState(initial = null)
+    val symptomLogs by repo.symptoms.collectAsState(initial = null)
     var expanded by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
             .clickable { expanded = !expanded }
             .padding(24.dp),
@@ -106,17 +101,17 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
         ) {
             Eyebrow("Your body said")
             Text(
-                if (expanded) "Show less" else "See the evidence ›",
+                if (expanded) "Show less" else "How this was worked out",
                 color = Brand.RoseSoft,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         val cycleRows = cycles
         val symptomRows = symptomLogs
         if (cycleRows == null || symptomRows == null) {
-            MoonDots()
+            MoonDots(litIndex = 0)
             Spacer(Modifier.height(12.dp))
             Text(
                 "Listening to your logs…",
@@ -149,7 +144,7 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
         if (visibleInsights.isEmpty()) {
             // Designed cold-start: progress moons + what logging unlocks.
             ProgressMoons(report)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 report.coldStart?.message
                     ?: "No strong pattern stands out yet — Selvane would rather wait than guess.",
@@ -182,7 +177,7 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
         }
 
         if (expanded) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             ExpandedEvidence(report, visibleInsights.drop(3), settings)
         }
     }
@@ -196,26 +191,23 @@ private fun InsightBlock(insight: PatternInsight, hero: Boolean) {
             style = if (hero) MaterialTheme.typography.headlineMedium
             else MaterialTheme.typography.titleLarge,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             insight.detail,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         EvidenceChip(insight.evidence)
     }
 }
 
 @Composable
 private fun EvidenceChip(text: String) {
-    Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(Brand.PlumDeep)
-            .border(1.dp, Brand.Violet.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) {
-        Text(text, color = Brand.RoseSoft, style = MaterialTheme.typography.labelMedium)
+    // Evidence is meta, not a badge: quiet text with the signature moon dot.
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -226,7 +218,7 @@ private fun ProgressMoons(report: PatternReport) {
     val lit = (cold?.loggedEvenings ?: report.loggedEvenings)
         .coerceIn(0, PatternEngine.COLD_START_EVENINGS)
     Row(
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.semantics {
             contentDescription =
@@ -235,7 +227,7 @@ private fun ProgressMoons(report: PatternReport) {
     ) {
         repeat(PatternEngine.COLD_START_EVENINGS) { i ->
             Box(
-                Modifier.size(if (i < lit) 11.dp else 8.dp)
+                Modifier.size(if (i < lit) 12.dp else 8.dp)
                     .clip(CircleShape)
                     .background(
                         if (i < lit) Brand.RoseGold
@@ -243,7 +235,7 @@ private fun ProgressMoons(report: PatternReport) {
                     )
             )
         }
-        Spacer(Modifier.size(6.dp))
+        Spacer(Modifier.size(8.dp))
         Text(
             "$lit/${PatternEngine.COLD_START_EVENINGS} evenings",
             style = MaterialTheme.typography.labelMedium,
@@ -337,9 +329,7 @@ fun EveningCheckInSheet(
     val haptics = LocalHapticFeedback.current
     val today = remember { LocalDate.now() }
 
-    val symptomLogs by produceState<List<SymptomLogEntity>?>(initialValue = null, repo) {
-        repo.symptoms.collect { value = it }
-    }
+    val symptomLogs by repo.symptoms.collectAsState(initial = null)
     val cycles by repo.cycles.collectAsState(initial = emptyList())
     val periodLogs by repo.periodLogs.collectAsState(initial = emptyList())
 
@@ -470,7 +460,7 @@ fun EveningCheckInSheet(
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 if (touched) "Saved as you go — closing loses nothing."
                 else "Tap what fits. Skip anything; rest days count kindly.",
@@ -481,7 +471,7 @@ fun EveningCheckInSheet(
             Spacer(Modifier.height(24.dp))
 
             if (!hydrated) {
-                MoonDots()
+                MoonDots(litIndex = 0)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "Opening tonight's page…",
@@ -572,10 +562,10 @@ fun EveningCheckInSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it.take(140) },
-                placeholder = { Text("Anything your future self should know…") },
+                placeholder = { Text("Tonight, in a line…") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = Radius.Panel,
             )
 
             affirmation?.let {
@@ -638,7 +628,7 @@ private fun CompletionView(
         style = MaterialTheme.typography.headlineMedium,
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Text(
         if (touched) "Logged, kept on your phone, and already teaching Selvane your rhythm."
         else "Nothing logged, nothing owed. The moon will be here tomorrow.",
@@ -675,16 +665,13 @@ private fun CompletionView(
 /** Moon that fills left-to-right as ritual steps complete; full = bloom. */
 @Composable
 private fun FillingMoon(fraction: Float, description: String, sizeDp: Int = 72) {
-    val clamped = fraction.coerceIn(0f, 1f)
+    // The second sanctioned moment: the moon fills as she answers.
+    val clamped by rememberRingSweep(fraction.coerceIn(0f, 1f), SelvaneMotion.StandardMs)
     Canvas(
         Modifier.size(sizeDp.dp).semantics { contentDescription = description }
     ) {
         val radius = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
-        // Halo when full
-        if (clamped >= 1f) {
-            drawCircle(Brand.Apricot.copy(alpha = 0.18f), radius = radius, center = center)
-        }
         drawCircle(Brand.PlumDeep, radius = radius * 0.82f, center = center)
         clipRect(
             left = center.x - radius * 0.82f,
@@ -698,17 +685,8 @@ private fun FillingMoon(fraction: Float, description: String, sizeDp: Int = 72) 
             color = Brand.RoseGold.copy(alpha = 0.7f),
             radius = radius * 0.82f,
             center = center,
-            style = Stroke(width = 1.5.dp.toPx()),
+            style = Stroke(width = 1.4.dp.toPx()),
         )
-        // A few deterministic stars around the moon
-        listOf(0.08f to 0.22f, 0.92f to 0.30f, 0.85f to 0.82f, 0.15f to 0.78f)
-            .forEachIndexed { i, (fx, fy) ->
-                drawCircle(
-                    color = Brand.Ivory.copy(alpha = 0.35f + 0.1f * (i % 3)),
-                    radius = 1.6.dp.toPx(),
-                    center = Offset(size.width * fx, size.height * fy),
-                )
-            }
     }
 }
 
@@ -717,7 +695,7 @@ private fun SectionLabel(text: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -725,21 +703,21 @@ private fun SectionLabel(text: String) {
 private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (String) -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         options.forEach { option ->
             val isSelected = option in selected
             Box(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(if (isSelected) Brand.RoseGold else Brand.PlumDeep)
+                Modifier.clip(Radius.Pill)
+                    .background(if (isSelected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
                     .border(
                         1.dp,
-                        if (isSelected) Brand.RoseGold else Brand.Violet.copy(alpha = 0.4f),
-                        RoundedCornerShape(50),
+                        if (isSelected) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant,
+                        Radius.Pill,
                     )
                     .clickable { onTap(option) }
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .semantics {
                         contentDescription =
                             "$option${if (isSelected) ", selected" else ""}"
@@ -747,7 +725,7 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
             ) {
                 Text(
                     option,
-                    color = if (isSelected) Brand.PlumInk else Brand.Ivory,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -768,9 +746,9 @@ private fun RitualStepper(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(Radius.Card)
             .background(Brand.PlumDeep.copy(alpha = 0.55f))
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -779,7 +757,7 @@ private fun RitualStepper(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(valueText, style = MaterialTheme.typography.titleMedium)
             if (clearLabel != null) {
                 Text(

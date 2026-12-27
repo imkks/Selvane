@@ -1,6 +1,7 @@
 package app.cycleoffline.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +42,8 @@ import app.cycleoffline.data.ConsultQa
  * Ask Selvane — offline guide (UX Wave 2, roadmap #14).
  *
  * Deliberately honest: a written, searchable Q&A guide bundled in the app.
- * No fake-AI avatar, no persona, no typing theatre, no network. Every
+ * The header avatar is a decorative auto-downloaded loop, not a persona
+ * and not AI; no typing theatre. Every
  * answer ends with what to log / what's commonly normal / when to see a
  * clinician, and the disclaimer stays visible.
  */
@@ -64,19 +64,22 @@ fun ConsultScreen(
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Back", color = Brand.RoseSoft) }
                 Spacer(Modifier.weight(1f))
-                MoonDots()
-            }
+                            }
             Spacer(Modifier.height(8.dp))
             Eyebrow("Offline guide · ${ConsultGuide.all.size} answers")
-            Spacer(Modifier.height(10.dp))
-            Text("Ask Selvane", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 42.sp)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarLoop(Modifier.size(56.dp))
+                Spacer(Modifier.size(16.dp))
+                Text("Ask Selvane", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+            }
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Written answers, kept on your phone. Not an AI, not a clinician — " +
                     "a calm guide for the questions that arrive at 2am.",
@@ -85,23 +88,24 @@ fun ConsultScreen(
             )
             Spacer(Modifier.height(16.dp))
             DisclaimerCard()
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             SearchPill(query, { query = it }, "Search questions")
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 topics.forEach { t ->
                     val sel = topic == t
                     Box(
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(if (sel) Brand.RoseGold else MaterialTheme.colorScheme.surface)
+                        Modifier.clip(Radius.Pill)
+                            .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+                            .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
                             .clickable { topic = t }
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                     ) {
                         Text(
-                            t, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            t, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                             color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -113,7 +117,7 @@ fun ConsultScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
         }
         if (visible.isEmpty()) {
             item {
@@ -133,18 +137,18 @@ fun ConsultScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Eyebrow(qa.topic)
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 qa.question, fontFamily = SelvaneFonts.DisplaySerif,
-                                fontSize = 21.sp, lineHeight = 27.sp,
+                                fontSize = 21.sp, lineHeight = 28.sp,
                             )
                         }
                         Spacer(Modifier.size(12.dp))
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
+                            SelvaneIcons.ArrowForward,
                             contentDescription = "Read answer",
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -157,7 +161,7 @@ fun ConsultScreen(
         item {
             Spacer(Modifier.height(20.dp))
             Text(
-                "No paywall on answers. Ever. This guide is bundled in the app and works offline.",
+                "Written answers, bundled in the app. Nothing here needs the internet.",
                 color = Brand.RoseSoft, style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(28.dp))
@@ -170,12 +174,12 @@ private fun DisclaimerCard() {
     PlumCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(10.dp).clip(CircleShape).background(Brand.Apricot)
+                Modifier.size(12.dp).clip(CircleShape).background(Brand.Apricot)
             )
-            Spacer(Modifier.size(10.dp))
+            Spacer(Modifier.size(12.dp))
             Eyebrow("Please read", color = Brand.Apricot)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             ConsultGuide.DISCLAIMER,
             style = MaterialTheme.typography.bodyMedium,
@@ -186,15 +190,14 @@ private fun DisclaimerCard() {
 
 @Composable
 private fun ConsultAnswer(qa: ConsultQa, onBack: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ All questions", color = Brand.RoseSoft) }
                 Spacer(Modifier.weight(1f))
-                MoonDots()
-            }
-            Spacer(Modifier.height(14.dp))
+                            }
+            Spacer(Modifier.height(16.dp))
             Eyebrow(qa.topic)
             Spacer(Modifier.height(12.dp))
             Text(
@@ -203,13 +206,13 @@ private fun ConsultAnswer(qa: ConsultQa, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(16.dp))
             Text(qa.answer, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             AnswerSection("What to log", qa.whatToLog, Brand.Violet)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             AnswerSection("What's commonly normal", qa.commonlyNormal, Brand.RoseGold)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             AnswerSection("When to see a clinician", qa.seeClinician, Brand.Apricot)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             DisclaimerCard()
             Spacer(Modifier.height(28.dp))
         }
@@ -224,11 +227,11 @@ private fun AnswerSection(
 ) {
     PlumCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(accent))
-            Spacer(Modifier.size(10.dp))
+            Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+            Spacer(Modifier.size(12.dp))
             Eyebrow(title, color = accent)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge)
     }
 }
