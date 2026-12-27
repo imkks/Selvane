@@ -307,6 +307,24 @@ private val AppTypography = Typography(
     ),
 )
 
+/**
+ * One-pane reader text steps (v0.6.1): three persisted sizes for long
+ * articles, all on the type scale (14/16/18) with generous line-height
+ * for continuous reading. Defined here so raw sizes stay in Theme.kt.
+ */
+object ReaderTextStyles {
+    val body = listOf(
+        TextStyle(fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
+        TextStyle(fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 25.sp),
+        TextStyle(fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 28.sp),
+    )
+    val heading = listOf(
+        TextStyle(fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
+        TextStyle(fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
+        TextStyle(fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 28.sp),
+    )
+}
+
 // Radius ladder (unslop pass 7): control 12, card 16, panel 20.
 private val AppShapes = Shapes(
     extraSmall = Radius.Control,

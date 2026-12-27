@@ -342,9 +342,12 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
         }
     }
 
+    // One-pane reading (v0.6.1): while an article/story/guide reader is
+    // open, the bottom tab bar hides so reading has the whole screen.
+    var readerOpen by remember { mutableStateOf(false) }
     Scaffold(
         bottomBar = {
-            NavigationBar(
+            if (!readerOpen) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.clip(Radius.SheetTop),
             ) {
@@ -385,6 +388,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onMode = ::requestMode,
                     onProfile = { tab = Tab.PROFILE },
                     onWellbeing = { tab = Tab.WELLBEING },
+                    onReaderOpenChanged = { readerOpen = it },
                 )
                 pregnancyNeedsDue -> DueDateSetup(
                     settings = s,
@@ -463,6 +467,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     personalAnswers = personalAnswers,
                     onOpenQuestions = { showQuestions = true },
                     onOpenConsult = { discoverConsult = true; tab = Tab.DISCOVER },
+                    onReaderOpenChanged = { readerOpen = it },
                     todaySymptoms = symptomLogs
                         .firstOrNull { it.dateEpochDay == today.toEpochDay() }
                         ?.symptomsCsv.orEmpty(),

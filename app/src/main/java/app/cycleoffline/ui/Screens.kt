@@ -88,6 +88,7 @@ import app.cycleoffline.R
 import app.cycleoffline.data.AffirmationStreak
 import app.cycleoffline.data.Articles
 import app.cycleoffline.data.ConsultGuide
+import app.cycleoffline.data.GuideCard
 import app.cycleoffline.data.Guides
 import app.cycleoffline.data.LongArticle
 import app.cycleoffline.data.YogaUnit
@@ -2056,6 +2057,7 @@ fun DiscoverScreen(
     onMode: (Mode) -> Unit,
     onProfile: () -> Unit,
     onWellbeing: () -> Unit,
+    onReaderOpenChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -2071,24 +2073,11 @@ fun DiscoverScreen(
     var openArticle by remember { mutableStateOf<LongArticle?>(null) }
     var savedArticleIds by remember { mutableStateOf(SavedArticlesPrefs.load(context)) }
     var articleCategory by remember { mutableStateOf("All") }
-    var expandedGuide by remember { mutableStateOf<String?>(null) }
+    var openGuide by remember { mutableStateOf<GuideCard?>(null) }
 
     val savedStoryIds = remember(savedStories) { savedStories.map { it.storyId }.toSet() }
     val categories = remember(allStories) {
-        (listOf("All", "Saved") +
-            Content.articles.map { it.category } +
-            allStories.map { it.category }).distinct()
-    }
-    val visible = Content.articles.filter { article ->
-        val inCategory = when (category) {
-            // Postpartum/baby have no legacy mode key: show the library.
-            "All" -> settings.mode.key in article.modes ||
-                settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
-            "Saved" -> states.any { it.articleId == article.id && it.saved }
-            else -> article.category.equals(category, ignoreCase = true)
-        }
-        inCategory && (query.isBlank() ||
-            article.title.contains(query, true) || article.category.contains(query, true))
+        (listOf("All", "Saved") + allStories.map { it.category }).distinct()
     }
     val visibleStories = remember(allStories, category, query, settings.mode, savedStoryIds) {
         allStories.filter { story ->
@@ -2104,8 +2093,28 @@ fun DiscoverScreen(
                 story.slides.any { it.text.contains(query, true) })
         }
     }
-    val featured = visible.firstOrNull()
-    val rest = visible.drop(1)
+    // One-pane reading: App hides the bottom tab bar while any reader
+    // (article, story, guide, consult) is open; hoisted list state
+    // restores the exact Discover scroll position on back.
+    val discoverListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(openArticle, openStory, openGuide, showConsult) {
+        onReaderOpenChanged(openArticle != null || openStory != null || openGuide != null || showConsult)
+    }
+    // Legacy saved short articles (a1-a10, Room article_state) now live
+    // in the unified corpus: carry their saved flag into reader prefs.
+    LaunchedEffect(states) {
+        val legacySaved = states.filter { it.saved }.map { it.articleId }
+            .filter { id -> Articles.all.any { it.id == id } }.toSet()
+        if (legacySaved.isNotEmpty() && !savedArticleIds.containsAll(legacySaved)) {
+            savedArticleIds = savedArticleIds + legacySaved
+            SavedArticlesPrefs.save(context, savedArticleIds)
+        }
+    }
+
+    openGuide?.let { guide ->
+        GuideReader(guide = guide, onBack = { openGuide = null })
+        return
+    }
 
     val activeStory = openStory
     if (activeStory != null) {
@@ -2149,7 +2158,7 @@ fun DiscoverScreen(
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    LazyColumn(state = discoverListState, modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
@@ -2252,120 +2261,13 @@ fun DiscoverScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
-        if (featured == null && visibleStories.isEmpty()) {
+        if (visibleStories.isEmpty() && category == "Saved") {
             item {
                 EmptyState(
-                    if (category == "Saved") "Nothing saved yet" else "No guides found",
-                    if (category == "Saved")
-                        "Tap the heart on any guide or story and it will wait for you here, offline."
-                    else "Try another search or category — every guide here is bundled in the app.",
+                    "Nothing saved yet",
+                    "Tap the heart on any story, or save an article from its reader, and it will wait for you here, offline.",
                 )
                 Spacer(Modifier.height(16.dp))
-            }
-        } else if (featured != null) {
-            item {
-                val state = states.firstOrNull { it.articleId == featured.id }
-                Card(
-                    Modifier.fillMaxWidth().clickable {
-                        val opening = expanded != featured.id
-                        expanded = if (opening) featured.id else null
-                        if (opening) scope.launch {
-                            repo.setArticleState(featured.id, state?.saved == true, true)
-                        }
-                    },
-                    shape = Radius.Card,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Box {
-                        NightGardenArt(Modifier.fillMaxWidth().height(120.dp))
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(16.dp)
-                                .size(48.dp).clip(CircleShape)
-                                .background(Brand.PlumInk.copy(alpha = 0.55f))
-                                .clickable {
-                                    scope.launch {
-                                        repo.setArticleState(featured.id, !(state?.saved == true), state?.read == true)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (state?.saved == true) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
-                                contentDescription = if (state?.saved == true) "Saved" else "Save guide",
-                                tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize),
-                            )
-                        }
-                    }
-                    Column(Modifier.padding(Space.Card)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.RoseGold))
-                            Spacer(Modifier.size(12.dp))
-                            Eyebrow(featured.category)
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Text(featured.title, style = MaterialTheme.typography.headlineMedium)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "${featured.minutes} minutes" +
-                                if (state?.read == true) " · read" else "",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (expanded == featured.id) {
-                            Spacer(Modifier.height(16.dp))
-                            Text(featured.body, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            items(rest) { article ->
-                val state = states.firstOrNull { it.articleId == article.id }
-                Column(
-                    Modifier.fillMaxWidth().clickable {
-                        val opening = expanded != article.id
-                        expanded = if (opening) article.id else null
-                        if (opening) scope.launch {
-                            repo.setArticleState(article.id, state?.saved == true, true)
-                        }
-                    }.padding(vertical = 20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(article.title, style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "${article.category} · ${article.minutes} min" +
-                                    if (state?.saved == true) " · Saved" else "" +
-                                    if (state?.read == true) " · Read" else "",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        Icon(SelvaneIcons.ArrowForward, contentDescription = "Read",
-                            tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SelvaneIcons.IconSize))
-                    }
-                    if (expanded == article.id) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(article.body, style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = {
-                            scope.launch {
-                                repo.setArticleState(article.id, !(state?.saved == true), state?.read == true)
-                            }
-                        }) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
-                                Icon(
-                                    if (state?.saved == true) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
-                                    contentDescription = null, tint = Brand.RoseGold,
-                                    modifier = Modifier.size(SelvaneIcons.IconSize),
-                                )
-                                Text(if (state?.saved == true) "Saved" else "Save for later", color = Brand.RoseGold)
-                            }
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp)
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
             }
         }
         // Wave E long articles: search + category filter + saved shelf,
@@ -2435,10 +2337,8 @@ fun DiscoverScreen(
             items(visibleGuides, key = { "guide-" + it.id }) { guide ->
                 GuideCardView(
                     guide = guide,
-                    expanded = expandedGuide == guide.id,
-                    onToggle = {
-                        expandedGuide = if (expandedGuide == guide.id) null else guide.id
-                    },
+                    expanded = false,
+                    onToggle = { openGuide = guide },
                 )
                 Spacer(Modifier.height(Space.Sm))
             }

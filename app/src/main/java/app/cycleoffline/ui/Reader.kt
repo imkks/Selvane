@@ -16,12 +16,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,6 +76,19 @@ object SavedArticlesPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY, emptySet())?.toSet() ?: emptySet()
     }.getOrDefault(emptySet())
+
+    /** Reader text-size step 0/1/2, persisted across articles. */
+    fun loadTextStep(context: Context): Int = runCatching {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt("reader_text_step", 1).coerceIn(0, 2)
+    }.getOrDefault(1)
+
+    fun saveTextStep(context: Context, step: Int) {
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putInt("reader_text_step", step.coerceIn(0, 2)).apply()
+        }
+    }
 
     fun save(context: Context, ids: Set<String>) {
         runCatching {
@@ -123,9 +147,12 @@ fun ArticleRow(
 }
 
 /**
- * Full article reader. Paragraphs split on blank lines; a paragraph
- * starting with "## " renders as a section heading. Related reading and
- * phase chips are caller-wired through callbacks.
+ * One-pane article reader (Keshav, v0.6.1): tapping an article opens
+ * ONE dedicated full-screen reading pane — single column, continuous
+ * scroll, article only. The caller hides the bottom tab bar while this
+ * is open. Quiet top bar (back, truncated title, text size, bookmark),
+ * thin reading-progress line, title/meta, continuous body with section
+ * headings, related reading only at the very end after the closing.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -138,96 +165,233 @@ fun ArticleReader(
     onPhaseTag: (String) -> Unit = {},
     onBack: () -> Unit,
 ) {
-    val paragraphs = article.body.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
-    LazyColumn(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = Space.Page),
-    ) {
-        item {
-            Spacer(Modifier.height(Space.Lg))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BackLink(onBack)
-                Spacer(Modifier.weight(1f))
-                if (onToggleSaved != null) {
-                    SelvaneChip(
-                        label = if (saved) "Saved" else "Save",
-                        selected = saved,
-                        onClick = onToggleSaved,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Space.Md))
-            Eyebrow("${article.category} · ${article.section}")
-            Spacer(Modifier.height(Space.Sm))
-            Text(article.title, style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(Space.Xs))
-            Text(
-                "${article.minutes} min read · written for Selvane, kept on your phone",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Space.Lg))
+    val context = LocalContext.current
+    var textStep by remember(article.id) {
+        mutableStateOf(SavedArticlesPrefs.loadTextStep(context))
+    }
+    val paragraphs = remember(article.id) {
+        article.body.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    val listState = rememberLazyListState()
+    val progress by remember(article.id) {
+        derivedStateOf {
+            val total = listState.layoutInfo.totalItemsCount
+            if (total <= 1) 0f
+            else (listState.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
         }
-        items(paragraphs) { paragraph ->
-            if (paragraph.startsWith("## ")) {
+    }
+    Column(Modifier.fillMaxSize()) {
+        // Thin reading-progress line, announced to TalkBack as progress.
+        Box(
+            Modifier.fillMaxWidth().height(Space.Xs / 2)
+                .background(MaterialTheme.colorScheme.surface)
+                .semantics {
+                    contentDescription = "Reading progress"
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                },
+        ) {
+            Box(
+                Modifier.fillMaxWidth(progress).height(Space.Xs / 2)
+                    .background(Brand.RoseGold),
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.Page),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackLink(onBack)
+            Text(
+                article.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = Space.Sm),
+            )
+            SelvaneChip(
+                label = when (textStep) { 0 -> "Text · small"; 2 -> "Text · large"; else -> "Text · medium" },
+                selected = false,
+                onClick = {
+                    textStep = (textStep + 1) % 3
+                    SavedArticlesPrefs.saveTextStep(context, textStep)
+                },
+            )
+            if (onToggleSaved != null) {
+                Spacer(Modifier.size(Space.Sm))
+                SelvaneChip(
+                    label = if (saved) "Saved" else "Save",
+                    selected = saved,
+                    onClick = onToggleSaved,
+                )
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(horizontal = Space.Page),
+        ) {
+            item {
+                Spacer(Modifier.height(Space.Md))
+                Eyebrow("${article.category} · ${article.section}")
                 Spacer(Modifier.height(Space.Sm))
                 Text(
-                    paragraph.removePrefix("## ").trim(),
-                    style = MaterialTheme.typography.titleLarge,
+                    article.title,
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(Space.Xs))
-            } else {
-                Text(paragraph, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(Space.Md))
-            }
-        }
-        item {
-            Spacer(Modifier.height(Space.Sm))
-            if (article.phaseTags.isNotEmpty()) {
-                Eyebrow("Relevant to")
                 Spacer(Modifier.height(Space.Sm))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-                    verticalArrangement = Arrangement.spacedBy(Space.Xs),
-                ) {
-                    article.phaseTags.forEach { tag ->
-                        SelvaneChip(
-                            label = phaseTagLabel(tag),
-                            selected = false,
-                            onClick = { onPhaseTag(tag) },
-                        )
+                Text(
+                    "${article.minutes} min read · ${article.wordCount} words · written for Selvane, kept on your phone",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Space.Lg))
+            }
+            items(paragraphs) { paragraph ->
+                if (paragraph.startsWith("## ")) {
+                    Spacer(Modifier.height(Space.Md))
+                    Text(
+                        paragraph.removePrefix("## ").trim(),
+                        style = ReaderTextStyles.heading[textStep],
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(Space.Sm))
+                } else {
+                    Text(paragraph, style = ReaderTextStyles.body[textStep])
+                    Spacer(Modifier.height(Space.Md))
+                }
+            }
+            item {
+                Spacer(Modifier.height(Space.Sm))
+                if (article.phaseTags.isNotEmpty()) {
+                    Eyebrow("Relevant to")
+                    Spacer(Modifier.height(Space.Sm))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                        verticalArrangement = Arrangement.spacedBy(Space.Xs),
+                    ) {
+                        article.phaseTags.forEach { tag ->
+                            SelvaneChip(
+                                label = phaseTagLabel(tag),
+                                selected = false,
+                                onClick = { onPhaseTag(tag) },
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(Space.Lg))
+                }
+                PlumCard {
+                    Eyebrow("About this article")
+                    Spacer(Modifier.height(Space.Sm))
+                    Text(
+                        article.referencesNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Space.Xs))
+                    Text(
+                        ConsultContent.DISCLAIMER,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Spacer(Modifier.height(Space.Lg))
             }
-            PlumCard {
-                Eyebrow("About this article")
+            if (related.isNotEmpty()) {
+                item {
+                    Eyebrow("Keep reading")
+                    Spacer(Modifier.height(Space.Xs))
+                }
+                items(related, key = { it.id }) { next ->
+                    ArticleRow(article = next, onClick = { onOpenRelated(next) })
+                }
+            }
+            item { Spacer(Modifier.height(Space.Section)) }
+        }
+    }
+}
+
+/**
+ * One-pane guide reader: same dedicated full-screen pattern as the
+ * article reader — quiet top bar, progress line, numbered steps in one
+ * continuous column. Caller hides the bottom tab bar while open.
+ */
+@Composable
+fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
+    val listState = rememberLazyListState()
+    val progress by remember(guide.id) {
+        derivedStateOf {
+            val total = listState.layoutInfo.totalItemsCount
+            if (total <= 1) 0f
+            else (listState.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().height(Space.Xs / 2)
+                .background(MaterialTheme.colorScheme.surface)
+                .semantics {
+                    contentDescription = "Reading progress"
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                },
+        ) {
+            Box(
+                Modifier.fillMaxWidth(progress).height(Space.Xs / 2)
+                    .background(Brand.RoseGold),
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.Page),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackLink(onBack)
+            Text(
+                guide.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = Space.Sm),
+            )
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(horizontal = Space.Page),
+        ) {
+            item {
+                Spacer(Modifier.height(Space.Md))
+                Eyebrow("Guide · ${guide.steps.size} steps")
                 Spacer(Modifier.height(Space.Sm))
                 Text(
-                    article.referencesNote,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    guide.title,
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(Space.Xs))
+                Spacer(Modifier.height(Space.Sm))
                 Text(
-                    ConsultContent.DISCLAIMER,
-                    style = MaterialTheme.typography.bodyMedium,
+                    guide.subtitle,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(Space.Lg))
             }
-            Spacer(Modifier.height(Space.Lg))
+            items(guide.steps.indices.toList(), key = { it }) { index ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "${index + 1}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Brand.RoseGold,
+                        modifier = Modifier.padding(end = Space.Md),
+                    )
+                    Text(
+                        guide.steps[index],
+                        style = ReaderTextStyles.body[1],
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(Space.Md))
+            }
+            item { Spacer(Modifier.height(Space.Section)) }
         }
-        if (related.isNotEmpty()) {
-            item {
-                Eyebrow("Keep reading")
-                Spacer(Modifier.height(Space.Xs))
-            }
-            items(related, key = { it.id }) { next ->
-                ArticleRow(article = next, onClick = { onOpenRelated(next) })
-            }
-        }
-        item { Spacer(Modifier.height(Space.Section)) }
     }
 }
 

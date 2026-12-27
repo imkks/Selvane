@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,7 @@ fun HomeScreen(
     personalAnswers: PersonalAnswers = PersonalAnswers(),
     onOpenQuestions: () -> Unit = {},
     onOpenConsult: () -> Unit = {},
+    onReaderOpenChanged: (Boolean) -> Unit = {},
     todaySymptoms: String = "",
 ) {
     val today = LocalDate.now()
@@ -162,6 +164,10 @@ fun HomeScreen(
         }
     }
 
+    // One-pane reading: report reader state so App hides the tab bar;
+    // hoisted list state restores exact scroll position on back.
+    val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(openArticle) { onReaderOpenChanged(openArticle != null) }
     openArticle?.let { article ->
         ArticleReader(
             article = article,
@@ -178,7 +184,7 @@ fun HomeScreen(
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    LazyColumn(state = homeListState, modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
