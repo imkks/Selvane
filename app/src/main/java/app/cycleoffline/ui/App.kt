@@ -1,6 +1,5 @@
 package app.cycleoffline.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,7 +115,7 @@ data class Settings(
 val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 val shortFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 
-private enum class Tab { HOME, CALENDAR, WELLBEING, BABY_MOM, PROFILE }
+private enum class Tab { HOME, CALENDAR, DISCOVER, WELLBEING, BABY_MOM, PROFILE }
 
 private data class LogRequest(val date: LocalDate, val category: String?)
 
@@ -144,7 +143,6 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     val symptomLogs by repo.symptoms.collectAsState(initial = emptyList())
     val weights by repo.weights.collectAsState(initial = emptyList())
     var tab by remember { mutableStateOf(Tab.HOME) }
-    var showDiscover by remember { mutableStateOf(false) }
     var logRequest by remember { mutableStateOf<LogRequest?>(null) }
     var showEndFlow by remember { mutableStateOf(false) }
     var endFlowTarget by remember { mutableStateOf<Mode?>(null) }
@@ -206,12 +204,14 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
         return
     }
 
+    // Discover is a real tab (unslop layout pass): reading was buried
+    // behind a card. Five tabs in every mode; pregnancy swaps Wellbeing
+    // for Baby and you, everything else stays put.
     val tabs = if (s.mode == Mode.PREGNANCY)
-        listOf(Tab.HOME, Tab.BABY_MOM, Tab.CALENDAR, Tab.PROFILE)
+        listOf(Tab.HOME, Tab.BABY_MOM, Tab.CALENDAR, Tab.DISCOVER, Tab.PROFILE)
     else
-        listOf(Tab.HOME, Tab.CALENDAR, Tab.WELLBEING, Tab.PROFILE)
+        listOf(Tab.HOME, Tab.CALENDAR, Tab.DISCOVER, Tab.WELLBEING, Tab.PROFILE)
     LaunchedEffect(s.mode) { if (tab !in tabs) tab = Tab.HOME }
-    BackHandler(enabled = showDiscover) { showDiscover = false }
 
     // Modes are life events, not a dropdown: leaving pregnancy opens the
     // gentle end-of-pregnancy flow; entering it without a due date asks first.
@@ -237,13 +237,14 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     val (label, icon) = when (t) {
                         Tab.HOME -> "Home" to SelvaneIcons.Home
                         Tab.CALENDAR -> "Calendar" to SelvaneIcons.Calendar
+                        Tab.DISCOVER -> "Discover" to SelvaneIcons.Book
                         Tab.WELLBEING -> "Wellbeing" to SelvaneIcons.HeartOutline
                         Tab.BABY_MOM -> "Baby and you" to SelvaneIcons.Heart
                         Tab.PROFILE -> "Profile" to SelvaneIcons.Person
                     }
                     NavigationBarItem(
-                        selected = !showDiscover && tab == t,
-                        onClick = { tab = t; showDiscover = false },
+                        selected = tab == t,
+                        onClick = { tab = t },
                         icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(SelvaneIcons.IconSize)) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -262,12 +263,11 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
             val pregnancyNeedsDue = s.mode == Mode.PREGNANCY && dueDate == null &&
                 (tab == Tab.HOME || tab == Tab.BABY_MOM)
             when {
-                showDiscover -> DiscoverScreen(
+                tab == Tab.DISCOVER -> DiscoverScreen(
                     repo, s,
                     onMode = ::requestMode,
-                    onProfile = { showDiscover = false; tab = Tab.PROFILE },
+                    onProfile = { tab = Tab.PROFILE },
                     onWellbeing = {
-                        showDiscover = false
                         tab = if (s.mode == Mode.PREGNANCY) Tab.BABY_MOM else Tab.WELLBEING
                     },
                 )
@@ -291,7 +291,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onWellbeing = { tab = Tab.WELLBEING },
                     onCalendar = { tab = Tab.CALENDAR },
                     onProfile = { tab = Tab.PROFILE },
-                    onDiscover = { showDiscover = true },
+                    onDiscover = { tab = Tab.DISCOVER },
                     onBabyMom = { tab = Tab.BABY_MOM },
                     onPregnancyEnded = { endFlowTarget = null; showEndFlow = true },
                     onPositiveTest = { showPositiveTest = true },
@@ -1367,7 +1367,7 @@ private fun SymptomSheet(
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { onDateChange(date.minusDays(1)) }) {
-                                Text("‹ Yesterday")
+                                Text("Yesterday")
                             }
                             Text(
                                 date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +

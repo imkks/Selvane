@@ -234,27 +234,28 @@ private val LightScheme = lightColorScheme(
 )
 
 /**
- * Six-step type scale (audit P0-1): 56 / 40 / 28 / 21 / 16 / 14 (+12 caption).
- * Platform serif for display/headline/title voice; platform sans for body/label.
- * Numeral-bearing styles carry tabular figures so dates and countdowns
- * don't jitter as digits change.
+ * Seven-step type scale, re-tuned for the platform serif (unslop v0.4.6):
+ * 48 / 36 / 28 / 21 / 16 / 14 / 12. System serifs run heavier and wider
+ * than Fraunces did, so display steps down (56→48, 40→36) and hierarchy
+ * comes from size + colour, weights capped at SemiBold. Numeral-bearing
+ * styles carry tabular figures so dates and countdowns don't jitter.
  */
 private val AppTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 56.sp, lineHeight = 64.sp, fontFeatureSettings = "tnum",
+        fontSize = 48.sp, lineHeight = 56.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum",
     ),
     displayMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
+        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     displaySmall = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
+        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 40.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum",
+        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     headlineMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
@@ -298,7 +299,7 @@ private val AppTypography = Typography(
     ),
     labelSmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Medium,
-        fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp,
+        fontSize = 12.sp, lineHeight = 16.sp,
         fontFeatureSettings = "tnum",
     ),
 )

@@ -41,6 +41,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -275,7 +277,7 @@ fun HomeScreen(
                             Modifier.matchParentSize(),
                             artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
                         )
-                        Column {
+                        Column(Modifier.padding(vertical = 16.dp)) {
                     OrbitalRing(settings, prediction)
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -787,7 +789,20 @@ private fun TwoWeekWaitCard(prediction: CyclePrediction) {
 
 @Composable
 private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate?, onBabyMom: () -> Unit) {
-    QuietCard(accent = Brand.Apricot, onClick = onBabyMom) {
+    // Text sits directly on the scrimmed hero art — no opaque card competing
+    // with the one bright element (unslop v0.4.6). Whole panel is the target.
+    Column(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onBabyMom)
+            .padding(24.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription =
+                    "Week ${gestational.weeks}, ${gestational.daysUntilDue} days to go. Open baby and you"
+                role = Role.Button
+            },
+    ) {
+        Eyebrow("Baby and you")
+        Spacer(Modifier.height(12.dp))
         Text(
             "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
             style = MaterialTheme.typography.headlineMedium,

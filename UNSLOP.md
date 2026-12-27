@@ -121,3 +121,90 @@ build is confirmable on device.
   quietened, not restructured — features/order were frozen for this pass.
 - M3 platform motion (sheets, dialogs, switches) is accepted as-is.
 - Package-id rename, trademark check, release signing still pending.
+
+---
+
+# Unslop full 9-pass (v0.4.6, 27 Dec 2026)
+
+Keshav approved the audit + direction, then "full 9-pass, push harder".
+Context since v0.4.1: Antigravity content/CDN screens merged, generated
+phase art wired as Home hero, system fonts replacing Fraunces/Inter
+(v0.4.5). Direction: private cycle/TTC/pregnancy companion, her data
+stays on her phone; calm, nocturnal, tender; night garden under moon
+phases; moments = phase hero art (Home) and affirmation/check-in moon
+(Wellbeing); signature = moon-phase ring, thin gold line, once per screen.
+
+## Audit signs found (before, grep-verified)
+Off-grid spacing in Antigravity StoryReader/Soundscapes code
+(10dp×8, 14dp×4, 18dp×2, 22dp×2, 6dp×3, 3dp×1); pill creep
+(`RoundedCornerShape(50)`×7 incl. token, 24/28dp card radii); text
+glyphs ▶/■ for play/stop and ‹ for back; uppercase tracked story
+category (11sp, 1sp tracking); type drift (11/13/15/17/19/24/32sp
+one-offs, 40/56sp display now in heavier system serif); hero
+competition on Home (generated art + original background + scrim +
+ring + opaque summary card stacked); Discover buried behind a card
+(not a tab), Wellbeing/Pregnancy as equal-weight long scrolls;
+selected chips as filled rose blocks competing with the primary CTA;
+"CDN/Cloudflare" jargon in user copy. Already clean: no gradients,
+no glow, no emoji, no Bold, no exclamation/hype, one easing curve.
+
+## The nine passes
+1. **Spacing** — all Antigravity off-grid values snapped to the 4dp
+   grid (page 24 via `Space.Page`, card 20, section rhythm 24 between
+   major Wellbeing sections, 16 within). Remaining off-grid >2dp:
+   Canvas moon geometry only (6/9/10dp radii, skill-exempt).
+2. **Colour** — one plum-tinted ramp + rose-gold accent kept; selected
+   chips no longer filled rose (quiet plum-deep step + rose hairline),
+   so the primary CTA is the only saturated element; hero scrim
+   deepened 0.55→0.64 over generated art for ring/text contrast.
+3. **Icons** — Play/Pause/ChevronLeft/Book added to Selvane's thin-line
+   set (same 1.5 stroke, 20dp); ▶/■/‹ glyphs deleted everywhere;
+   story-card heart back to the one icon size.
+4. **Copy** — sentence case (story category loses uppercase+tracking);
+   "CDN/Cloudflare" jargon out of user copy ("Studio soundscapes",
+   "On this phone", "Checking the catalog…"); "Guides &" → plain words;
+   short labels, no trailing-period captions added.
+5. **Type** — seven-step scale re-tuned for platform serif
+   (48/36/28/21/16/14/12; display 56→48, 40→36, slight negative
+   tracking on display only, label tracking removed); every one-off
+   size mapped onto the scale; screen titles use typography tokens,
+   not literals; tabular figures on counts/sizes/meta.
+6. **Layout** — Discover is a real bottom tab in every mode (5 tabs;
+   pregnancy swaps Wellbeing for Baby and you); Wellbeing major
+   sections breathe at 24dp with the affirmation hero as the one
+   panel-weight moment; pregnancy summary text sits on the hero art
+   instead of an opaque card over it.
+7. **Details** — one `SelvaneChip` component everywhere (todo,
+   Discover, affirmation, cues, soundscapes): pill deliberate for
+   chips, 48dp targets, selected = surface step + hairline, state
+   announced to TalkBack; radii back to 12/16/20 tokens (24/28dp
+   card radii deleted); counts/meta as quiet tabular text.
+8. **Visuals** — one bright element per screen: generated phase art
+   is the Home moment, original background is fallback only (never
+   layered), ring is the signature over calm scrimmed space;
+   affirmation panel is the Wellbeing moment, breath/habits quieter.
+9. **Motion** — unchanged single easing/durations verified; no loops,
+   bounce or pulsing introduced by the merged screens; breath ring
+   keeps its functional timing on the same easing.
+
+## Checklist evidence (grep, before → after)
+- Off-grid dp (>2dp, excl. Canvas geometry): **20 → 5** (all Canvas).
+- `RoundedCornerShape(50)` literals: **7 → 1** (the `Radius.Pill` token).
+- Card radii 24/28dp: **2 → 0** (12/16/20 tokens only, +2dp progress).
+- Distinct font sizes in UI: **14 → 8** (12/14/16/21/28/36/48 + none
+  off-scale; 13sp one-offs mapped to label/body tokens).
+- Uppercase tracked labels: **1 → 0**; text glyphs ▶/■/‹: **6 → 0**.
+- Gradients/glow/emoji/Bold/exclamation: **0 → 0** (protected).
+- Touch targets: chips/back/refresh/story-save all ≥48dp.
+- Template check: moon-phase ring, night-garden art, "kept on this
+  phone" copy — swapping the name would not fit another product.
+
+## Honest remaining gaps
+- Not device launch-verified; highest visual risk: hero scrim contrast
+  over the brightest art, system-serif display at 48sp on OEM fonts,
+  five-tab bar label fit ("Baby and you"), chip contrast in light theme.
+- Light theme still token-coherent, not design-approved.
+- Pregnancy/Wellbeing remain long scrolls by feature freeze; hierarchy
+  improved, structure unchanged.
+- Binaries (art WebPs) still cannot ride the snapshot push; art pack
+  zip remains Keshav's upload step.

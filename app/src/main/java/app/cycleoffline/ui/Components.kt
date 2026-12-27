@@ -864,6 +864,87 @@ fun Eyebrow(text: String, color: Color = Brand.RoseGold) {
     }
 }
 
+
+/**
+ * The one chip (unslop v0.4.6): pill is deliberate for chips, selection is
+ * a quiet surface step + rose hairline — never a filled rose block, so the
+ * primary CTA stays the only saturated element on screen. 48dp target.
+ * Click handler is last, per the trailing-lambda rule.
+ */
+@Composable
+fun SelvaneChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val haptic = rememberHapticTick()
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(Radius.Pill)
+            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                if (selected) Brand.RoseSoft.copy(alpha = 0.7f)
+                else MaterialTheme.colorScheme.outlineVariant,
+                Radius.Pill,
+            )
+            .clickable(enabled = enabled) { haptic(); onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                role = Role.Button
+                stateDescription = if (selected) "Selected" else "Not selected"
+                if (!enabled) disabled()
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                leadingIcon, contentDescription = null,
+                tint = if (selected) Brand.RoseGold else Brand.IconDim,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+        }
+        Text(
+            label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = SelvaneFonts.UiSans,
+            color = if (selected) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Back link with the thin-line chevron — replaces the "‹" text glyph. */
+@Composable
+fun BackLink(onBack: () -> Unit) {
+    val haptic = rememberHapticTick()
+    Row(
+        Modifier.heightIn(min = 48.dp)
+            .clip(Radius.Control)
+            .clickable { haptic(); onBack() }
+            .padding(end = 12.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Back"
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            SelvaneIcons.ChevronLeft, contentDescription = null,
+            tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+        )
+        Text("Back", color = Brand.RoseSoft, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** Stepper row card (design: Water / Sleep / Weight with − + discs). */
 @Composable
 fun StepperRow(

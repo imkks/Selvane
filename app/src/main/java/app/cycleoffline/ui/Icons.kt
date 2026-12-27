@@ -182,6 +182,32 @@ object SelvaneIcons {
         moveTo(6f, 9.5f); lineTo(12f, 15.5f); lineTo(18f, 9.5f)
     }
 
+    val ChevronLeft: ImageVector = lineIcon("SelvaneChevronLeft") {
+        moveTo(14.5f, 5f); lineTo(8f, 12f); lineTo(14.5f, 19f)
+    }
+
+    /** Play triangle — outline only, same stroke as the rest of the set. */
+    val Play: ImageVector = lineIcon("SelvanePlay") {
+        moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()
+    }
+
+    /** Pause bars — replaces the stop-square text glyph in soundscapes. */
+    val Pause: ImageVector = lineIcon("SelvanePause") {
+        moveTo(8f, 5f); lineTo(8f, 19f)
+        moveTo(16f, 5f); lineTo(16f, 19f)
+    }
+
+    val Book: ImageVector = lineIcon("SelvaneBook") {
+        moveTo(12f, 6f)
+        curveTo(10f, 4.6f, 7.5f, 4f, 5f, 4f)
+        lineTo(5f, 20f)
+        curveTo(7.5f, 20f, 10f, 20.6f, 12f, 22f)
+        curveTo(14f, 20.6f, 16.5f, 20f, 19f, 20f)
+        lineTo(19f, 4f)
+        curveTo(16.5f, 4f, 14f, 4.6f, 12f, 6f)
+        moveTo(12f, 6f); lineTo(12f, 22f)
+    }
+
     private fun PathBuilder.heartPath() {
         moveTo(12f, 20f)
         curveTo(6f, 16f, 3.5f, 12.8f, 3.5f, 9.3f)

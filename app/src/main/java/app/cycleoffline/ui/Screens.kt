@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -149,7 +150,7 @@ fun PregnancyHome(
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
         )
         Spacer(Modifier.height(8.dp))
-        Text("Week ${gestational.weeks}", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 56.sp)
+        Text("Week ${gestational.weeks}", style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(4.dp))
         Text(
             "${trimesterLabel(gestational.trimester)} · ${gestational.daysUntilDue} days to go",
@@ -237,7 +238,7 @@ fun PregnancyHome(
                     Text(
                         if (refsExpanded) "Hide" else "Show",
                         color = Brand.RoseSoft,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         fontWeight = FontWeight.Medium,
                     )
                 }
@@ -374,18 +375,7 @@ fun PregnancyHome(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     todoCategories.forEach { cat ->
-                        val sel = todoCategory == cat
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50))
-                                .background(if (sel) Brand.RoseGold else Brand.PlumDeep)
-                                .clickable { todoCategory = cat }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                cat, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                                color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                        SelvaneChip(cat, selected = todoCategory == cat) { todoCategory = cat }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -687,9 +677,9 @@ fun DiscoverScreen(
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
             Spacer(Modifier.height(24.dp))
-            Text("Discover", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+            Text("Discover", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(8.dp))
-            Text("Guides & ${allStories.size} quick stories that work offline",
+            Text("Guides and ${allStories.size} quick stories, kept on this phone",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
             Spacer(Modifier.height(20.dp))
             SearchPill(query, { query = it }, "Search guides & stories")
@@ -699,17 +689,7 @@ fun DiscoverScreen(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 categories.forEach { c ->
-                    val sel = category == c
-                    Box(
-                        Modifier.clip(Radius.Pill)
-                            .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
-                            .clickable { category = c }
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                    ) {
-                        Text(c, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface)
-                    }
+                    SelvaneChip(c, selected = category == c) { category = c }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -724,7 +704,7 @@ fun DiscoverScreen(
                     Text(
                         "Tap to read",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -736,17 +716,15 @@ fun DiscoverScreen(
                         val isSaved = story.id in savedStoryIds
                         Card(
                             Modifier.width(236.dp).clickable { openStory = story },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = Radius.Panel,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         ) {
-                            Column(Modifier.padding(18.dp)) {
+                            Column(Modifier.padding(Space.Card)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        story.category.uppercase(),
+                                        story.category,
                                         color = Brand.RoseGold,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 1.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
                                     )
@@ -755,24 +733,21 @@ fun DiscoverScreen(
                                             SelvaneIcons.Heart,
                                             contentDescription = "Saved",
                                             tint = Brand.RoseGold,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(SelvaneIcons.IconSize),
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Text(
                                     story.title,
-                                    fontFamily = SelvaneFonts.DisplaySerif,
-                                    fontSize = 19.sp,
-                                    lineHeight = 24.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     maxLines = 3,
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     story.slides.first().text,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 13.sp,
-                                    lineHeight = 18.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 2,
                                 )
                                 Spacer(Modifier.height(12.dp))
@@ -781,14 +756,13 @@ fun DiscoverScreen(
                                         (if (story.slides.size == 1) "" else "s") +
                                         " · ${story.minutes} min",
                                     color = Brand.Apricot,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.labelMedium.tabular(),
                                 )
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
         if (featured == null && visibleStories.isEmpty()) {
@@ -935,14 +909,14 @@ private fun StoryReaderScreen(
     val safeIdx = slideIndex.coerceIn(0, (story.slides.size - 1).coerceAtLeast(0))
     val slide = story.slides[safeIdx]
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("‹ Back", color = Brand.RoseSoft) }
+                BackLink(onBack)
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape)
+                    Modifier.size(48.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
                         .clickable(onClick = onToggleSave),
                     contentAlignment = Alignment.Center,
@@ -957,17 +931,17 @@ private fun StoryReaderScreen(
             }
             Spacer(Modifier.height(12.dp))
             Eyebrow("${story.category} · ${safeIdx + 1} of ${story.slides.size}")
-            Spacer(Modifier.height(10.dp))
-            Text(story.title, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 32.sp, lineHeight = 38.sp)
+            Spacer(Modifier.height(12.dp))
+            Text(story.title, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(16.dp))
             if (story.slides.size > 1) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     story.slides.indices.forEach { idx ->
                         Box(
-                            Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50))
+                            Modifier.weight(1f).height(4.dp).clip(Radius.Pill)
                                 .background(
                                     if (idx <= safeIdx) Brand.RoseGold
                                     else MaterialTheme.colorScheme.surface,
@@ -979,25 +953,16 @@ private fun StoryReaderScreen(
             }
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = Radius.Panel,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Box(
 Modifier.background(Brand.PlumDeep) // unslop: no gradients
                 ) {
                     Column(Modifier.padding(24.dp)) {
-                        Text(
-                            slide.title,
-                            fontFamily = SelvaneFonts.DisplaySerif,
-                            fontSize = 24.sp,
-                            lineHeight = 30.sp,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            slide.text,
-                            fontSize = 17.sp,
-                            lineHeight = 26.sp,
-                        )
+                        Text(slide.title, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(12.dp))
+                        Text(slide.text, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -1021,13 +986,13 @@ Modifier.background(Brand.PlumDeep) // unslop: no gradients
             if (story.references.isNotEmpty()) {
                 PlumCard {
                     Eyebrow("Clinical references (${story.references.size})")
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     story.references.forEach { ref ->
                         Text(
                             "• ${ref.title}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 3.dp),
+                            modifier = Modifier.padding(vertical = 4.dp),
                         )
                     }
                 }
@@ -1158,10 +1123,10 @@ fun WellbeingScreen(
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("‹ Back", color = Brand.RoseSoft) }
+                BackLink(onBack)
                 Spacer(Modifier.weight(1f))
                             }
-            Text("Wellbeing", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+            Text("Wellbeing", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(8.dp))
             Text("Small rituals, only for you",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
@@ -1179,36 +1144,21 @@ fun WellbeingScreen(
                     }
                 }
                 affChips.forEach { chip ->
-                    val sel = selectedAffCategory == chip
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(if (sel) Brand.RoseGold else MaterialTheme.colorScheme.surface)
-                            .clickable {
-                                selectedAffCategory = chip
-                                affirmationIndex = 0
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            chip, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                            color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
-                        )
+                    SelvaneChip(chip, selected = selectedAffCategory == chip) {
+                        selectedAffCategory = chip
+                        affirmationIndex = 0
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
             // Affirmation hero
             Card(
-                Modifier.fillMaxWidth(), shape = Radius.Card,
+                Modifier.fillMaxWidth(), shape = Radius.Panel,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Box(
-                    Modifier.background(
-                        Brand.PlumDeep
-                    )
-                ) {
-                    Column(Modifier.padding(Space.Card)) {
+                Box(Modifier.background(Brand.PlumDeep)) {
+                    Column(Modifier.padding(24.dp)) {
                         Eyebrow("Today's affirmation · ${activeAffirmations.size} in set")
                         Spacer(Modifier.height(16.dp))
                         Text("“${affirmation.text}”", fontFamily = SelvaneFonts.DisplaySerif,
@@ -1246,7 +1196,7 @@ fun WellbeingScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
             // Breath card
             PlumCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1257,19 +1207,10 @@ fun WellbeingScreen(
                             if (breathCycle > 0) " · $breathCycle cycles done" else "",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
                     }
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(Brand.PlumDeep)
-                            .clickable { breathSoundOn = !breathSoundOn }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            if (breathSoundOn) "Cues on" else "Cues off",
-                            color = if (breathSoundOn) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
+                    SelvaneChip(
+                        if (breathSoundOn) "Cues on" else "Cues off",
+                        selected = breathSoundOn,
+                    ) { breathSoundOn = !breathSoundOn }
                 }
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1292,7 +1233,7 @@ fun WellbeingScreen(
                 Spacer(Modifier.height(24.dp))
                 RosePillButton(if (breathing) "Stop" else "Begin") { breathing = !breathing }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
             // Habits card
             PlumCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1379,7 +1320,7 @@ fun WellbeingScreen(
                 ) { soundscapesOpen = !soundscapesOpen }
             }
             if (soundscapesOpen) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 SoundscapesPanel(
                     activeSoundKey = activeSoundKey,
                     r2Soundscapes = r2Soundscapes,
@@ -1437,7 +1378,7 @@ fun WellbeingScreen(
                         downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
                     },
                     onRefreshCdn = {
-                        cdnStatus = "Checking Cloudflare pack catalog…"
+                        cdnStatus = "Checking the catalog…"
                         scope.launch {
                             RemotePackStore.fetchManifest(context)
                                 .onSuccess { manifest ->
@@ -1453,7 +1394,7 @@ fun WellbeingScreen(
                                         if (updated > 0) ", $updated content pack(s) updated)." else ")."
                                 }
                                 .onFailure { err ->
-                                    cdnStatus = err.message ?: "Could not reach Cloudflare CDN."
+                                    cdnStatus = err.message ?: "Could not reach the catalog."
                                 }
                         }
                     },
@@ -1504,57 +1445,45 @@ private fun SoundscapesPanel(
     onRefreshCdn: () -> Unit,
 ) {
     PlumCard {
-        Eyebrow("Built-in offline")
-        Spacer(Modifier.height(10.dp))
+        Eyebrow("On this phone")
+        Spacer(Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
             listOf("Rain", "Night garden", "Ocean").forEach { name ->
                 val playing = activeSoundKey == "synth:$name"
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (playing) Brand.RoseGold else Brand.PlumDeep)
-                        .clickable { onPlayOffline(name) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        if (playing) "■ $name" else "▶ $name",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (playing) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
-                    )
+                SelvaneChip(
+                    name,
+                    selected = playing,
+                    leadingIcon = if (playing) SelvaneIcons.Pause else SelvaneIcons.Play,
+                ) { onPlayOffline(name) }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("Studio soundscapes")
+            Spacer(Modifier.weight(1f))
+            if (RemotePackStore.isCdnConfigured) {
+                TextButton(onClick = onRefreshCdn, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Refresh", color = Brand.RoseSoft, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow("Studio soundscapes · CDN")
-            Spacer(Modifier.weight(1f))
-            if (RemotePackStore.isCdnConfigured) {
-                Text(
-                    "Refresh",
-                    color = Brand.RoseSoft,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(onClick = onRefreshCdn),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             if (RemotePackStore.isCdnConfigured)
-                "Downloaded once from our static Cloudflare CDN and kept offline on this phone."
+                "Downloaded once, then kept on this phone for offline listening."
             else
-                "Ready for Cloudflare R2 — once your CDN URL is published, tap any studio track to save it offline.",
+                "Studio tracks will appear here when downloads are available.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
         if (!cdnStatus.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text(cdnStatus, color = Brand.Apricot, fontSize = 13.sp)
+            Text(cdnStatus, color = Brand.Apricot, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         r2Soundscapes.forEach { track ->
             val downloaded = track.id in downloadedIds
             val playing = activeSoundKey == "r2:${track.id}"
@@ -1566,11 +1495,11 @@ private fun SoundscapesPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(track.title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${track.subtitle} · $sizeLabel" + if (downloaded) " · Offline" else "",
+                        "${track.subtitle} · $sizeLabel" + if (downloaded) " · On this phone" else "",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                 }
                 if (downloaded) {
@@ -1578,24 +1507,21 @@ private fun SoundscapesPanel(
                         Text("Remove", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
                 }
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (playing) Brand.RoseGold else Brand.PlumDeep)
-                        .clickable(enabled = !busy) { onPlayOrDownloadR2(track) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        when {
-                            busy -> "…"
-                            playing -> "Stop"
-                            downloaded -> "Play"
-                            else -> "Get"
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (playing) Brand.PlumInk else Brand.RoseGold,
-                    )
-                }
+                SelvaneChip(
+                    when {
+                        busy -> "Getting"
+                        playing -> "Stop"
+                        downloaded -> "Play"
+                        else -> "Get"
+                    },
+                    selected = playing,
+                    leadingIcon = when {
+                        busy -> null
+                        playing -> SelvaneIcons.Pause
+                        else -> SelvaneIcons.Play
+                    },
+                    enabled = !busy,
+                ) { onPlayOrDownloadR2(track) }
             }
         }
     }

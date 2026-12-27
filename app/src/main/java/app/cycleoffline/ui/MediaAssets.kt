@@ -98,9 +98,12 @@ fun rememberArtBitmap(id: String): androidx.compose.ui.graphics.ImageBitmap? {
 }
 
 /**
- * Home hero backdrop: downloaded background under a heavy plum scrim so
- * Moonphase Plum identity and text contrast survive the bright original
- * artwork. Renders nothing when the file is absent.
+ * Home hero backdrop (unslop v0.4.6, one bright element): generated
+ * Selvane art is the moment; the original downloaded background is only
+ * the fallback when art is absent — never layered as a competitor. The
+ * plum scrim is deep enough that ring + text sit on calm space and pass
+ * contrast over the brightest part of the artwork. Renders nothing when
+ * neither file exists, so the drawn design shows.
  */
 @Composable
 fun HeroBackground(id: String, modifier: Modifier = Modifier, artId: String? = null) {
@@ -116,7 +119,7 @@ fun HeroBackground(id: String, modifier: Modifier = Modifier, artId: String? = n
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(Modifier.fillMaxSize().background(Brand.PlumInk.copy(alpha = if (art != null) 0.55f else 0.84f)))
+            Box(Modifier.fillMaxSize().background(Brand.PlumInk.copy(alpha = if (art != null) 0.64f else 0.84f)))
         }
     }
 }
@@ -144,7 +147,7 @@ fun AvatarLoop(modifier: Modifier = Modifier, avatarId: String = DEFAULT_AVATAR_
                 SelvaneIcons.Moon,
                 contentDescription = null,
                 tint = Brand.RoseGold,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
         return

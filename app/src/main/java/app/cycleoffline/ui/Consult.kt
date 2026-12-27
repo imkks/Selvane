@@ -68,16 +68,16 @@ fun ConsultScreen(
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("‹ Back", color = Brand.RoseSoft) }
+                BackLink(onBack)
                 Spacer(Modifier.weight(1f))
                             }
             Spacer(Modifier.height(8.dp))
-            Eyebrow("Offline guide · ${ConsultGuide.all.size} answers")
+            Eyebrow("Guide on this phone · ${ConsultGuide.all.size} answers")
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvatarLoop(Modifier.size(56.dp))
                 Spacer(Modifier.size(16.dp))
-                Text("Ask Selvane", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+                Text("Ask Selvane", style = MaterialTheme.typography.headlineLarge)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -194,7 +194,7 @@ private fun ConsultAnswer(qa: ConsultQa, onBack: () -> Unit) {
         item {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("‹ All questions", color = Brand.RoseSoft) }
+                BackLink(onBack)
                 Spacer(Modifier.weight(1f))
                             }
             Spacer(Modifier.height(16.dp))

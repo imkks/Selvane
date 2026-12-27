@@ -231,7 +231,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onSettingsMode(settings, onSettings), {})
             Spacer(Modifier.height(24.dp))
-            Text("Profile", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+            Text("Profile", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(20.dp))
             // Identity card
             Card(
