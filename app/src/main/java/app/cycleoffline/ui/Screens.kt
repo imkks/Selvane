@@ -2,15 +2,21 @@ package app.cycleoffline.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,17 +66,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cycleoffline.data.ConsultGuide
 import app.cycleoffline.data.Content
 import app.cycleoffline.data.FileAmbientPlayer
+import app.cycleoffline.data.HeartbeatPlayer
+import app.cycleoffline.data.HeartbeatVariant
+import app.cycleoffline.data.BodyProfileEntity
+import app.cycleoffline.data.LetterEntity
+import app.cycleoffline.data.durationMillis
+import app.cycleoffline.data.WeightLogEntity
 import app.cycleoffline.data.RemotePackStore
 import app.cycleoffline.data.RemoteSoundscape
 import app.cycleoffline.data.Repository
@@ -79,8 +101,12 @@ import app.cycleoffline.data.StoryGuide
 import app.cycleoffline.data.WeekCards
 import app.cycleoffline.health.BmiMath
 import app.cycleoffline.health.GestationalAge
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -107,18 +133,33 @@ fun PregnancyHome(
     gestational: GestationalAge,
     dueDate: LocalDate,
     repo: Repository,
+    exploreMode: Boolean = false,
     onProfile: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val kicks by repo.kicks.collectAsState(initial = emptyList())
-    val weights by repo.weights.collectAsState(initial = emptyList())
-    val todos by repo.todos.collectAsState(initial = emptyList())
-    val letters by repo.letters.collectAsState(initial = emptyList())
+    val realWeights by repo.weights.collectAsState(initial = emptyList())
+    val demoWeights by repo.weightsIncludingDemo.collectAsState(initial = emptyList())
+    val weights = if (exploreMode) demoWeights else realWeights
+    val realTodos by repo.todos.collectAsState(initial = emptyList())
+    val demoTodos by repo.todosIncludingDemo.collectAsState(initial = emptyList())
+    val todos = if (exploreMode) demoTodos else realTodos
+    val realLetters by repo.letters.collectAsState(initial = emptyList())
+    val demoLetters by repo.lettersIncludingDemo.collectAsState(initial = emptyList())
+    val letters = if (exploreMode) demoLetters else realLetters
+    // Real entered measurements (null = not entered); id=-1 is loading.
+    val bodyProfile by repo.bodyProfile.collectAsState(initial = BodyProfileEntity(id = -1))
     val favNames by repo.babyNameFavs.collectAsState(initial = emptyList())
+    // Kick session state is hoisted so the tool tile and the counter
+    // section below always share one session. Start/end live on the
+    // entity (startedAtMillis/endedAtMillis); the old prefs overlay is
+    // read only to migrate sessions finished before that API existed.
     var kickSessionId by remember { mutableStateOf<Long?>(null) }
+    var kickStartedAt by remember { mutableStateOf<Long?>(null) }
+    var kickElapsedSec by remember { mutableStateOf(0L) }
+    var kickStarting by remember { mutableStateOf(false) }
     var weightInput by remember { mutableStateOf("") }
-    var letterTitle by remember { mutableStateOf("") }
-    var letterBody by remember { mutableStateOf("") }
+    var weightError by remember { mutableStateOf<String?>(null) }
     var todoInput by remember { mutableStateOf("") }
     val context = LocalContext.current
     // Week card for the current week, clamped so out-of-range dates can
@@ -145,6 +186,122 @@ fun PregnancyHome(
     }
     val todayKicks = kicks.filter { it.dateEpochDay == LocalDate.now().toEpochDay() }.sumOf { it.count }
     val latestWeight = weights.maxByOrNull { it.dateEpochDay }?.weightKg
+    // Legacy overlay (pre-API kick durations / letter edits). Read only
+    // for one-time migration into Room below; nothing new is written.
+    val toolsPrefs = remember {
+        context.getSharedPreferences(PregnancyToolsPrefs.NAME, Context.MODE_PRIVATE)
+    }
+    // Migrate overlay kick durations: a session the old UI "ended" only
+    // in prefs gets its real endedAtMillis, then the overlay keys go.
+    LaunchedEffect(kicks) {
+        kicks.filter { it.endedAtMillis == null }.forEach { session ->
+            val seconds = toolsPrefs.getLong(
+                PregnancyToolsPrefs.kickDurationKey(session.id), -1L,
+            )
+            if (seconds >= 0) {
+                repo.finishKickSession(
+                    session.id, session.startedAtMillis + seconds * 1000L,
+                )
+                toolsPrefs.edit()
+                    .remove(PregnancyToolsPrefs.kickDurationKey(session.id))
+                    .apply()
+            }
+        }
+    }
+    // Resume a kick session left running when the app was closed: the
+    // newest unfinished row is the truth (overlay id is just a hint).
+    LaunchedEffect(kicks) {
+        if (kickSessionId == null) {
+            val running = kicks.filter { it.endedAtMillis == null }
+                .maxByOrNull { it.startedAtMillis }
+            val overlayId = toolsPrefs.getLong(PregnancyToolsPrefs.ACTIVE_KICK_ID, -1L)
+            val resume = kicks.firstOrNull {
+                it.id == overlayId && it.endedAtMillis == null
+            } ?: running
+            if (resume != null) {
+                kickSessionId = resume.id
+                kickStartedAt = resume.startedAtMillis
+            }
+        }
+    }
+    // Legacy body values entered before body_profile existed: migrate
+    // once, but only when the entered-flags say she typed them (so the
+    // 165/60 defaults are never promoted to real measurements, while a
+    // genuinely entered 165/60 does produce a band).
+    LaunchedEffect(bodyProfile) {
+        if (bodyProfile == null) {
+            val bodyPrefs = context.getSharedPreferences(
+                "selvane_profile_body", Context.MODE_PRIVATE,
+            )
+            val heightEntered = bodyPrefs.getBoolean("body_height_entered", false)
+            val preWeightEntered = bodyPrefs.getBoolean("body_pre_weight_entered", false)
+            if (heightEntered || preWeightEntered) {
+                repo.saveBodyMeasurements(
+                    heightCm = settings.heightCm.takeIf { heightEntered },
+                    prePregnancyWeightKg = settings.prePregnancyWeightKg
+                        .takeIf { preWeightEntered },
+                )
+            }
+        }
+    }
+    LaunchedEffect(kickStartedAt) {
+        val start = kickStartedAt
+        if (start == null) {
+            kickElapsedSec = 0L
+        } else {
+            while (true) {
+                kickElapsedSec = ((System.currentTimeMillis() - start) / 1000L).coerceAtLeast(0L)
+                delay(1000L)
+            }
+        }
+    }
+    fun beginKickSession() {
+        if (kickStarting || kickSessionId != null) return
+        kickStarting = true
+        scope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                val id = repo.startKickSession(LocalDate.now(), now)
+                kickSessionId = id
+                kickStartedAt = now
+            } finally {
+                kickStarting = false
+            }
+        }
+    }
+    fun countKick() {
+        scope.launch {
+            if (kickSessionId == null && !kickStarting) {
+                kickStarting = true
+                try {
+                    val now = System.currentTimeMillis()
+                    val id = repo.startKickSession(LocalDate.now(), now)
+                    kickSessionId = id
+                    kickStartedAt = now
+                    repo.incrementKick(id)
+                } finally {
+                    kickStarting = false
+                }
+            } else if (kickSessionId != null) {
+                repo.incrementKick(kickSessionId!!)
+            }
+        }
+    }
+    fun endKickSession() {
+        val id = kickSessionId
+        if (id != null) {
+            scope.launch { repo.finishKickSession(id, System.currentTimeMillis()) }
+            // Clear any legacy overlay keys for this session too.
+            toolsPrefs.edit()
+                .remove(PregnancyToolsPrefs.ACTIVE_KICK_ID)
+                .remove(PregnancyToolsPrefs.ACTIVE_KICK_START)
+                .remove(PregnancyToolsPrefs.kickDurationKey(id))
+                .apply()
+        }
+        kickSessionId = null
+        kickStartedAt = null
+        kickElapsedSec = 0L
+    }
     Column {
         Text(
             LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
@@ -291,14 +448,10 @@ fun PregnancyHome(
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ToolCard(
                 icon = SelvaneIcons.HeartOutline, title = "Kick counter",
-                sub = if (todayKicks > 0) "$todayKicks kicks today" else "Start session",
+                sub = if (kickSessionId != null) "Session running · ${formatDuration(kickElapsedSec)}"
+                    else if (todayKicks > 0) "$todayKicks kicks today" else "Start session",
                 modifier = Modifier.weight(1f),
-            ) {
-                scope.launch {
-                    val id = kickSessionId ?: repo.startKickSession(LocalDate.now()).also { kickSessionId = it }
-                    repo.incrementKick(id)
-                }
-            }
+            ) { countKick() }
             ToolCard(
                 icon = SelvaneIcons.Chart, title = "Weight tracker",
                 sub = latestWeight?.let {
@@ -311,45 +464,295 @@ fun PregnancyHome(
         PrivacyNote()
         Spacer(Modifier.height(8.dp))
 
+        HeartbeatSection()
         SectionCard("Kick counter") {
-            Text("$todayKicks kicks today", style = MaterialTheme.typography.bodyLarge.tabular())
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = {
-                    scope.launch {
-                        val id = kickSessionId ?: repo.startKickSession(LocalDate.now()).also { kickSessionId = it }
-                        repo.incrementKick(id)
+            val activeCount = kicks.firstOrNull { it.id == kickSessionId }?.count ?: 0
+            Text(
+                "A quiet minute to notice movements, whenever it suits you. " +
+                    "There is no number to reach here.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (kickSessionId != null) "$activeCount" else "$todayKicks",
+                        style = MaterialTheme.typography.displaySmall.tabular(),
+                    )
+                    Text(
+                        if (kickSessionId != null) "kicks this session" else "kicks today",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        formatDuration(kickElapsedSec),
+                        style = MaterialTheme.typography.titleLarge.tabular(),
+                    )
+                    Text(
+                        "session time",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            if (kickSessionId == null) {
+                RosePillButton("Start a session") { beginKickSession() }
+            } else {
+                RosePillButton("Count a kick") { countKick() }
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { endKickSession() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("End and save session") }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Babies have quieter and busier times. If movements feel " +
+                    "different from your baby's usual pattern, talk to your " +
+                    "clinician or maternity unit — you do not need to wait.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            val history = kicks.filter { it.count > 0 }
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Eyebrow("Past sessions")
+                Spacer(Modifier.height(8.dp))
+                history.take(10).forEach { session ->
+                    val seconds = session.durationMillis?.let { it / 1000L }
+                        ?: toolsPrefs.getLong(
+                            PregnancyToolsPrefs.kickDurationKey(session.id), -1L,
+                        )
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            LocalDate.ofEpochDay(session.dateEpochDay).format(dateFmt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            if (seconds >= 0) formatDuration(seconds) else "—",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            "${session.count} kicks",
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
                     }
-                }) { Text("Count a kick") }
-                OutlinedButton(onClick = { kickSessionId = null }) { Text("End session") }
+                    HairlineDivider()
+                }
+                if (history.size > 10) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Showing the 10 most recent of ${history.size} sessions.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                    )
+                }
             }
         }
         SectionCard("Weight tracker") {
-            val bmi = BmiMath.bmi(settings.prePregnancyWeightKg, settings.heightCm)
-            val band = BmiMath.expectedGainBandAtWeekKg(bmi, gestational.weeks)
-            Text("Healthy gain by week ${gestational.weeks}: ${"%.1f".format(band.start)}–${"%.1f".format(band.endInclusive)} kg (BMI ${"%.1f".format(bmi)})", style = MaterialTheme.typography.bodyLarge.tabular())
-            if (weights.isEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("No weight logged yet — your first entry starts the curve.",
+            // Band only from real entered measurements in body_profile:
+            // BmiMath.assess returns null when height/pre-weight were
+            // never entered, and an entered 165 cm / 60 kg shows a band
+            // like any other real pair. Settings defaults never count.
+            val assessment = if (bodyProfile?.id == -1) null else BmiMath.assess(
+                heightCm = bodyProfile?.heightCm,
+                prePregnancyWeightKg = bodyProfile?.prePregnancyWeightKg,
+                currentWeightKg = latestWeight,
+                gestationalWeek = gestational.weeks,
+            )
+            val band = assessment?.expectedGainBandAtWeekKg
+            val sortedWeights = remember(weights) { weights.sortedBy { it.dateEpochDay } }
+            if (assessment != null && band != null) {
+                val bmi = assessment.bmi
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Typical gain by week ${gestational.weeks}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).alignByBaseline(),
+                    )
+                    Text(
+                        "${formatWeight(band.start, settings.unitsMetric)}–" +
+                            formatWeight(band.endInclusive, settings.unitsMetric),
+                        style = MaterialTheme.typography.bodyLarge.tabular(),
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "A general range from your pre-pregnancy BMI of " +
+                        "${"%.1f".format(bmi)}. Your clinician knows your " +
+                        "situation; this curve is for noticing, not judging.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Text(
+                    "Add your height and pre-pregnancy weight in Profile to " +
+                        "see a typical gain range beside your curve. Until " +
+                        "then, only your own entries are shown — no guessed band.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onProfile,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Open profile to add") }
             }
-            weights.takeLast(5).forEach {
-                Text("• ${LocalDate.ofEpochDay(it.dateEpochDay).format(shortFmt)} — ${it.weightKg} kg",
-                    style = MaterialTheme.typography.bodyMedium.tabular())
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(weightInput, { weightInput = it }, label = { Text("Weight (kg)") },
-                    modifier = Modifier.weight(1f))
-                Button(onClick = {
-                    weightInput.toDoubleOrNull()?.let { kg ->
-                        scope.launch { repo.saveWeight(LocalDate.now(), kg, gestational.weeks) }
-                        weightInput = ""
+            Spacer(Modifier.height(16.dp))
+            if (sortedWeights.isEmpty()) {
+                Text(
+                    "No weight logged yet — your first entry starts the curve.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                val latest = sortedWeights.last()
+                val first = sortedWeights.first()
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            formatWeight(latest.weightKg, settings.unitsMetric),
+                            style = MaterialTheme.typography.titleLarge.tabular(),
+                        )
+                        Text(
+                            "latest · ${LocalDate.ofEpochDay(latest.dateEpochDay).format(shortFmt)}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
-                }) { Text("Log") }
+                    if (sortedWeights.size > 1) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            val change = latest.weightKg - first.weightKg
+                            Text(
+                                (if (change >= 0) "+" else "−") +
+                                    formatWeight(kotlin.math.abs(change), settings.unitsMetric),
+                                style = MaterialTheme.typography.titleLarge.tabular(),
+                            )
+                            Text(
+                                "since ${LocalDate.ofEpochDay(first.dateEpochDay).format(shortFmt)}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                WeightChart(
+                    weights = sortedWeights,
+                    dueDate = dueDate,
+                    currentWeek = gestational.weeks,
+                    prePregnancyKg = assessment?.let { bodyProfile?.prePregnancyWeightKg },
+                    heightCm = assessment?.let { bodyProfile?.heightCm },
+                    unitsMetric = settings.unitsMetric,
+                )
+                Spacer(Modifier.height(20.dp))
+                Eyebrow("History")
+                Spacer(Modifier.height(8.dp))
+                sortedWeights.asReversed().forEach { entry ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            LocalDate.ofEpochDay(entry.dateEpochDay).format(dateFmt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        entry.pregnancyWeek?.let { week ->
+                            Text(
+                                "week $week",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium.tabular(),
+                            )
+                            Spacer(Modifier.width(16.dp))
+                        }
+                        Text(
+                            formatWeight(entry.weightKg, settings.unitsMetric),
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape)
+                                .clickable {
+                                    scope.launch {
+                                        repo.deleteWeight(LocalDate.ofEpochDay(entry.dateEpochDay))
+                                    }
+                                }
+                                .semantics {
+                                    contentDescription =
+                                        "Delete weight entry from " +
+                                        LocalDate.ofEpochDay(entry.dateEpochDay).format(dateFmt)
+                                    role = Role.Button
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                SelvaneIcons.Delete, contentDescription = null,
+                                tint = Brand.MutedPlum,
+                                modifier = Modifier.size(SelvaneIcons.IconSize),
+                            )
+                        }
+                    }
+                    HairlineDivider()
+                }
             }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    weightInput,
+                    { weightInput = it; weightError = null },
+                    label = {
+                        Text(if (settings.unitsMetric) "Weight (kg)" else "Weight (lb)")
+                    },
+                    isError = weightError != null,
+                    supportingText = weightError?.let { msg -> { Text(msg) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        val entered = weightInput.trim().replace(',', '.').toDoubleOrNull()
+                        val kg = entered?.let {
+                            if (settings.unitsMetric) it else it / 2.20462
+                        }
+                        if (kg == null || kg !in 30.0..250.0) {
+                            weightError = if (settings.unitsMetric) {
+                                "Enter a weight between 30 and 250 kg."
+                            } else {
+                                "Enter a weight between 66 and 551 lb."
+                            }
+                        } else {
+                            scope.launch {
+                                repo.saveWeight(LocalDate.now(), kg, gestational.weeks)
+                            }
+                            weightInput = ""
+                            weightError = null
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Log") }
+            }
+            Text(
+                "Logging again today replaces today's entry.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
+        PregnancyTimelineSection(cardWeek)
         var todoCategory by rememberSaveable { mutableStateOf("All") }
         val todoCategories = remember(todos) {
             listOf("All") + todos.map { it.category }.distinct()
@@ -402,53 +805,1012 @@ fun PregnancyHome(
                 }) { Text("Add") }
             }
         }
-        SectionCard("Baby names") {
-            Text("Tap the heart to keep a favourite. Original starter list — expand offline anytime.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Content.babyNames.forEach { name ->
-                val fav = favNames.any { it.name == name.name }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(name.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${name.origin} · ${name.meaning}", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    TextButton(onClick = { scope.launch { repo.toggleBabyName(name.name, name.origin, !fav) } }) {
-                        Icon(
-                            if (fav) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
-                            contentDescription = if (fav) "Remove favourite" else "Keep as favourite",
-                            tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize),
-                        )
+        BabyNamesSection(repo, favNames)
+        LettersSection(repo, letters)
+    }
+}
+
+/**
+ * Legacy overlay keys from before the Repository grew kick end/duration
+ * and letter update/photo APIs. Read only for one-time migration into
+ * Room (see PregnancyHome/LettersSection); nothing new is written here,
+ * and delete-everything clears the whole file.
+ */
+private object PregnancyToolsPrefs {
+    const val NAME = "selvane_pregnancy_tools"
+    const val ACTIVE_KICK_ID = "active_kick_id"
+    const val ACTIVE_KICK_START = "active_kick_start"
+    fun kickDurationKey(sessionId: Long) = "kick_duration_$sessionId"
+    fun letterTitleKey(letterId: Long) = "letter_title_$letterId"
+    fun letterBodyKey(letterId: Long) = "letter_body_$letterId"
+    fun letterPhotoKey(letterId: Long) = "letter_photo_$letterId"
+}
+
+private fun formatDuration(totalSeconds: Long): String {
+    val s = totalSeconds.coerceAtLeast(0L)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+private fun formatWeight(kg: Double, unitsMetric: Boolean): String =
+    if (unitsMetric) "%.1f kg".format(kg) else "%.1f lb".format(kg * 2.20462)
+
+@Composable
+private fun HairlineDivider() {
+    Box(
+        Modifier.fillMaxWidth().height(1.dp)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+    )
+}
+
+/**
+ * Heartbeat-like soothing sound. Honest copy: a bundled recording for
+ * quiet moments, not a listen to the baby and not a health check.
+ * Missing file degrades to a calm message, never a crash.
+ */
+@Composable
+private fun HeartbeatSection() {
+    val context = LocalContext.current
+    var variant by rememberSaveable { mutableStateOf(HeartbeatVariant.SLOW) }
+    var playing by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf(false) }
+    val available = remember(variant) { HeartbeatPlayer.isAvailable(context, variant) }
+
+    DisposableEffect(Unit) {
+        onDispose { HeartbeatPlayer.stop() }
+    }
+
+    SectionCard("A soothing sound") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(Brand.PlumDeep)
+                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.4f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    SelvaneIcons.HeartOutline, contentDescription = null,
+                    tint = Brand.Apricot, modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "A gentle heartbeat-like rhythm to rest with.",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "This is a soothing sound recorded for the app. It is not a " +
+                "listen to your baby and it cannot check on them — it is " +
+                "simply here for a quiet minute, whenever you want one.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            HeartbeatVariant.entries.forEach { option ->
+                SelvaneChip(option.label, selected = variant == option) {
+                    variant = option
+                    unavailable = false
+                    if (playing || paused) {
+                        val ok = HeartbeatPlayer.play(context, option)
+                        playing = ok
+                        paused = false
+                        unavailable = !ok
                     }
                 }
             }
         }
-        SectionCard("Letters to my baby") {
-            if (letters.isEmpty()) {
-                Text("No letters yet. A few lines tonight become a keepsake later.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
+        if (!available || unavailable) {
+            Text(
+                "This sound is not on this phone yet, so there is nothing " +
+                    "to play. If content downloads are on in Profile, it " +
+                    "may arrive with a future pack — downloads only bring " +
+                    "content in, nothing of yours is sent.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else if (playing) {
+            RosePillButton("Pause") {
+                HeartbeatPlayer.pause()
+                playing = false
+                paused = true
             }
-            letters.forEach { letter ->
-                Text(letter.title, style = MaterialTheme.typography.titleMedium)
-                Text(letter.body, style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { scope.launch { repo.deleteLetter(letter.id) } }) { Text("Delete") }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    HeartbeatPlayer.stop()
+                    playing = false
+                    paused = false
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Stop") }
+        } else if (paused) {
+            RosePillButton("Resume") {
+                if (HeartbeatPlayer.resume()) {
+                    playing = true
+                    paused = false
+                } else {
+                    val ok = HeartbeatPlayer.play(context, variant)
+                    playing = ok
+                    paused = false
+                    unavailable = !ok
+                }
             }
-            if (letters.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    HeartbeatPlayer.stop()
+                    playing = false
+                    paused = false
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Stop") }
+        } else {
+            RosePillButton("Play soothing sound") {
+                val ok = HeartbeatPlayer.play(context, variant)
+                playing = ok
+                paused = false
+                unavailable = !ok
+            }
+        }
+    }
+}
+
+/**
+ * Weight curve in the Moonphase Plum palette: hairline grid, rose-gold
+ * line, apricot typical-gain band (only with real height/pre-weight).
+ * Axis labels are real text under the canvas, tabular throughout.
+ */
+@Composable
+private fun WeightChart(
+    weights: List<WeightLogEntity>,
+    dueDate: LocalDate,
+    currentWeek: Int,
+    prePregnancyKg: Double?,
+    heightCm: Double?,
+    unitsMetric: Boolean,
+) {
+    fun weekAt(entry: WeightLogEntity): Float {
+        entry.pregnancyWeek?.let { return it.toFloat().coerceIn(0f, 42f) }
+        val daysUntilDue = dueDate.toEpochDay() - entry.dateEpochDay
+        return ((280L - daysUntilDue) / 7f).coerceIn(0f, 42f)
+    }
+    val points = weights.map { weekAt(it) to it.weightKg }
+    val bmi = if (prePregnancyKg != null && heightCm != null) {
+        runCatching { BmiMath.bmi(prePregnancyKg, heightCm) }.getOrNull()
+    } else {
+        null
+    }
+    val showBand = bmi != null && prePregnancyKg != null
+    val xMin = if (showBand) 0f else (points.minOf { it.first } - 1f).coerceAtLeast(0f)
+    val xMax = if (showBand) 42f else (points.maxOf { it.first } + 1f).coerceAtMost(42f)
+        .coerceAtLeast(xMin + 1f)
+    val bandTop = if (showBand) {
+        prePregnancyKg!! + BmiMath.expectedGainBandAtWeekKg(bmi!!, 42).endInclusive
+    } else {
+        Double.NEGATIVE_INFINITY
+    }
+    val bandBottom = if (showBand) prePregnancyKg!! else Double.POSITIVE_INFINITY
+    val yMin = minOf(points.minOf { it.second }, bandBottom) - 1.0
+    val yMax = maxOf(points.maxOf { it.second }, bandTop) + 1.0
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+    val bandColor = Brand.Apricot.copy(alpha = 0.16f)
+    val latest = weights.last()
+    val summary = "Weight chart, ${weights.size} entries. Latest " +
+        "${formatWeight(latest.weightKg, unitsMetric)} on " +
+        LocalDate.ofEpochDay(latest.dateEpochDay).format(dateFmt) +
+        if (showBand) ", with a typical gain band for comparison." else "."
+
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                formatWeight(yMax - 1.0, unitsMetric),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            if (showBand) {
                 Text(
-                    "Keepsake export: all your letters as one formatted text, " +
-                        "shared or saved wherever you choose. Nothing leaves the phone until you tap.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+                    "shaded band: typical gain",
+                    color = Brand.Apricot,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.alignByBaseline(),
                 )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Canvas(
+            Modifier.fillMaxWidth().height(180.dp)
+                .semantics { contentDescription = summary }
+        ) {
+            val left = 8.dp.toPx()
+            val right = size.width - 8.dp.toPx()
+            val top = 8.dp.toPx()
+            val bottom = size.height - 8.dp.toPx()
+            fun x(week: Float): Float =
+                left + (week - xMin) / (xMax - xMin) * (right - left)
+            fun y(kg: Double): Float =
+                bottom - ((kg - yMin) / (yMax - yMin)).toFloat() * (bottom - top)
+            // Hairline grid.
+            for (i in 0..3) {
+                val gy = top + (bottom - top) * i / 3f
+                drawLine(gridColor, Offset(left, gy), Offset(right, gy), strokeWidth = 1.dp.toPx())
+            }
+            // Current week marker.
+            if (currentWeek.toFloat() in xMin..xMax) {
+                drawLine(
+                    Brand.RoseGold.copy(alpha = 0.35f),
+                    Offset(x(currentWeek.toFloat()), top),
+                    Offset(x(currentWeek.toFloat()), bottom),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+            // Typical-gain band.
+            if (showBand) {
+                val band = Path()
+                var week = 0
+                while (week <= 42) {
+                    val upper = prePregnancyKg!! +
+                        BmiMath.expectedGainBandAtWeekKg(bmi!!, week).endInclusive
+                    if (week == 0) band.moveTo(x(0f), y(upper))
+                    else band.lineTo(x(week.toFloat()), y(upper))
+                    week += 2
+                }
+                week = 42
+                while (week >= 0) {
+                    val lower = prePregnancyKg!! +
+                        BmiMath.expectedGainBandAtWeekKg(bmi!!, week).start
+                    band.lineTo(x(week.toFloat()), y(lower))
+                    week -= 2
+                }
+                band.close()
+                drawPath(band, bandColor)
+            }
+            // Her curve.
+            if (points.size > 1) {
+                val line = Path()
+                points.forEachIndexed { index, point ->
+                    if (index == 0) line.moveTo(x(point.first), y(point.second))
+                    else line.lineTo(x(point.first), y(point.second))
+                }
+                drawPath(
+                    line, Brand.RoseGold,
+                    style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+            points.forEachIndexed { index, point ->
+                val isLatest = index == points.lastIndex
+                drawCircle(
+                    if (isLatest) Brand.Apricot else Brand.RoseGold,
+                    radius = if (isLatest) 5.dp.toPx() else 3.5.dp.toPx(),
+                    center = Offset(x(point.first), y(point.second)),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                "Week ${xMin.toInt()}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "Week ${xMax.toInt()}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+            )
+        }
+    }
+}
+
+/**
+ * Week-by-week timeline from the 46 week cards: trimester groups,
+ * current week highlighted, tap a week to read its card in place.
+ */
+@Composable
+private fun PregnancyTimelineSection(currentWeek: Int) {
+    val groups = remember {
+        listOf(
+            "First trimester" to (1..13),
+            "Second trimester" to (14..27),
+            "Third trimester" to (28..42),
+            "After your due date" to (43..46),
+        )
+    }
+    var openGroup by rememberSaveable(currentWeek) {
+        mutableStateOf(groups.indexOfFirst { currentWeek in it.second }.coerceAtLeast(0))
+    }
+    var expandedWeek by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    SectionCard("Week by week") {
+        Text(
+            "Every week of the journey, in order. Your current week is " +
+                "marked — tap any week to read its card.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        groups.forEachIndexed { groupIndex, (label, range) ->
+            val isOpen = openGroup == groupIndex
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clip(Radius.Control)
+                    .clickable { openGroup = if (isOpen) -1 else groupIndex }
+                    .padding(vertical = 12.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription =
+                            "$label, weeks ${range.first} to ${range.last}" +
+                            if (isOpen) ", expanded" else ", collapsed"
+                        role = Role.Button
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Eyebrow(label)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Weeks ${range.first}–${range.last}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    SelvaneIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = Brand.RoseSoft,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+            if (isOpen) {
+                range.forEach { week ->
+                    val card = WeekCards.forWeek(week)
+                    val isCurrent = week == currentWeek
+                    val isExpanded = expandedWeek == week
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(Radius.Control)
+                            .background(
+                                if (isCurrent) Brand.PlumDeep
+                                else MaterialTheme.colorScheme.surface
+                            )
+                            .border(
+                                1.dp,
+                                if (isCurrent) Brand.RoseGold.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                Radius.Control,
+                            )
+                            .clickable {
+                                expandedWeek = if (isExpanded) null else week
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .semantics(mergeDescendants = !isExpanded) {
+                                contentDescription =
+                                    "Week $week, ${card.title}" +
+                                    (if (isCurrent) ", this week" else "") +
+                                    if (isExpanded) ", expanded" else ", collapsed"
+                                role = Role.Button
+                            }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(8.dp).clip(CircleShape)
+                                    .background(
+                                        if (isCurrent) Brand.Apricot else Brand.MutedPlum
+                                    )
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Week $week · ${card.title}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    card.sizeComparison.replaceFirstChar {
+                                        it.uppercase()
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            if (isCurrent) {
+                                Text(
+                                    "This week",
+                                    color = Brand.Apricot,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Icon(
+                                SelvaneIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = Brand.MutedPlum,
+                                modifier = Modifier.size(SelvaneIcons.IconSize),
+                            )
+                        }
+                        if (isExpanded) {
+                            Spacer(Modifier.height(12.dp))
+                            Eyebrow("Your baby")
+                            Spacer(Modifier.height(8.dp))
+                            Text(card.baby, style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(16.dp))
+                            Eyebrow("Your body")
+                            Spacer(Modifier.height(8.dp))
+                            Text(card.mom, style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(16.dp))
+                            Eyebrow("A gentle tip")
+                            Spacer(Modifier.height(8.dp))
+                            Text(card.tip, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            HairlineDivider()
+        }
+    }
+}
+
+/**
+ * Baby names: original Selvane list with search, origin and kind
+ * filters, favourites toggle and A-to-Z sort. Favourites persist via
+ * the Repository; the list itself is bundled and works offline.
+ */
+@Composable
+private fun BabyNamesSection(
+    repo: Repository,
+    favNames: List<app.cycleoffline.data.BabyNameFavoriteEntity>,
+) {
+    val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("") }
+    var origin by rememberSaveable { mutableStateOf("All origins") }
+    var kind by rememberSaveable { mutableStateOf("All kinds") }
+    var favouritesOnly by rememberSaveable { mutableStateOf(false) }
+    var sortAscending by rememberSaveable { mutableStateOf(true) }
+    val origins = remember {
+        listOf("All origins") + Content.babyNames.map { it.origin }.distinct().sorted()
+    }
+    val kinds = listOf("All kinds", "Girl", "Boy", "Gender-neutral")
+    val favouriteNames = remember(favNames) { favNames.map { it.name }.toSet() }
+    val visible = remember(query, origin, kind, favouritesOnly, sortAscending, favouriteNames) {
+        val filtered = Content.babyNames.filter { name ->
+            (origin == "All origins" || name.origin == origin) &&
+                (kind == "All kinds" || name.kind == kind) &&
+                (!favouritesOnly || name.name in favouriteNames) &&
+                (query.isBlank() ||
+                    name.name.contains(query, ignoreCase = true) ||
+                    name.meaning.contains(query, ignoreCase = true) ||
+                    name.origin.contains(query, ignoreCase = true))
+        }
+        if (sortAscending) filtered.sortedBy { it.name.lowercase() }
+        else filtered.sortedByDescending { it.name.lowercase() }
+    }
+    var showCount by remember(query, origin, kind, favouritesOnly, sortAscending) {
+        mutableStateOf(20)
+    }
+
+    SectionCard("Baby names") {
+        Text(
+            "An original starter list of ${Content.babyNames.size} names. " +
+                "Tap the heart to keep a favourite — favourites stay on this phone.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(16.dp))
+        SearchPill(query, { query = it }, "Search names and meanings")
+        Spacer(Modifier.height(12.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            origins.forEach { option ->
+                SelvaneChip(option, selected = origin == option) { origin = option }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            kinds.forEach { option ->
+                SelvaneChip(option, selected = kind == option) { kind = option }
+            }
+            SelvaneChip("Favourites only", selected = favouritesOnly) {
+                favouritesOnly = !favouritesOnly
+            }
+            SelvaneChip(
+                if (sortAscending) "Sort A to Z" else "Sort Z to A",
+                selected = true,
+            ) { sortAscending = !sortAscending }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                "${visible.size} ${if (visible.size == 1) "name" else "names"}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            Text(
+                "${favouriteNames.size} kept",
+                color = Brand.RoseGold,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (visible.isEmpty()) {
+            Text(
+                if (favouritesOnly && favouriteNames.isEmpty()) {
+                    "No favourites yet. Tap the heart on any name and it will wait here."
+                } else {
+                    "No names match that search. Try a shorter search or another origin."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    query = ""
+                    origin = "All origins"
+                    kind = "All kinds"
+                    favouritesOnly = false
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Clear filters") }
+        } else {
+            visible.take(showCount).forEach { name ->
+                val fav = name.name in favouriteNames
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${name.origin} · ${name.kind} · ${name.meaning}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .clickable {
+                                scope.launch {
+                                    repo.toggleBabyName(name.name, name.origin, !fav)
+                                }
+                            }
+                            .semantics {
+                                contentDescription = if (fav) {
+                                    "Remove ${name.name} from favourites"
+                                } else {
+                                    "Keep ${name.name} as a favourite"
+                                }
+                                role = Role.Button
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (fav) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
+                            contentDescription = null,
+                            tint = Brand.RoseGold,
+                            modifier = Modifier.size(SelvaneIcons.IconSize),
+                        )
+                    }
+                }
+                HairlineDivider()
+            }
+            if (visible.size > showCount) {
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = {
+                OutlinedButton(
+                    onClick = { showCount += 20 },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text("Show more names (${visible.size - showCount} left)")
+                }
+            }
+        }
+    }
+}
+
+/** A letter as shown: Repository row (legacy overlay shown only until migrated). */
+private data class LetterView(
+    val id: Long,
+    val title: String,
+    val body: String,
+    val createdEpochDay: Long,
+    val photoFile: File?,
+)
+
+private fun letterPhotoDir(context: Context): File =
+    File(context.filesDir, "letter_photos").apply { mkdirs() }
+
+/** Decode a letter photo downsampled for a thumbnail; null if unreadable. */
+private fun decodeLetterThumbnail(file: File): androidx.compose.ui.graphics.ImageBitmap? =
+    runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
+    }.getOrNull()
+
+private fun decodeOverlay(encoded: String?): String? = encoded?.let {
+    runCatching {
+        String(android.util.Base64.decode(it, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+    }.getOrNull()
+}
+
+/**
+ * Letters to the baby: write, edit, attach a photo from the system
+ * picker (copied into app-private storage via Repository.copyLetterPhoto,
+ * stored as photoLocalPath so encrypted backup/delete cover it), remove
+ * photo or letter with confirmation. Everything stays on this phone.
+ * Edits/photos written by the old prefs overlay are migrated into Room
+ * once, on first sight, and the overlay keys are then cleared.
+ */
+@Composable
+private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember {
+        context.getSharedPreferences(PregnancyToolsPrefs.NAME, Context.MODE_PRIVATE)
+    }
+    var overlayVersion by remember { mutableStateOf(0) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
+    var draftPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var removeExistingPhoto by rememberSaveable { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf<String?>(null) }
+    var letterToDelete by remember { mutableStateOf<LetterView?>(null) }
+    var photoToRemove by remember { mutableStateOf<LetterView?>(null) }
+
+    // One-time overlay -> Room migration. The overlay was display truth
+    // before updateLetter/photoLocalPath existed, so its title/body/photo
+    // win; keys are cleared as each letter is migrated.
+    LaunchedEffect(letters) {
+        letters.forEach { letter ->
+            val overlayTitle = decodeOverlay(
+                prefs.getString(PregnancyToolsPrefs.letterTitleKey(letter.id), null)
+            )
+            val overlayBody = decodeOverlay(
+                prefs.getString(PregnancyToolsPrefs.letterBodyKey(letter.id), null)
+            )
+            val overlayPhoto = prefs.getString(
+                PregnancyToolsPrefs.letterPhotoKey(letter.id), null,
+            )?.let { File(letterPhotoDir(context), it) }?.takeIf { it.isFile }
+            if (overlayTitle != null || overlayBody != null || overlayPhoto != null) {
+                val oldPhoto = letter.photoLocalPath
+                repo.updateLetter(
+                    id = letter.id,
+                    title = overlayTitle ?: letter.title,
+                    body = overlayBody ?: letter.body,
+                    photoLocalPath = overlayPhoto?.absolutePath,
+                )
+                if (overlayPhoto != null && oldPhoto != null &&
+                    oldPhoto != overlayPhoto.absolutePath
+                ) {
+                    withContext(Dispatchers.IO) { File(oldPhoto).delete() }
+                }
+                prefs.edit()
+                    .remove(PregnancyToolsPrefs.letterTitleKey(letter.id))
+                    .remove(PregnancyToolsPrefs.letterBodyKey(letter.id))
+                    .remove(PregnancyToolsPrefs.letterPhotoKey(letter.id))
+                    .apply()
+                overlayVersion++
+            }
+        }
+    }
+    val views = remember(letters, overlayVersion) {
+        letters.map { letter ->
+            val photoName = prefs.getString(
+                PregnancyToolsPrefs.letterPhotoKey(letter.id), null,
+            )
+            val overlayPhoto = photoName?.let { File(letterPhotoDir(context), it) }
+                ?.takeIf { it.isFile }
+            val entityPhoto = (letter.photoLocalPath ?: letter.photoUri)
+                ?.takeIf { it.startsWith("/") }
+                ?.let { File(it) }
+                ?.takeIf { it.isFile }
+            LetterView(
+                id = letter.id,
+                title = decodeOverlay(
+                    prefs.getString(PregnancyToolsPrefs.letterTitleKey(letter.id), null)
+                ) ?: letter.title,
+                body = decodeOverlay(
+                    prefs.getString(PregnancyToolsPrefs.letterBodyKey(letter.id), null)
+                ) ?: letter.body,
+                createdEpochDay = letter.createdEpochDay,
+                photoFile = overlayPhoto ?: entityPhoto,
+            )
+        }
+    }
+    val editingView = views.firstOrNull { it.id == editingId }
+    val draftPhoto = draftPhotoPath?.let { File(it) }?.takeIf { it.isFile }
+    val formPhoto = draftPhoto ?: editingView?.photoFile?.takeUnless { removeExistingPhoto }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val copiedPath = repo.copyLetterPhoto(context, uri)
+                val copied = copiedPath?.let { File(it) }
+                    ?.takeIf { it.isFile && decodeLetterThumbnail(it) != null }
+                if (copied == null) {
+                    // Not really an image (or copy failed): remove the copy.
+                    copiedPath?.let { path ->
+                        withContext(Dispatchers.IO) { File(path).delete() }
+                    }
+                    photoError = "That photo could not be added. Try another one."
+                } else {
+                    // Replacing a draft photo: the old copy is ours to remove.
+                    draftPhoto?.let { old ->
+                        if (old.absolutePath != copied.absolutePath) {
+                            withContext(Dispatchers.IO) { old.delete() }
+                        }
+                    }
+                    draftPhotoPath = copied.absolutePath
+                    removeExistingPhoto = false
+                    photoError = null
+                }
+            }
+        }
+    }
+
+    fun clearForm(deleteDraft: Boolean) {
+        if (deleteDraft) {
+            draftPhoto?.let { file -> scope.launch(Dispatchers.IO) { file.delete() } }
+        }
+        editingId = null
+        title = ""
+        body = ""
+        draftPhotoPath = null
+        removeExistingPhoto = false
+        photoError = null
+    }
+
+    SectionCard("Letters to my baby") {
+        Text(
+            "A few lines tonight become a keepsake later. Letters and " +
+                "photos stay only on this phone.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(16.dp))
+        Eyebrow(if (editingId == null) "Write a letter" else "Edit letter")
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            title, { title = it }, label = { Text("Title") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            body, { body = it }, label = { Text("Dear baby…") },
+            modifier = Modifier.fillMaxWidth(), minLines = 3,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (formPhoto != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val thumbnail = remember(formPhoto.absolutePath, formPhoto.lastModified()) {
+                    decodeLetterThumbnail(formPhoto)
+                }
+                if (thumbnail != null) {
+                    Image(
+                        bitmap = thumbnail,
+                        contentDescription = "Photo attached to this letter",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(72.dp).clip(Radius.Control),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Photo attached",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        "Copied into Selvane's private storage on this phone.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Change photo") }
+                TextButton(
+                    onClick = {
+                        if (draftPhoto != null) {
+                            val file = draftPhoto
+                            draftPhotoPath = null
+                            scope.launch(Dispatchers.IO) { file.delete() }
+                        } else {
+                            removeExistingPhoto = true
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Remove photo") }
+            }
+        } else {
+            OutlinedButton(
+                onClick = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Add a photo") }
+        }
+        photoError?.let { message ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        RosePillButton(
+            if (editingId == null) "Save letter" else "Save changes",
+            enabled = body.isNotBlank(),
+        ) {
+            val cleanTitle = title.trim().ifBlank { "A letter" }
+            val cleanBody = body.trim()
+            val editId = editingId
+            val photoToAttach = draftPhoto
+            scope.launch {
+                if (editId != null) {
+                    val oldPhoto = editingView?.photoFile
+                    repo.updateLetter(
+                        id = editId,
+                        title = cleanTitle,
+                        body = cleanBody,
+                        photoLocalPath = photoToAttach?.absolutePath,
+                        clearPhoto = removeExistingPhoto && photoToAttach == null,
+                    )
+                    // Replaced/removed photo copy is ours to delete.
+                    if (oldPhoto != null &&
+                        (photoToAttach != null || removeExistingPhoto) &&
+                        oldPhoto.absolutePath != photoToAttach?.absolutePath
+                    ) {
+                        withContext(Dispatchers.IO) { oldPhoto.delete() }
+                    }
+                    prefs.edit()
+                        .remove(PregnancyToolsPrefs.letterTitleKey(editId))
+                        .remove(PregnancyToolsPrefs.letterBodyKey(editId))
+                        .remove(PregnancyToolsPrefs.letterPhotoKey(editId))
+                        .apply()
+                    overlayVersion++
+                } else {
+                    // Returns the new id; the photo path rides on the row,
+                    // so backup and delete cover it with no overlay.
+                    repo.addLetter(
+                        cleanTitle, cleanBody,
+                        photoLocalPath = photoToAttach?.absolutePath,
+                    )
+                }
+            }
+            clearForm(deleteDraft = false)
+        }
+        if (editingId != null) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = { clearForm(deleteDraft = true) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Cancel editing") }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        if (views.isEmpty()) {
+            Text(
+                "No letters yet. The first one can be two lines long.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            Eyebrow("Your letters")
+            Spacer(Modifier.height(12.dp))
+            views.forEach { letter ->
+                Row(verticalAlignment = Alignment.Top) {
+                    val photo = letter.photoFile
+                    if (photo != null) {
+                        val thumbnail = remember(photo.absolutePath, photo.lastModified()) {
+                            decodeLetterThumbnail(photo)
+                        }
+                        if (thumbnail != null) {
+                            Image(
+                                bitmap = thumbnail,
+                                contentDescription = "Photo with ${letter.title}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(72.dp).clip(Radius.Control),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(letter.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            LocalDate.ofEpochDay(letter.createdEpochDay).format(dateFmt),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(letter.body, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            // Discard any unsaved draft photo before switching.
+                            draftPhoto?.let { file ->
+                                scope.launch(Dispatchers.IO) { file.delete() }
+                            }
+                            editingId = letter.id
+                            title = letter.title
+                            body = letter.body
+                            draftPhotoPath = null
+                            removeExistingPhoto = false
+                            photoError = null
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Edit") }
+                    if (letter.photoFile != null) {
+                        TextButton(
+                            onClick = { photoToRemove = letter },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("Remove photo") }
+                    }
+                    TextButton(
+                        onClick = { letterToDelete = letter },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                HairlineDivider()
+                Spacer(Modifier.height(12.dp))
+            }
+            Text(
+                "Keepsake export: all your letters as one formatted text, " +
+                    "shared or saved wherever you choose. Photos stay in " +
+                    "the app, and nothing leaves the phone until you tap.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
                     val keepsake = WeekCards.lettersKeepsakeText(
-                        letters.sortedBy { it.createdEpochDay }.map { letter ->
+                        views.sortedBy { it.createdEpochDay }.map { letter ->
                             Triple(
                                 letter.title, letter.body,
                                 LocalDate.ofEpochDay(letter.createdEpochDay)
@@ -459,22 +1821,96 @@ fun PregnancyHome(
                     if (keepsake.isNotBlank()) {
                         sharePlainText(context, "Letters to my baby", keepsake)
                     }
-                }) { Text("Share letters keepsake") }
-                Spacer(Modifier.height(8.dp))
-            }
-            OutlinedTextField(letterTitle, { letterTitle = it }, label = { Text("Title") },
-                modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(letterBody, { letterBody = it }, label = { Text("Dear baby…") },
-                modifier = Modifier.fillMaxWidth(), minLines = 3)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = {
-                if (letterBody.isNotBlank()) {
-                    scope.launch { repo.addLetter(letterTitle.ifBlank { "A letter" }, letterBody) }
-                    letterTitle = ""; letterBody = ""
-                }
-            }) { Text("Save letter") }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Share letters keepsake") }
         }
+    }
+
+    letterToDelete?.let { letter ->
+        AlertDialog(
+            onDismissRequest = { letterToDelete = null },
+            title = { Text("Delete this letter") },
+            text = {
+                Text(
+                    "“${letter.title}” and its photo will be removed from " +
+                        "this phone. This cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val photo = letter.photoFile
+                        scope.launch {
+                            repo.deleteLetter(letter.id)
+                            prefs.edit()
+                                .remove(PregnancyToolsPrefs.letterTitleKey(letter.id))
+                                .remove(PregnancyToolsPrefs.letterBodyKey(letter.id))
+                                .remove(PregnancyToolsPrefs.letterPhotoKey(letter.id))
+                                .apply()
+                            if (photo != null) {
+                                withContext(Dispatchers.IO) { photo.delete() }
+                            }
+                            overlayVersion++
+                        }
+                        if (editingId == letter.id) clearForm(deleteDraft = true)
+                        letterToDelete = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("Delete letter", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { letterToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Keep letter") }
+            },
+        )
+    }
+    photoToRemove?.let { letter ->
+        AlertDialog(
+            onDismissRequest = { photoToRemove = null },
+            title = { Text("Remove this photo") },
+            text = {
+                Text(
+                    "The photo copy kept with “${letter.title}” will be " +
+                        "removed from this phone. The letter itself stays, " +
+                        "and your original photo is untouched."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val photo = letter.photoFile
+                        scope.launch {
+                            repo.updateLetter(
+                                id = letter.id, title = letter.title,
+                                body = letter.body, clearPhoto = true,
+                            )
+                            prefs.edit()
+                                .remove(PregnancyToolsPrefs.letterPhotoKey(letter.id))
+                                .apply()
+                            if (photo != null) {
+                                withContext(Dispatchers.IO) { photo.delete() }
+                            }
+                            overlayVersion++
+                        }
+                        photoToRemove = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("Remove photo", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { photoToRemove = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Keep photo") }
+            },
+        )
     }
 }
 
@@ -1013,6 +2449,7 @@ Modifier.background(Brand.PlumDeep) // unslop: no gradients
 fun WellbeingScreen(
     repo: Repository,
     settings: Settings,
+    exploreMode: Boolean = false,
     onMode: (Mode) -> Unit,
     onProfile: () -> Unit,
     onBack: () -> Unit,
@@ -1020,7 +2457,9 @@ fun WellbeingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val liked by repo.affirmationState.collectAsState(initial = emptyList())
-    val habits by repo.habits.collectAsState(initial = emptyList())
+    val realHabits by repo.habits.collectAsState(initial = emptyList())
+    val demoHabits by repo.habitsIncludingDemo.collectAsState(initial = emptyList())
+    val habits = if (exploreMode) demoHabits else realHabits
     val history by repo.habitHistory.collectAsState(initial = emptyList())
     val affirmationCategories = remember { ResourcePacks.affirmationCategories(context) }
     val allAffirmations = remember(affirmationCategories) {

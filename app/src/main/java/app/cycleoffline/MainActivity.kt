@@ -82,13 +82,20 @@ class MainActivity : FragmentActivity() {
         val pinStore = PinStore(this)
         // Database construction is lazy (no I/O until first query), but guard
         // it anyway: a failure here must show a retry screen, not a crash.
-        val repo = runCatching { Repository(AppDatabase.get(this)) }.getOrNull()
+        val repo = runCatching { Repository(AppDatabase.get(this), this) }.getOrNull()
         lifecycleScope.launch {
             runCatching { app.cycleoffline.data.ResourcePacks.warmUp(applicationContext) }
             if (repo != null) {
                 runCatching {
                     val presetTodos = app.cycleoffline.data.ResourcePacks.momTodos(applicationContext)
-                    repo.seedIfEmpty(presetTodos)
+                    // Safe on every launch: seeds nothing unless she explicitly
+                    // chose explore mode; real starter content is seeded only
+                    // from onboarding completion (AppRoot), never here.
+                    repo.seedIfEmpty(
+                        presetTodos,
+                        exploreMode = app.cycleoffline.data.ExploreModePrefs
+                            .isExplore(applicationContext),
+                    )
                 }
             }
         }
@@ -172,8 +179,8 @@ class MainActivity : FragmentActivity() {
             periodLength = p.getInt("periodLength", 5).coerceIn(2, 10),
             lutealLength = p.getInt("lutealLength", 14).coerceIn(9, 18),
             dueEpochDay = if (p.contains("dueEpochDay")) p.getLong("dueEpochDay", 0) else null,
-            heightCm = p.getFloat("heightCm", 165f).toDouble().coerceIn(100.0, 220.0),
-            prePregnancyWeightKg = p.getFloat("preWeight", 60f).toDouble().coerceIn(30.0, 200.0),
+            heightCm = p.getFloat("heightCm", 165f).toDouble().coerceIn(80.0, 250.0),
+            prePregnancyWeightKg = p.getFloat("preWeight", 60f).toDouble().coerceIn(20.0, 350.0),
             onboarded = p.getBoolean("onboarded", false),
             darkTheme = p.getBoolean("darkTheme", true),
             smartCalculate = p.getBoolean("smartCalculate", true),

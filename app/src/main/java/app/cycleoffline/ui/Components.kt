@@ -1151,13 +1151,17 @@ fun SettingsRow(
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Label and value share a baseline (different type sizes would
+        // otherwise float against each other); trailing controls stay centred.
         Text(
-            label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            label, Modifier.weight(1f).alignByBaseline(),
+            style = MaterialTheme.typography.bodyLarge,
             color = labelColor ?: MaterialTheme.colorScheme.onSurface,
         )
         if (value != null) {
             Text(
-                value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                value, Modifier.alignByBaseline(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 textAlign = TextAlign.End,
             )

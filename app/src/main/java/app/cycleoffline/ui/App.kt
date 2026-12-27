@@ -22,10 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,9 +37,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +70,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.cycleoffline.data.Content
+import app.cycleoffline.data.ExploreModePrefs
+import app.cycleoffline.data.ResourcePacks
 import app.cycleoffline.data.PeriodCycleEntity
 import app.cycleoffline.data.PinStore
 import app.cycleoffline.data.Repository
@@ -75,14 +81,18 @@ import app.cycleoffline.health.CycleMath
 import app.cycleoffline.health.CyclePhase
 import app.cycleoffline.health.CyclePrediction
 import app.cycleoffline.health.GestationalAge
+import app.cycleoffline.health.PeriodEditError
 import app.cycleoffline.health.PregnancyMath
+import app.cycleoffline.reminders.ReminderMath
 import app.cycleoffline.reminders.ReminderPlan
+import app.cycleoffline.reminders.ReminderPreferences
 import app.cycleoffline.reminders.ReminderScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 enum class Mode(val key: String, val label: String) {
@@ -127,7 +137,7 @@ private fun Settings.sanitized(today: LocalDate): Settings = copy(
     lutealLength = lutealLength.coerceIn(7, 21),
     reminderHour = reminderHour.coerceIn(0, 23),
     heightCm = heightCm.takeIf { it in 80.0..250.0 } ?: 165.0,
-    prePregnancyWeightKg = prePregnancyWeightKg.takeIf { it in 25.0..300.0 } ?: 60.0,
+    prePregnancyWeightKg = prePregnancyWeightKg.takeIf { it in 20.0..350.0 } ?: 60.0,
     dueEpochDay = dueEpochDay?.takeIf {
         it in (today.toEpochDay() - 320)..(today.toEpochDay() + 320)
     },
@@ -140,9 +150,20 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     val scope = rememberCoroutineScope()
     val today = LocalDate.now()
     val s = remember(settings) { settings.sanitized(today) }
-    val cycles by repo.cycles.collectAsState(initial = emptyList())
-    val symptomLogs by repo.symptoms.collectAsState(initial = emptyList())
-    val weights by repo.weights.collectAsState(initial = emptyList())
+    val context = LocalContext.current
+    // Explore ("look around first") reads the demo-inclusive flows so the
+    // sample record is visible; a real profile reads real-only flows, so
+    // demo rows can never contaminate predictions, patterns or backup.
+    var exploreMode by remember { mutableStateOf(ExploreModePrefs.isExplore(context)) }
+    val realCycles by repo.cycles.collectAsState(initial = emptyList())
+    val demoCycles by repo.cyclesIncludingDemo.collectAsState(initial = emptyList())
+    val cycles = if (exploreMode) demoCycles else realCycles
+    val realSymptoms by repo.symptoms.collectAsState(initial = emptyList())
+    val demoSymptoms by repo.symptomsIncludingDemo.collectAsState(initial = emptyList())
+    val symptomLogs = if (exploreMode) demoSymptoms else realSymptoms
+    val realWeights by repo.weights.collectAsState(initial = emptyList())
+    val demoWeights by repo.weightsIncludingDemo.collectAsState(initial = emptyList())
+    val weights = if (exploreMode) demoWeights else realWeights
     var tab by remember { mutableStateOf(Tab.HOME) }
     var logRequest by remember { mutableStateOf<LogRequest?>(null) }
     var showEndFlow by remember { mutableStateOf(false) }
@@ -161,20 +182,38 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     }
     val effectiveCycle = if (s.smartCalculate && historyLengths.isNotEmpty())
         CycleMath.smartCycleLength(historyLengths, s.cycleLength) else s.cycleLength
-    val prediction: CyclePrediction = remember(lastStart, effectiveCycle, s, historyLengths) {
+    // Logged period lengths, oldest first, for smart period length.
+    val historyPeriodLengths = remember(cycles) {
+        cycles.sortedBy { it.startEpochDay }.map { it.periodDays }
+    }
+    val prediction: CyclePrediction = remember(
+        lastStart, s, historyLengths, historyPeriodLengths,
+    ) {
         runCatching {
-            CycleMath.predict(lastStart, effectiveCycle, s.periodLength, s.lutealLength, today, historyLengths)
+            CycleMath.predictFromHistory(
+                lastPeriodStart = lastStart,
+                cycleLengthDays = s.cycleLength,
+                periodLengthDays = s.periodLength,
+                lutealLengthDays = s.lutealLength,
+                today = today,
+                historyLengths = historyLengths,
+                historyPeriodLengths = historyPeriodLengths,
+                smartCalculate = s.smartCalculate,
+            )
         }.getOrElse {
             CycleMath.predict(today.minusDays(13), 28, 5, 14, today)
         }
     }
-    val context = LocalContext.current
     LaunchedEffect(s, prediction) {
         runCatching {
             ReminderPlan.save(
                 context, s.remindPeriod, s.remindFertile, s.remindDaily,
                 s.reminderHour, prediction.nextPeriodStart.toEpochDay(),
                 prediction.fertileStart.toEpochDay(), effectiveCycle,
+                // Pregnancy reminders follow mode + due date; leaving
+                // pregnancy re-saves with active=false and cancels them.
+                pregnancyActive = s.mode == Mode.PREGNANCY,
+                dueEpochDay = s.dueEpochDay,
             )
             ReminderScheduler.rescheduleAll(context)
         }
@@ -187,17 +226,34 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     }
 
     if (!s.onboarded) {
-        Onboarding(s) { mode, name, daysAgo, weeksPregnant, explore ->
-            if (!explore && mode != Mode.PREGNANCY) {
-                scope.launch { repo.logPeriodStart(today.minusDays(daysAgo.toLong()), s.periodLength) }
+        Onboarding(s) { mode, name, lastPeriod, pickedDue, weeksPregnant, explore ->
+            // Starter todos/habits exist only after a real start; explore
+            // seeds flagged demo rows only. Either way the choice is
+            // persisted first so a relaunch reads the same mode.
+            exploreMode = explore
+            ExploreModePrefs.setExplore(context, explore)
+            scope.launch {
+                val presetTodos = ResourcePacks.momTodos(context)
+                if (explore) {
+                    repo.seedIfEmpty(presetTodos, exploreMode = true)
+                } else {
+                    repo.onRealOnboardingCompleted(presetTodos)
+                    if (mode != Mode.PREGNANCY && lastPeriod != null) {
+                        repo.logPeriodStart(lastPeriod, s.periodLength)
+                    }
+                }
             }
             onSettings(
                 s.copy(
                     mode = mode,
                     userName = name,
                     onboarded = true,
-                    dueEpochDay = if (mode == Mode.PREGNANCY && !explore)
-                        PregnancyMath.dueDateFromWeeksPregnant(weeksPregnant.coerceIn(1, 42), 0, today).toEpochDay()
+                    // Explore pregnancy also gets the estimated due date,
+                    // so she can actually look around the pregnancy screens.
+                    dueEpochDay = if (mode == Mode.PREGNANCY)
+                        (pickedDue ?: PregnancyMath.dueDateFromWeeksPregnant(
+                            weeksPregnant.coerceIn(1, 42), 0, today,
+                        )).toEpochDay()
                     else s.dueEpochDay,
                 )
             )
@@ -296,6 +352,10 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onBabyMom = { tab = Tab.BABY_MOM },
                     onPregnancyEnded = { endFlowTarget = null; showEndFlow = true },
                     onPositiveTest = { showPositiveTest = true },
+                    onDueDateChange = { due ->
+                        onSettings(s.copy(dueEpochDay = due.toEpochDay()))
+                    },
+                    exploreMode = exploreMode,
                 )
                 tab == Tab.BABY_MOM -> LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp)
@@ -304,7 +364,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                         Spacer(Modifier.height(20.dp))
                         SelvaneHeader(s, ::requestMode, onProfile = { tab = Tab.PROFILE })
                         Spacer(Modifier.height(20.dp))
-                        PregnancyHome(s, gestational, dueDate ?: today, repo) { tab = Tab.PROFILE }
+                        PregnancyHome(s, gestational, dueDate ?: today, repo, exploreMode) { tab = Tab.PROFILE }
                         Spacer(Modifier.height(28.dp))
                     }
                 }
@@ -314,15 +374,20 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     lastStart = lastStart,
                     cycleLength = effectiveCycle,
                     cycles = cycles,
+                    repo = repo,
+                    dueDate = dueDate,
                     symptomsByDay = symptomLogs.associate {
                         LocalDate.ofEpochDay(it.dateEpochDay) to it.symptomsCsv
                     },
+                    historyPeriodLengths = historyPeriodLengths,
+                    smartCalculate = s.smartCalculate,
                     onMode = ::requestMode,
                     onProfile = { tab = Tab.PROFILE },
                     onLogDay = { day, category -> logRequest = LogRequest(day, category) },
                 )
                 tab == Tab.WELLBEING -> WellbeingScreen(
                     repo, s,
+                    exploreMode = exploreMode,
                     onMode = ::requestMode,
                     onProfile = { tab = Tab.PROFILE },
                     onBack = { tab = Tab.HOME },
@@ -526,23 +591,180 @@ private fun DueDateSetupSheet(onDismiss: () -> Unit, onSetDue: (LocalDate) -> Un
 @Composable
 private fun WeeksPicker(onSetDue: (LocalDate) -> Unit) {
     var weeks by remember { mutableStateOf(12f) }
+    var pickedDue by remember { mutableStateOf<LocalDate?>(null) }
+    var showDuePicker by remember { mutableStateOf(false) }
+    var showLmpPicker by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val estimatedDue = pickedDue ?: PregnancyMath.dueDateFromWeeksPregnant(
+        weeks.toInt().coerceIn(1, 42), 0, today,
+    )
     PlumCard {
         Text(
             "I am about ${weeks.toInt()} weeks pregnant",
             style = MaterialTheme.typography.titleLarge,
         )
-        Slider(weeks, { weeks = it }, valueRange = 1f..42f, steps = 40)
+        Slider(weeks, { weeks = it; pickedDue = null }, valueRange = 1f..42f, steps = 40)
         Text(
-            "Due around " + PregnancyMath.dueDateFromWeeksPregnant(
-                weeks.toInt().coerceIn(1, 42), 0, LocalDate.now(),
-            ).format(dateFmt),
+            "Estimated due date " + estimatedDue.format(dateFmt) +
+                " · last period around " + ReminderMath.lmpFromDue(estimatedDue).format(dateFmt),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Dates are estimated from a 280-day count from the first day of " +
+                "your last period. Your clinician's date always wins — change " +
+                "it anytime.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SelvaneChip("Pick due date", selected = false) { showDuePicker = true }
+            SelvaneChip("Pick last period", selected = false) { showLmpPicker = true }
+        }
     }
     Spacer(Modifier.height(16.dp))
-    RosePillButton("Begin") {
-        onSetDue(PregnancyMath.dueDateFromWeeksPregnant(weeks.toInt().coerceIn(1, 42), 0, LocalDate.now()))
+    RosePillButton("Begin") { onSetDue(estimatedDue) }
+    if (showDuePicker) {
+        DueDatePickerDialog(
+            initialDue = estimatedDue,
+            onDismiss = { showDuePicker = false },
+            onPick = { due -> pickedDue = due; showDuePicker = false },
+        )
+    }
+    if (showLmpPicker) {
+        LmpDatePickerDialog(
+            initialLmp = ReminderMath.lmpFromDue(estimatedDue),
+            onDismiss = { showLmpPicker = false },
+            onPick = { lmp -> pickedDue = ReminderMath.dueFromLmp(lmp); showLmpPicker = false },
+        )
+    }
+}
+
+/**
+ * Material3 date picker for the estimated due date. Reasonable range only:
+ * up to four weeks past (a due date just gone by is real) and 42 weeks
+ * ahead. Conversion is the documented 280-day count from the first day of
+ * the last period (see ReminderMath); copy always says "estimated".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DueDatePickerDialog(
+    initialDue: LocalDate?,
+    onDismiss: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+) {
+    val today = LocalDate.now()
+    SelvaneDatePickerDialog(
+        title = "Estimated due date",
+        initial = (initialDue ?: today.plusDays(84))
+            .coerceIn(today.minusDays(28), today.plusDays(294)),
+        minDate = today.minusDays(28),
+        maxDate = today.plusDays(294),
+        supporting = "Estimated from a 280-day count. Change it anytime.",
+        onDismiss = onDismiss,
+        onPick = onPick,
+    )
+}
+
+/** Date picker for the first day of the last period (LMP); due = LMP + 280 days. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LmpDatePickerDialog(
+    initialLmp: LocalDate?,
+    onDismiss: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+) {
+    val today = LocalDate.now()
+    SelvaneDatePickerDialog(
+        title = "Last period started",
+        initial = (initialLmp ?: today.minusDays(28))
+            .coerceIn(today.minusDays(294), today),
+        minDate = today.minusDays(294),
+        maxDate = today,
+        supporting = "Your estimated due date is 280 days after this date.",
+        onDismiss = onDismiss,
+        onPick = onPick,
+    )
+}
+
+/**
+ * One date-picker dialog for the app: Material3 [DatePicker] in a
+ * [DatePickerDialog], selectable dates clamped to [minDate]..[maxDate],
+ * confirm disabled outside the range. Material3 works in UTC millis, so
+ * conversion goes through UTC explicitly — local midnight would drift a
+ * day in positive-offset timezones.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SelvaneDatePickerDialog(
+    title: String,
+    initial: LocalDate,
+    minDate: LocalDate,
+    maxDate: LocalDate,
+    supporting: String? = null,
+    onDismiss: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+) {
+    fun LocalDate.toUtcMillis(): Long =
+        atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val minMillis = minDate.toUtcMillis()
+    val maxMillis = maxDate.toUtcMillis()
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.coerceIn(minDate, maxDate).toUtcMillis(),
+        yearRange = minDate.year..maxDate.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                utcTimeMillis in minMillis..maxMillis
+            override fun isSelectableYear(year: Int): Boolean =
+                year in minDate.year..maxDate.year
+        },
+    )
+    val selected = state.selectedDateMillis?.let {
+        java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+    }
+    val valid = selected != null && !selected.isBefore(minDate) && !selected.isAfter(maxDate)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { if (valid && selected != null) onPick(selected) },
+                enabled = valid,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Use this date", style = MaterialTheme.typography.labelLarge) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", style = MaterialTheme.typography.labelLarge)
+            }
+        },
+    ) {
+        Column {
+            DatePicker(state = state, title = {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = Space.Xl, end = Space.Xl, top = Space.Lg),
+                )
+            })
+            if (supporting != null) {
+                Text(
+                    supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = Space.Xl, vertical = Space.Xs),
+                )
+            }
+            if (!valid) {
+                Text(
+                    "Pick a date between ${minDate.format(dateFmt)} and ${maxDate.format(dateFmt)}.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    modifier = Modifier.padding(horizontal = Space.Xl, vertical = Space.Xs),
+                )
+            }
+        }
     }
 }
 
@@ -759,12 +981,26 @@ private fun NextChoice(title: String, sub: String, selected: Boolean, onClick: (
 @Composable
 private fun Onboarding(
     settings: Settings,
-    onDone: (mode: Mode, name: String, daysAgo: Int, weeksPregnant: Int, explore: Boolean) -> Unit,
+    onDone: (
+        mode: Mode, name: String, lastPeriod: LocalDate?,
+        pickedDue: LocalDate?, weeksPregnant: Int, explore: Boolean,
+    ) -> Unit,
 ) {
     var mode by remember { mutableStateOf(settings.mode) }
     var name by remember { mutableStateOf(settings.userName) }
     var daysAgo by remember { mutableStateOf(13f) }
     var weeks by remember { mutableStateOf(12f) }
+    // Picked calendar dates override the sliders when set (audit: a slider
+    // alone cannot say "last period was 60 days ago" or a real due date).
+    var pickedLastPeriod by remember { mutableStateOf<LocalDate?>(null) }
+    var pickedDue by remember { mutableStateOf<LocalDate?>(null) }
+    var showLastPeriodPicker by remember { mutableStateOf(false) }
+    var showDuePicker by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val lastPeriod = pickedLastPeriod ?: today.minusDays(daysAgo.toInt().toLong())
+    val estimatedDue = pickedDue ?: PregnancyMath.dueDateFromWeeksPregnant(
+        weeks.toInt().coerceIn(1, 42), 0, today,
+    )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
@@ -815,28 +1051,51 @@ private fun Onboarding(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
-            Column(Modifier.padding(20.dp)) {
+            Column(Modifier.padding(Space.Card)) {
                 if (mode == Mode.PREGNANCY) {
                     Text("I am about ${weeks.toInt()} weeks pregnant",
                         style = MaterialTheme.typography.titleMedium)
-                    Slider(weeks, { weeks = it }, valueRange = 1f..42f, steps = 40)
-                    Text("Your due date is estimated from this — change it anytime in Profile.",
+                    Slider(weeks, { weeks = it; pickedDue = null },
+                        valueRange = 1f..42f, steps = 40)
+                    Text(
+                        "Estimated due date ${estimatedDue.format(dateFmt)} — " +
+                            "estimated from a 280-day count from your last period. " +
+                            "Change it anytime.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium)
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SelvaneChip("Pick due date", selected = false) { showDuePicker = true }
+                        SelvaneChip("Pick last period", selected = false) {
+                            showLastPeriodPicker = true
+                        }
+                    }
                 } else {
-                    Text("Last period started ${daysAgo.toInt()} days ago",
-                        style = MaterialTheme.typography.titleMedium)
-                    Slider(daysAgo, { daysAgo = it }, valueRange = 0f..40f, steps = 39)
-                    Text("Predictions sharpen as you log each cycle. If it was " +
-                        "longer ago than that, log the real start from Home afterwards — " +
-                        "Selvane will show it as late rather than guess.",
+                    Text(
+                        "Last period started ${lastPeriod.format(dateFmt)}",
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                    )
+                    Slider(daysAgo, { daysAgo = it; pickedLastPeriod = null },
+                        valueRange = 0f..40f, steps = 39)
+                    Text(
+                        "Predictions sharpen as you log each cycle. Longer ago " +
+                            "than the slider reaches? Pick the real date — Selvane " +
+                            "will show it as late rather than guess.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium)
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    SelvaneChip("Pick last period date", selected = false) {
+                        showLastPeriodPicker = true
+                    }
                 }
             }
         }
         Spacer(Modifier.height(24.dp))
-        RosePillButton("Begin") { onDone(mode, name.trim(), daysAgo.toInt(), weeks.toInt(), false) }
+        RosePillButton("Begin") {
+            onDone(mode, name.trim(), lastPeriod, pickedDue, weeks.toInt(), false)
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             "Works fully offline · change this anytime",
@@ -845,11 +1104,32 @@ private fun Onboarding(
             style = MaterialTheme.typography.bodyMedium,
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextButton(onClick = { onDone(mode, name.trim(), daysAgo.toInt(), weeks.toInt(), true) }) {
+            TextButton(onClick = {
+                onDone(mode, name.trim(), lastPeriod, pickedDue, weeks.toInt(), true)
+            }) {
                 Text("Look around first", color = Brand.RoseSoft)
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+    if (showDuePicker) {
+        DueDatePickerDialog(
+            initialDue = estimatedDue,
+            onDismiss = { showDuePicker = false },
+            onPick = { due -> pickedDue = due; showDuePicker = false },
+        )
+    }
+    if (showLastPeriodPicker) {
+        LmpDatePickerDialog(
+            initialLmp = if (mode == Mode.PREGNANCY)
+                ReminderMath.lmpFromDue(estimatedDue) else lastPeriod,
+            onDismiss = { showLastPeriodPicker = false },
+            onPick = { lmp ->
+                if (mode == Mode.PREGNANCY) pickedDue = ReminderMath.dueFromLmp(lmp)
+                else pickedLastPeriod = lmp
+                showLastPeriodPicker = false
+            },
+        )
     }
 }
 
@@ -938,11 +1218,17 @@ fun phaseLabel(phase: CyclePhase): String = when (phase) {
 }
 
 /**
- * Calendar — parity with selvane-calendar.png, with Wave 1 honesty:
- * logged period days are filled rose; predicted (unconfirmed) period days
- * are hollow dashed, so a forecast never looks like a fact. The selected-day
- * card shows the prediction range and late state, and My cycles explains
- * the basis (including cycles set aside by smart-calculate).
+ * Calendar — parity with selvane-calendar.png, with Wave 1 honesty and
+ * Wave A/B completeness:
+ *  - Period/TTC: logged period days are filled rose; predicted days are
+ *    hollow dashed, so a forecast never looks like a fact. Past days are
+ *    classified from the actual surrounding cycle starts, not extrapolated
+ *    backwards from the latest one. The selected-day card describes the
+ *    SELECTED day (the audit bug was it always describing today), and a
+ *    past day can add / edit / delete a period start (backfill), which
+ *    recomputes predictions through the cycles flow.
+ *  - Pregnancy: week-start markers, the estimated due date, appointment
+ *    and next-reminder days; the selected-day card speaks in weeks.
  */
 @Composable
 private fun CalendarScreen(
@@ -951,7 +1237,11 @@ private fun CalendarScreen(
     lastStart: LocalDate,
     cycleLength: Int,
     cycles: List<PeriodCycleEntity>,
+    repo: Repository,
+    dueDate: LocalDate?,
     symptomsByDay: Map<LocalDate, String>,
+    historyPeriodLengths: List<Int> = emptyList(),
+    smartCalculate: Boolean = true,
     onMode: (Mode) -> Unit,
     onProfile: () -> Unit,
     onLogDay: (LocalDate, String?) -> Unit,
@@ -959,6 +1249,17 @@ private fun CalendarScreen(
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     val today = LocalDate.now()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val isPregnancy = settings.mode == Mode.PREGNANCY && dueDate != null
+    var appointment by remember {
+        mutableStateOf(ReminderPreferences.read(context).appointment)
+    }
+    var backfillTarget by remember { mutableStateOf<PeriodCycleEntity?>(null) }
+    var showBackfill by remember { mutableStateOf(false) }
+    var backfillError by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<PeriodCycleEntity?>(null) }
+    var showAppointmentEditor by remember { mutableStateOf(false) }
     val cycleStarts = remember(cycles) {
         cycles.map { LocalDate.ofEpochDay(it.startEpochDay) }.distinct().sorted()
     }
@@ -970,7 +1271,51 @@ private fun CalendarScreen(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    // Phase for a day from the actual cycle that contains it; future days
+    // beyond the last start roll forward on the effective cycle length.
+    fun phaseForDay(date: LocalDate): CyclePhase? {
+        if (cycleStarts.isEmpty()) {
+            return CycleMath.classifyDay(
+                date, lastStart, cycleLength, settings.periodLength,
+                settings.lutealLength,
+                historyPeriodLengths = historyPeriodLengths,
+                useSmartPeriodLength = smartCalculate,
+            )
+        }
+        if (date.isBefore(cycleStarts.first())) return null
+        val start = cycleStarts.last { !it.isAfter(date) }
+        val next = cycleStarts.firstOrNull { it.isAfter(date) }
+        val len = next?.let { ChronoUnit.DAYS.between(start, it).toInt() }
+            ?.takeIf { it in 15..90 } ?: cycleLength
+        // A logged cycle's own period length is fact for its days; the
+        // smart average only shapes projected (unlogged) cycles.
+        val logged = cycles.firstOrNull { it.startEpochDay == start.toEpochDay() }
+        return if (logged != null && next != null) {
+            CycleMath.classifyDay(
+                date, start, len, logged.periodDays, settings.lutealLength,
+                useSmartPeriodLength = false,
+            )
+        } else {
+            CycleMath.classifyDay(
+                date, start, len, settings.periodLength, settings.lutealLength,
+                historyPeriodLengths = historyPeriodLengths,
+                useSmartPeriodLength = smartCalculate,
+            )
+        }
+    }
+    fun containingCycle(date: LocalDate): PeriodCycleEntity? = cycles
+        .filter { c ->
+            val start = LocalDate.ofEpochDay(c.startEpochDay)
+            !date.isBefore(start) && date.isBefore(start.plusDays(c.periodDays.coerceIn(1, 15).toLong()))
+        }
+        .maxByOrNull { it.startEpochDay }
+    // Next weekly-milestone reminder day, so reminder days show on the grid.
+    val nextReminderDay = remember(isPregnancy, dueDate, appointment) {
+        if (!isPregnancy || dueDate == null) null
+        else ReminderScheduler.upcoming(context).values.minOrNull()?.toLocalDate()
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
@@ -1017,17 +1362,25 @@ private fun CalendarScreen(
                                 Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
                                     if (dayNum in 1..days) {
                                         val date = month.atDay(dayNum)
-                                        val phase = CycleMath.classifyDay(
-                                            date, lastStart, cycleLength,
-                                            settings.periodLength, settings.lutealLength,
-                                        )
+                                        val weekStart = isPregnancy && dueDate != null &&
+                                            ReminderMath.isWeekStart(dueDate, date)
                                         DayCell(
                                             dayNum = dayNum,
-                                            phase = phase,
-                                            isActualPeriod = date in actualPeriodDays,
+                                            phase = if (isPregnancy) null else phaseForDay(date),
+                                            isActualPeriod = !isPregnancy && date in actualPeriodDays,
                                             isToday = date == today,
                                             isSelected = date == selected,
                                             hasSymptoms = !symptomsByDay[date].isNullOrBlank(),
+                                            isWeekStart = weekStart,
+                                            isDueDate = isPregnancy && date == dueDate,
+                                            isAppointment = appointment?.toLocalDate() == date,
+                                            isReminderDay = date == nextReminderDay,
+                                            description = dayDescription(
+                                                date, today, isPregnancy, dueDate,
+                                                actualPeriod = date in actualPeriodDays,
+                                                phase = if (isPregnancy) null else phaseForDay(date),
+                                                appointment = appointment?.toLocalDate() == date,
+                                            ),
                                         ) { selected = date }
                                     }
                                 }
@@ -1036,93 +1389,149 @@ private fun CalendarScreen(
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LegendItem { Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold)) }
-                        Text("Logged", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LegendItem {
-                            Canvas(Modifier.size(16.dp)) {
-                                drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
-                            }
-                        }
-                        Text("Expected", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LegendItem {
-                            Canvas(Modifier.size(16.dp)) {
-                                drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
-                            }
-                        }
-                        Text("Fertile", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LegendItem {
-                            Box(Modifier.size(16.dp).clip(CircleShape)
-                                .border(2.dp, Brand.Apricot, CircleShape))
-                        }
-                        Text("Today", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                if (isPregnancy) {
+                    LegendRows(
+                        listOf(
+                            "Week starts" to LegendKind.WEEK_START,
+                            "Due date (estimated)" to LegendKind.DUE,
+                            "Appointment" to LegendKind.APPOINTMENT,
+                            "Today" to LegendKind.TODAY,
+                        )
+                    )
+                } else {
+                    LegendRows(
+                        listOf(
+                            "Logged" to LegendKind.LOGGED,
+                            "Expected" to LegendKind.EXPECTED,
+                            "Fertile" to LegendKind.FERTILE,
+                            "Today" to LegendKind.TODAY,
+                        )
+                    )
                 }
             }
             Spacer(Modifier.height(20.dp))
-            val selPhase = CycleMath.classifyDay(
-                selected, lastStart, cycleLength, settings.periodLength, settings.lutealLength)
-            val selCycleDay = if (cycleStarts.isNotEmpty())
-                (ChronoUnit.DAYS.between(lastStart, selected).toInt() + 1).takeIf { it in 1..90 }
-            else null
+
+            // ---- Selected-day card: always about the selected day. ----
+            val selPhase = if (isPregnancy) null else phaseForDay(selected)
+            val containing = containingCycle(selected)
+            val selCycleDay = cycleStarts.lastOrNull { !it.isAfter(selected) }
+                ?.let { (ChronoUnit.DAYS.between(it, selected).toInt() + 1) }
+                ?.takeIf { it in 1..90 }
             PlumCard {
                 Text(
                     buildString {
                         append(selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM")))
-                        if (selCycleDay != null) append(" – Day $selCycleDay")
-                        if (selected in actualPeriodDays) append(", Period (logged)")
-                        else if (selPhase != null) append(", ${phaseLabel(selPhase)} (estimated)")
+                        when {
+                            isPregnancy && dueDate != null -> {
+                                val weeks = ReminderMath.completedWeeksOn(dueDate, selected)
+                                val dayInWeek = ChronoUnit.DAYS.between(
+                                    ReminderMath.weekStartDate(dueDate, weeks.coerceIn(0, 45)),
+                                    selected,
+                                ).toInt() + 1
+                                if (weeks >= 0) append(" – week $weeks, day $dayInWeek")
+                                if (selected == dueDate) append(", estimated due date")
+                                else if (ReminderMath.isWeekStart(dueDate, selected))
+                                    append(", week $weeks starts")
+                            }
+                            containing != null -> {
+                                if (selCycleDay != null) append(" – Day $selCycleDay")
+                                append(", Period (logged)")
+                            }
+                            else -> {
+                                if (selCycleDay != null && !selected.isAfter(today))
+                                    append(" – Day $selCycleDay")
+                                if (selPhase != null) append(", ${phaseLabel(selPhase)} (estimated)")
+                            }
+                        }
                     },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    when {
-                        prediction.daysLate > 0 ->
-                            "Period was expected ${prediction.mostLikelyNextPeriod.format(shortFmt)} " +
-                                "and is ${prediction.daysLate} " +
-                                (if (prediction.daysLate == 1) "day" else "days") +
-                                " late. Log it from Home when it starts."
-                        prediction.isExpectedToday ->
-                            "Period expected today (usually " +
-                                "${prediction.earliestNextPeriod.format(shortFmt)} – " +
-                                "${prediction.latestNextPeriod.format(shortFmt)})."
-                        else ->
-                            "Next period ${prediction.earliestNextPeriod.format(shortFmt)} – " +
-                                "${prediction.latestNextPeriod.format(shortFmt)}, most likely " +
-                                prediction.mostLikelyNextPeriod.format(shortFmt)
-                    },
+                    selectedDayBody(
+                        selected = selected,
+                        today = today,
+                        isPregnancy = isPregnancy,
+                        dueDate = dueDate,
+                        appointment = appointment?.toLocalDate(),
+                        containing = containing,
+                        phase = selPhase,
+                        prediction = prediction,
+                        cycleStarts = cycleStarts,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.tabular(),
                 )
+
+                // Period backfill (period/TTC, today or past only).
+                if (!isPregnancy) {
+                    Spacer(Modifier.height(16.dp))
+                    when {
+                        selected.isAfter(today) -> Text(
+                            "Period starts can be logged for today and past days.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        containing != null -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) {
+                            SelvaneChip("Edit period", selected = false) {
+                                backfillTarget = containing
+                                backfillError = null
+                                showBackfill = true
+                            }
+                            SelvaneChip("Delete period", selected = false) {
+                                confirmDelete = containing
+                            }
+                        }
+                        else -> SelvaneChip("Log period start here", selected = false) {
+                            backfillTarget = null
+                            backfillError = null
+                            showBackfill = true
+                        }
+                    }
+                }
+
+                // Appointment setting (pregnancy).
+                if (isPregnancy) {
+                    Spacer(Modifier.height(16.dp))
+                    val appt = appointment
+                    if (appt != null && appt.toLocalDate() == selected) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) {
+                            SelvaneChip("Change appointment time", selected = false) {
+                                showAppointmentEditor = true
+                            }
+                            SelvaneChip("Clear appointment", selected = false) {
+                                ReminderPreferences.clearAppointment(context)
+                                appointment = null
+                            }
+                        }
+                    } else if (!selected.isBefore(today)) {
+                        SelvaneChip(
+                            if (appt == null) "Set appointment this day"
+                            else "Move appointment to this day",
+                            selected = false,
+                        ) { showAppointmentEditor = true }
+                    }
+                }
+
                 val logged = symptomsByDay[selected]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
                 Spacer(Modifier.height(16.dp))
                 if (logged.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        logged.forEach { s -> SmallChip(s) { onLogDay(selected, null) } }
+                        logged.forEach { s ->
+                            SelvaneChip(s, selected = true) { onLogDay(selected, null) }
+                        }
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SmallChip("Mood") { onLogDay(selected, "Mood") }
-                        SmallChip("Sleep") { onLogDay(selected, "Sleep") }
+                        SelvaneChip("Mood", selected = false) { onLogDay(selected, "Mood") }
+                        SelvaneChip("Sleep", selected = false) { onLogDay(selected, "Sleep") }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Nothing logged for this day yet — tap Log symptoms to add how it felt.",
@@ -1133,10 +1542,42 @@ private fun CalendarScreen(
             Spacer(Modifier.height(20.dp))
             RosePillButton("Log symptoms") { onLogDay(selected, null) }
             Spacer(Modifier.height(20.dp))
-            if (cycleStarts.isEmpty()) {
+            if (isPregnancy && dueDate != null) {
+                PlumCard {
+                    Text("This pregnancy", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(12.dp))
+                    val weeksToday = ReminderMath.completedWeeksOn(dueDate, today)
+                    Text(
+                        "Week $weeksToday today · estimated due date " +
+                            "${dueDate.format(dateFmt)} (280-day count from " +
+                            "${ReminderMath.lmpFromDue(dueDate).format(dateFmt)}).",
+                        style = MaterialTheme.typography.bodyLarge.tabular(),
+                    )
+                    val appt = appointment
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (appt != null)
+                            "Next appointment ${appt.toLocalDate().format(dateFmt)} at " +
+                                "%02d:%02d".format(appt.hour, appt.minute) +
+                                ". Selvane reminds you the day before."
+                        else "No appointment set. Tap a future day above to add one.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                    if (nextReminderDay != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Next reminder ${nextReminderDay.format(dateFmt)}.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                    }
+                }
+            } else if (cycleStarts.isEmpty()) {
                 EmptyState(
                     "No cycles logged yet",
-                    "When your period starts, log it from Home and your moonphase calendar begins here.",
+                    "When your period starts, log it from Home — or tap a past " +
+                        "day above and choose Log period start here.",
                 )
             } else {
                 PlumCard {
@@ -1155,7 +1596,7 @@ private fun CalendarScreen(
                             Text(
                                 "Started ${start.format(dateFmt)}" +
                                     (len?.let { " · $it-day cycle" } ?: " · current cycle"),
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyLarge.tabular(),
                             )
                         }
                     }
@@ -1179,11 +1620,481 @@ private fun CalendarScreen(
                             } else append(" (your set length).")
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                 }
             }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    if (showBackfill) {
+        val target = backfillTarget
+        PeriodEditSheet(
+            initialStart = target?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: selected,
+            initialLength = target?.periodDays?.coerceIn(1, 15) ?: settings.periodLength,
+            isNew = target == null,
+            otherStarts = cycleStarts.toSet() -
+                setOfNotNull(target?.let { LocalDate.ofEpochDay(it.startEpochDay) }),
+            error = backfillError,
+            onDismiss = { showBackfill = false },
+            onSave = { start, length ->
+                scope.launch {
+                    // Backfill/edit APIs validate overlap and future ends;
+                    // a period starting today keeps the logPeriodStart path
+                    // (its span legitimately runs into the coming days).
+                    val targetStart = target?.let { LocalDate.ofEpochDay(it.startEpochDay) }
+                    val result = when {
+                        start == today && (target == null || targetStart == today) -> {
+                            repo.logPeriodStart(start, length)
+                            null
+                        }
+                        target == null -> repo.addPastPeriodDays(start, length)
+                        else -> repo.editPeriod(
+                            targetStart!!, start, start.plusDays(length - 1L),
+                        )
+                    }
+                    val error = result?.error
+                    if (error == null) {
+                        backfillError = null
+                        showBackfill = false
+                        selected = start
+                        month = YearMonth.from(start)
+                    } else {
+                        backfillError = periodEditErrorText(error)
+                    }
+                }
+            },
+        )
+    }
+    confirmDelete?.let { cycle ->
+        val start = LocalDate.ofEpochDay(cycle.startEpochDay)
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = {
+                Text("Delete this period?", style = MaterialTheme.typography.titleLarge)
+            },
+            text = {
+                Text(
+                    "The period starting ${start.format(dateFmt)} and its " +
+                        "logged days will be removed, and predictions will " +
+                        "recompute without it. Symptoms and notes stay.",
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = null
+                        scope.launch { repo.deletePeriod(start) }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        "Delete period",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Keep it", style = MaterialTheme.typography.labelLarge) }
+            },
+        )
+    }
+    if (showAppointmentEditor) {
+        AppointmentSheet(
+            date = selected,
+            initialHour = appointment?.hour ?: 9,
+            initialMinute = appointment?.minute ?: 0,
+            onDismiss = { showAppointmentEditor = false },
+            onSave = { hour, minute ->
+                ReminderPreferences.setAppointment(context, selected, hour, minute)
+                appointment = ReminderPreferences.read(context).appointment
+                showAppointmentEditor = false
+            },
+        )
+    }
+}
+
+/** TalkBack description for one calendar day. */
+private fun dayDescription(
+    date: LocalDate,
+    today: LocalDate,
+    isPregnancy: Boolean,
+    dueDate: LocalDate?,
+    actualPeriod: Boolean,
+    phase: CyclePhase?,
+    appointment: Boolean,
+): String = buildString {
+    append(date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")))
+    if (date == today) append(", today")
+    if (isPregnancy && dueDate != null) {
+        val weeks = ReminderMath.completedWeeksOn(dueDate, date)
+        if (weeks >= 0) append(", week $weeks")
+        if (ReminderMath.isWeekStart(dueDate, date)) append(", week $weeks starts")
+        if (date == dueDate) append(", estimated due date")
+    } else {
+        if (actualPeriod) append(", period, logged")
+        else if (phase != null) append(", ${phaseLabel(phase)}, estimated")
+    }
+    if (appointment) append(", appointment")
+}
+
+/** Body copy for the selected day — never today's story pasted onto another day. */
+private fun selectedDayBody(
+    selected: LocalDate,
+    today: LocalDate,
+    isPregnancy: Boolean,
+    dueDate: LocalDate?,
+    appointment: LocalDate?,
+    containing: PeriodCycleEntity?,
+    phase: CyclePhase?,
+    prediction: CyclePrediction,
+    cycleStarts: List<LocalDate>,
+): String {
+    if (isPregnancy && dueDate != null) {
+        val weeks = ReminderMath.completedWeeksOn(dueDate, selected)
+        val toDue = ChronoUnit.DAYS.between(selected, dueDate)
+        val base = when {
+            selected.isBefore(ReminderMath.lmpFromDue(dueDate)) ->
+                "Before this pregnancy's estimated start " +
+                    "(${ReminderMath.lmpFromDue(dueDate).format(dateFmt)})."
+            selected == dueDate ->
+                "Your estimated due date. Only a small share of babies " +
+                    "arrive on the day itself — it is a guide, not a deadline."
+            toDue > 0 ->
+                "Week $weeks of about 40. $toDue " +
+                    (if (toDue == 1L) "day" else "days") +
+                    " before the estimated due date (${dueDate.format(dateFmt)})."
+            else ->
+                "${-toDue} " + (if (-toDue == 1L) "day" else "days") +
+                    " past the estimated due date. Dates are estimates; " +
+                    "your clinician knows your situation best."
+        }
+        return if (appointment == selected) "$base You have an appointment this day."
+        else base
+    }
+    if (containing != null) {
+        val start = LocalDate.ofEpochDay(containing.startEpochDay)
+        val dayOfPeriod = ChronoUnit.DAYS.between(start, selected).toInt() + 1
+        val length = containing.periodDays.coerceIn(1, 15)
+        return "Logged period, day $dayOfPeriod of $length. Started " +
+            "${start.format(dateFmt)}; edit or delete it below if that " +
+            "is not right."
+    }
+    if (selected == today) {
+        return when {
+            prediction.daysLate > 0 ->
+                "Period was expected ${prediction.mostLikelyNextPeriod.format(shortFmt)} " +
+                    "and is ${prediction.daysLate} " +
+                    (if (prediction.daysLate == 1) "day" else "days") +
+                    " late. Log it from Home when it starts."
+            prediction.isExpectedToday ->
+                "Period expected today (usually " +
+                    "${prediction.earliestNextPeriod.format(shortFmt)} – " +
+                    "${prediction.latestNextPeriod.format(shortFmt)})."
+            else ->
+                "Next period ${prediction.earliestNextPeriod.format(shortFmt)} – " +
+                    "${prediction.latestNextPeriod.format(shortFmt)}, most likely " +
+                    prediction.mostLikelyNextPeriod.format(shortFmt)
+        }
+    }
+    if (selected.isBefore(today)) {
+        return when {
+            cycleStarts.isEmpty() || selected.isBefore(cycleStarts.first()) ->
+                "Before your first logged cycle. If your period started " +
+                    "around here, log it below and predictions will sharpen."
+            phase != null ->
+                "Estimated ${phaseLabel(phase).lowercase()} day, from the " +
+                    "cycles around it. Nothing was logged as a period start here."
+            else ->
+                "No period or fertile estimate for this day, and no period " +
+                    "start logged. Log one below if it belongs here."
+        }
+    }
+    // Future day: estimate for that day, with the next-period window if inside it.
+    val inWindow = !selected.isBefore(prediction.earliestNextPeriod) &&
+        !selected.isAfter(prediction.latestNextPeriod)
+    return buildString {
+        if (phase != null) append("Estimated ${phaseLabel(phase).lowercase()} day. ")
+        if (inWindow) {
+            append(
+                "Within the window your next period is expected " +
+                    "(${prediction.earliestNextPeriod.format(shortFmt)} – " +
+                    "${prediction.latestNextPeriod.format(shortFmt)}, most likely " +
+                    "${prediction.mostLikelyNextPeriod.format(shortFmt)})."
+            )
+        } else if (phase == null) {
+            append(
+                "Next period is expected " +
+                    "${prediction.earliestNextPeriod.format(shortFmt)} – " +
+                    "${prediction.latestNextPeriod.format(shortFmt)}, most likely " +
+                    "${prediction.mostLikelyNextPeriod.format(shortFmt)}."
+            )
+        }
+    }.trim()
+}
+
+/** Plain-language copy for backfill validation errors. */
+private fun periodEditErrorText(error: PeriodEditError): String = when (error) {
+    PeriodEditError.OVERLAP ->
+        "That overlaps another logged period. Shorten it or move the start."
+    PeriodEditError.FUTURE_START, PeriodEditError.FUTURE_END ->
+        "A past period cannot end in the future. Set the length so far — " +
+            "you can extend it later."
+    PeriodEditError.TOO_LONG -> "Periods are logged up to 15 days here."
+    PeriodEditError.END_BEFORE_START -> "The end is before the start."
+    PeriodEditError.NOT_FOUND -> "That period is no longer there. Nothing was changed."
+    PeriodEditError.INVALID_FLOW -> "That flow value is not recognised."
+}
+
+/** Add / edit a period start: date (steppers or picker) + length in days. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeriodEditSheet(
+    initialStart: LocalDate,
+    initialLength: Int,
+    isNew: Boolean,
+    otherStarts: Set<LocalDate>,
+    error: String? = null,
+    onDismiss: () -> Unit,
+    onSave: (start: LocalDate, length: Int) -> Unit,
+) {
+    val today = LocalDate.now()
+    var start by remember { mutableStateOf(initialStart) }
+    var length by remember { mutableStateOf(initialLength.coerceIn(1, 15)) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val collision = start in otherStarts
+    // A period that started in the past cannot end in the future (the
+    // backfill API rejects it); starting today is the one exception.
+    val endsInFuture = start.isBefore(today) &&
+        start.plusDays(length - 1L).isAfter(today)
+    val valid = !start.isAfter(today) && !collision && !endsInFuture
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+            Text(
+                if (isNew) "Log period start" else "Edit period",
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Predictions recompute from your logged starts, so fixing " +
+                    "history sharpens everything after it.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(20.dp))
+            PlumCard {
+                Text("Period started", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelvaneChip("− 1 day", selected = false) {
+                        start = start.minusDays(1)
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        start.format(dateFmt),
+                        style = MaterialTheme.typography.titleLarge.tabular(),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    SelvaneChip("+ 1 day", selected = false, enabled = start.isBefore(today)) {
+                        if (start.isBefore(today)) start = start.plusDays(1)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SelvaneChip("Pick a date", selected = false) { showDatePicker = true }
+                Spacer(Modifier.height(20.dp))
+                Text("Period length", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelvaneChip("Shorter", selected = false, enabled = length > 1) {
+                        if (length > 1) length -= 1
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        "$length " + (if (length == 1) "day" else "days"),
+                        style = MaterialTheme.typography.titleLarge.tabular(),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    SelvaneChip("Longer", selected = false, enabled = length < 15) {
+                        if (length < 15) length += 1
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Ends ${start.plusDays(length - 1L).format(dateFmt)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
+            if (collision || endsInFuture || error != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    when {
+                        collision -> "Another period already starts on " +
+                            "${start.format(dateFmt)}. Pick a different day, " +
+                            "or edit that one instead."
+                        endsInFuture -> "That would end in the future. Set " +
+                            "the length so far — you can extend it later."
+                        else -> error ?: ""
+                    },
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            RosePillButton(
+                if (isNew) "Save period start" else "Save changes",
+                enabled = valid,
+            ) { if (valid) onSave(start, length) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+    if (showDatePicker) {
+        SelvaneDatePickerDialog(
+            title = "Period started",
+            initial = start,
+            minDate = today.minusDays(730),
+            maxDate = today,
+            supporting = "Today or a past day. Predictions recompute after saving.",
+            onDismiss = { showDatePicker = false },
+            onPick = { picked -> start = picked; showDatePicker = false },
+        )
+    }
+}
+
+/** Set the appointment time for the selected day; reminder is the day before. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppointmentSheet(
+    date: LocalDate,
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onSave: (hour: Int, minute: Int) -> Unit,
+) {
+    var hour by remember { mutableStateOf(initialHour.coerceIn(0, 23)) }
+    var minute by remember {
+        mutableStateOf(listOf(0, 15, 30, 45).minByOrNull { kotlin.math.abs(it - initialMinute) } ?: 0)
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+            Text("Appointment", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${date.format(dateFmt)}. Selvane will remind you the day " +
+                    "before, on this phone only.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+            )
+            Spacer(Modifier.height(20.dp))
+            PlumCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelvaneChip("Earlier", selected = false, enabled = hour > 0) {
+                        if (hour > 0) hour -= 1
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        "%02d:%02d".format(hour, minute),
+                        style = MaterialTheme.typography.headlineMedium.tabular(),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    SelvaneChip("Later", selected = false, enabled = hour < 23) {
+                        if (hour < 23) hour += 1
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    listOf(0, 15, 30, 45).forEach { m ->
+                        SelvaneChip(":%02d".format(m), selected = minute == m) { minute = m }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            RosePillButton("Save appointment") { onSave(hour, minute) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+private enum class LegendKind { LOGGED, EXPECTED, FERTILE, TODAY, WEEK_START, DUE, APPOINTMENT }
+
+@Composable
+private fun LegendRows(items: List<Pair<String, LegendKind>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.chunked(2).forEach { rowItems ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                rowItems.forEach { (label, kind) ->
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LegendItem {
+                            when (kind) {
+                                LegendKind.LOGGED ->
+                                    Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold))
+                                LegendKind.EXPECTED -> Canvas(Modifier.size(16.dp)) {
+                                    drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                                }
+                                LegendKind.FERTILE -> Canvas(Modifier.size(16.dp)) {
+                                    drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                                }
+                                LegendKind.TODAY ->
+                                    Box(Modifier.size(16.dp).clip(CircleShape)
+                                        .border(2.dp, Brand.Apricot, CircleShape))
+                                LegendKind.WEEK_START ->
+                                    Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
+                                LegendKind.DUE ->
+                                    Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.Apricot))
+                                LegendKind.APPOINTMENT ->
+                                    Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Violet))
+                            }
+                        }
+                        Text(label, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }
@@ -1210,19 +2121,6 @@ private fun LegendItem(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SmallChip(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
-            .background(Brand.PlumDeep)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
 private fun DayCell(
     dayNum: Int,
     phase: CyclePhase?,
@@ -1230,11 +2128,27 @@ private fun DayCell(
     isToday: Boolean,
     isSelected: Boolean,
     hasSymptoms: Boolean,
+    isWeekStart: Boolean = false,
+    isDueDate: Boolean = false,
+    isAppointment: Boolean = false,
+    isReminderDay: Boolean = false,
+    description: String = dayNum.toString(),
     onClick: () -> Unit,
 ) {
     val predictedPeriod = phase == CyclePhase.PERIOD && !isActualPeriod
-    Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(48.dp).clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                if (isSelected) stateDescription = "Selected"
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         when {
+            isDueDate -> Box(
+                Modifier.size(44.dp).clip(CircleShape).background(Brand.Apricot)
+            )
             isActualPeriod -> Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Brand.RoseGold)
             )
@@ -1266,21 +2180,42 @@ private fun DayCell(
         if (isToday) {
             Box(Modifier.size(44.dp).clip(CircleShape)
                 .border(2.dp, Brand.Apricot, CircleShape))
-        } else if (isSelected && !isActualPeriod) {
+        } else if (isSelected && !isActualPeriod && !isDueDate) {
             Box(Modifier.size(44.dp).clip(CircleShape)
                 .border(1.4.dp, Brand.Apricot.copy(alpha = 0.8f), CircleShape))
+        }
+        // Pregnancy markers: week start top-end, appointment top-start,
+        // next reminder bottom-start; symptoms keep the bottom-centre dot.
+        if (isWeekStart && !isDueDate) {
+            Box(
+                Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape)
+                    .background(Brand.Apricot)
+            )
+        }
+        if (isAppointment) {
+            Box(
+                Modifier.align(Alignment.TopStart).size(8.dp).clip(CircleShape)
+                    .background(Brand.Violet)
+            )
+        }
+        if (isReminderDay && !isAppointment && !isWeekStart) {
+            Box(
+                Modifier.align(Alignment.BottomStart).size(6.dp).clip(CircleShape)
+                    .background(Brand.RoseSoft)
+            )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 dayNum.toString(),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isToday || isActualPeriod) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isActualPeriod) Brand.PlumInk
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+                fontWeight = if (isToday || isActualPeriod || isDueDate)
+                    FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isActualPeriod || isDueDate) Brand.PlumInk
                 else MaterialTheme.colorScheme.onSurface,
             )
             if (hasSymptoms) {
                 Box(Modifier.size(4.dp).clip(CircleShape)
-                    .background(if (isActualPeriod) Brand.PlumInk else Brand.RoseSoft))
+                    .background(if (isActualPeriod || isDueDate) Brand.PlumInk else Brand.RoseSoft))
             }
         }
     }
@@ -1447,11 +2382,9 @@ private fun SymptomSheet(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         frequent.forEach { symptom ->
-                            FilterChip(
-                                selected = symptom in selected,
-                                onClick = { toggle(symptom) },
-                                label = { Text(symptom) },
-                            )
+                            SelvaneChip(symptom, selected = symptom in selected) {
+                                toggle(symptom)
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -1462,19 +2395,7 @@ private fun SymptomSheet(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     categories.forEach { c ->
-                        val sel = category == c
-                        Box(
-                            Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
-                                .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
-                                .clickable { category = c }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(c, style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface)
-                        }
+                        SelvaneChip(c, selected = category == c) { category = c }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

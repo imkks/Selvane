@@ -37,7 +37,7 @@ nothing for CI to miss. The exact look varies by phone/OEM.
 egress-CA truststore) adapted from Homefolio. Toolchain: AGP 8.7.3, Kotlin 2.1.0,
 Compose BOM 2025.01.00, Room 2.6.1, JDK 17, compileSdk/targetSdk 35, minSdk 26.
 
-Debug APK: `~/workspace/your_files/Selvane-v0.4.5.apk` (v0.4.5, versionCode 9).
+Debug APK: `~/workspace/your_files/Selvane-v0.5.0.apk` (v0.5.0, versionCode 12).
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
 
@@ -69,6 +69,33 @@ Version shown in Profile footer.
 - Rebuild packs: `python3 scripts/prepare_resources.py --source <extracted_dir>`
 - Publish to R2: `./cloudflare-r2/publish.sh <r2-bucket-name>`
 - Point APK at your R2 URL: `gradle :app:assembleRelease -PcdnBaseUrl=https://<your-r2-domain>`
+
+## Wave A+B (v0.5.0, 27 Dec 2026)
+- No demo contamination: fresh installs seed nothing; "look around
+  first" explore mode seeds flagged demo rows shown only via
+  demo-inclusive flows, and real onboarding clears demo before seeding
+  starter to-dos/habits. Predictions/patterns/backup read real rows only.
+- Smart period length wired from logged history (prediction + calendar);
+  period backfill/edit/delete with overlap validation; due/LMP date
+  pickers in onboarding, Home and Profile; safe mode switching
+  (loss-sensitive end-of-pregnancy flow, due date required to enter).
+- Pregnancy: weekly/daily/vitamin/appointment local reminders (weekly on
+  at 9:00, rest opt-in, discreet wording), calendar week/appointment
+  markers, heartbeat-like soothing sound (honestly labelled), kick
+  sessions with real start/end/duration + history, weight curve with
+  BMI gain band only from entered height/pre-pregnancy weight
+  (`body_profile`, null = not entered), 120 baby names with filters,
+  week-by-week timeline, letters with edit + photos in app storage.
+- Backup/delete completeness: encrypted backup carries body profile and
+  letter photos (<=10 MB each) and restores them transactionally;
+  type-DELETE wipe clears all tables, PIN, every prefs file, packs,
+  letter photos, caches and reminder alarms 4101-4107, returning to
+  first-run with auto-download off. Schema v2 with a real migration
+  (no destructive fallback).
+- Honest gaps: appointment time is set via date + 9:00 default (no time
+  picker yet); pregnancy reminder times are fixed at 9:00 (no per-type
+  time UI yet); letter photos over 10 MB stay on-device only; demo rows
+  seeded by pre-v0.5 builds are not retroactively flagged.
 
 ## v0.4.5 fix branch (27 Dec 2026)
 On top of the resource-packs/CDN commit: CI font fix — bundled
@@ -111,7 +138,8 @@ Roadmap/audits: `~/workspace/femin-offline-design/UX-ROADMAP.md`.
   partner share is text card; no postpartum mode; demo seed still creates
   sample cycles on first run; Profile mode chips bypass loss-flow intercept;
   light theme token-coherent, not design-approved; package id rename,
-  trademark check, release signing still pending.
+  trademark check, release signing still pending. (Demo-seed and
+  Profile mode-chip gaps closed in v0.5.0.)
 
 ## Native parity (v0.3.0)
 All 8 approved Stitch screens rebuilt natively (first-run, Home, Calendar,
@@ -173,7 +201,7 @@ Adaptive icon: crescent moon + orbit ring/dot on plum
   picker (create/open document). Import replaces current data + settings.
   Round-trip, wrong-password and PIN-hash behaviour are unit-tested
   (`app/src/test/.../BackupTest.kt`, 5 tests).
-- Demo seed data so first launch is alive; state survives restart (Room + prefs)
+- Explore-mode demo seed only on explicit "look around first"; state survives restart (Room + prefs)
 
 ### Backup file format (v1)
 ```

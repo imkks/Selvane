@@ -2,6 +2,7 @@ package app.cycleoffline.health
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -201,5 +202,138 @@ class HealthMathTest {
         assertTrue(at13.endInclusive < 2.0)
         val at20 = BmiMath.expectedGainBandAtWeekKg(bmi, 20)
         assertTrue(at20.start > at13.start && at20.endInclusive < at40.endInclusive)
+    }
+
+    @Test fun smartPeriodLengthWiredIntoPredict() {
+        // Logged periods average 7d; manual setting says 5. Prediction must
+        // use 7: day 6 is still PERIOD, and the basis is reported.
+        val p = CycleMath.predict(
+            lmp, 28, periodLengthDays = 5, lutealLengthDays = 14,
+            today = lmp.plusDays(5), historyPeriodLengths = listOf(7, 7, 6, 8),
+        )
+        assertEquals(7, p.periodLengthUsed)
+        assertEquals(4, p.periodLengthBasisCount)
+        assertEquals(CyclePhase.PERIOD, p.phase)
+        // Opting out of smart period falls back to the manual setting.
+        val manual = CycleMath.predict(
+            lmp, 28, periodLengthDays = 5, lutealLengthDays = 14,
+            today = lmp.plusDays(5), historyPeriodLengths = listOf(7, 7, 6, 8),
+            useSmartPeriodLength = false,
+        )
+        assertEquals(5, manual.periodLengthUsed)
+        assertEquals(0, manual.periodLengthBasisCount)
+        assertEquals(CyclePhase.FOLLICULAR, manual.phase)
+        // No history: manual setting, basis 0.
+        val none = CycleMath.predict(lmp, today = lmp.plusDays(5))
+        assertEquals(5, none.periodLengthUsed)
+        assertEquals(0, none.periodLengthBasisCount)
+        // Implausible logged lengths are ignored, not averaged in.
+        val junk = CycleMath.predict(
+            lmp, today = lmp.plusDays(5), historyPeriodLengths = listOf(1, 30, 6, 6),
+        )
+        assertEquals(6, junk.periodLengthUsed)
+        assertEquals(2, junk.periodLengthBasisCount)
+    }
+
+    @Test fun smartPeriodLengthWiredIntoClassifyAndPredictFromHistory() {
+        assertEquals(
+            CyclePhase.PERIOD,
+            CycleMath.classifyDay(lmp.plusDays(5), lmp, historyPeriodLengths = listOf(7, 7, 7)),
+        )
+        val p = CycleMath.predictFromHistory(
+            lmp, cycleLengthDays = 28, periodLengthDays = 5, today = lmp.plusDays(5),
+            historyLengths = listOf(30, 30, 30), historyPeriodLengths = listOf(7, 7, 7),
+        )
+        assertEquals(30, p.cycleLengthUsed)
+        assertEquals(7, p.periodLengthUsed)
+        val manual = CycleMath.predictFromHistory(
+            lmp, cycleLengthDays = 28, periodLengthDays = 5, today = lmp.plusDays(5),
+            historyLengths = listOf(30, 30, 30), historyPeriodLengths = listOf(7, 7, 7),
+            smartCalculate = false,
+        )
+        assertEquals(28, manual.cycleLengthUsed)
+        assertEquals(5, manual.periodLengthUsed)
+    }
+
+    @Test fun peakDayConventionIsOvulationDay() {
+        val p = CycleMath.predict(lmp, 28, 5, 14, lmp.plusDays(10))
+        assertEquals(p.ovulationDay, p.peakFertilityDay)
+        assertEquals(p.nextPeriodStart.minusDays(14), p.peakFertilityDay)
+        assertEquals(p.peakFertilityDay.minusDays(5), p.fertileStart)
+        assertEquals(p.peakFertilityDay.plusDays(1), p.fertileEnd)
+        assertEquals(3, CycleMath.predict(lmp, today = p.peakFertilityDay).conceptionLevel)
+        assertEquals(3, CycleMath.predict(lmp, today = p.peakFertilityDay.minusDays(1)).conceptionLevel)
+    }
+
+    @Test fun longCyclesAreLearnedNotDropped() {
+        // Regular 50-day cycles (e.g. PCOS) must smart-calculate, not fall back.
+        assertEquals(50, CycleMath.smartCycleLength(listOf(49, 50, 51), fallback = 28))
+        val p = CycleMath.predictFromHistory(
+            lmp, today = lmp.plusDays(10), historyLengths = listOf(49, 50, 51),
+        )
+        assertEquals(50, p.cycleLengthUsed)
+        assertEquals(3, p.basisCycleCount)
+    }
+
+    @Test fun periodHistoryValidation() {
+        val today = LocalDate.of(2026, 12, 27)
+        val existing = listOf(PeriodSpan(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 24)))
+        assertNull(PeriodHistoryMath.validate(
+            LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 22), today, existing))
+        assertEquals(PeriodEditError.FUTURE_START, PeriodHistoryMath.validate(
+            today.plusDays(1), today.plusDays(3), today, existing))
+        assertEquals(PeriodEditError.FUTURE_END, PeriodHistoryMath.validate(
+            today.minusDays(1), today.plusDays(1), today, existing))
+        assertEquals(PeriodEditError.END_BEFORE_START, PeriodHistoryMath.validate(
+            today.minusDays(5), today.minusDays(6), today, existing))
+        assertEquals(PeriodEditError.TOO_LONG, PeriodHistoryMath.validate(
+            today.minusDays(20), today.minusDays(4), today, existing))
+        assertEquals(PeriodEditError.OVERLAP, PeriodHistoryMath.validate(
+            LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 27), today, existing))
+        // Editing a period onto its own span is not an overlap.
+        assertNull(PeriodHistoryMath.validate(
+            LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 25), today, existing,
+            excludeStart = LocalDate.of(2026, 11, 20)))
+        assertEquals(PeriodEditError.INVALID_FLOW, PeriodHistoryMath.validate(
+            today.minusDays(5), today.minusDays(2), today, existing, flow = "purple"))
+        assertNull(PeriodHistoryMath.validate(
+            today.minusDays(5), today.minusDays(2), today, existing, flow = "spotting"))
+    }
+
+    @Test fun bodyMathValidationAndUnits() {
+        assertTrue(BodyMath.validHeightCm(165.0))
+        assertFalse(BodyMath.validHeightCm(null))
+        assertFalse(BodyMath.validHeightCm(65.0)) // inches typed as cm
+        assertFalse(BodyMath.validHeightCm(Double.NaN))
+        assertTrue(BodyMath.validWeightKg(61.8))
+        assertFalse(BodyMath.validWeightKg(0.0))
+        assertFalse(BodyMath.validWeightKg(618.0))
+        assertEquals(61.8, BodyMath.lbToKg(BodyMath.kgToLb(61.8)), 0.001)
+        assertEquals(165.0, BodyMath.inchesToCm(BodyMath.cmToInches(165.0)), 0.001)
+        assertEquals(61.8, BodyMath.parseWeightToKg("61.8", metric = true)!!, 0.001)
+        assertEquals(61.8, BodyMath.parseWeightToKg("136.25", metric = false)!!, 0.05)
+        assertNull(BodyMath.parseWeightToKg("heavy", metric = true))
+        assertNull(BodyMath.parseWeightToKg("5", metric = true))
+        assertEquals(165.1, BodyMath.parseHeightToCm("65", metric = false)!!, 0.01)
+        assertTrue(BodyMath.formatWeight(61.8, metric = false).endsWith("lb"))
+        assertTrue(BodyMath.formatHeight(165.0, metric = true).endsWith("cm"))
+    }
+
+    @Test fun bmiAssessNeedsRealInputs() {
+        // Missing or placeholder-grade inputs: no confident band.
+        assertNull(BmiMath.assess(heightCm = null, prePregnancyWeightKg = 60.0))
+        assertNull(BmiMath.assess(heightCm = 165.0, prePregnancyWeightKg = null))
+        assertNull(BmiMath.assess(heightCm = null, prePregnancyWeightKg = null))
+        assertNull(BmiMath.assess(heightCm = 65.0, prePregnancyWeightKg = 60.0))
+        val a = BmiMath.assess(165.0, 60.0, currentWeightKg = 66.0, gestationalWeek = 24)!!
+        assertEquals(22.04, a.bmi, 0.01)
+        assertEquals(BmiCategory.HEALTHY, a.category)
+        assertEquals(11.5..16.0, a.totalGainBandKg)
+        assertEquals(6.0, a.gainKg!!, 0.001)
+        assertTrue(a.expectedGainBandAtWeekKg!!.start > 0.0)
+        // Optional extras invalid: dropped, assessment still honest.
+        val b = BmiMath.assess(165.0, 60.0, currentWeightKg = 999.0, gestationalWeek = 99)!!
+        assertNull(b.gainKg)
+        assertNull(b.expectedGainBandAtWeekKg)
     }
 }

@@ -40,6 +40,20 @@ data class CyclePrediction(
     val cycleLengthUsed: Int = 0,
     /** Days since estimated ovulation (0 = ovulation day), null before it. TTC two-week-wait. */
     val daysSinceOvulation: Int? = null,
+    /** Period length actually used, after smart-calculate from logged period lengths. */
+    val periodLengthUsed: Int = 0,
+    /** Logged period lengths the smart period length is based on (0 = manual setting). */
+    val periodLengthBasisCount: Int = 0,
+    /**
+     * Peak-fertility convention (deliberate, documented Wave A): peak day is
+     * the estimated ovulation day itself, ovulation = nextPeriod - luteal.
+     * The day before ovulation is rated equally peak (conceptionLevel 3).
+     * Fertile window is ovulation-5 .. ovulation+1. Note the decompiled
+     * original used nextPeriod - luteal - 1 as its peak, so its markers sit
+     * one day earlier; Selvane keeps its own convention rather than silently
+     * shifting every marker — estimates either way, never contraception.
+     */
+    val peakFertilityDay: LocalDate = ovulationDay,
 ) {
     val isLate: Boolean get() = daysLate > 0
     val isExpectedToday: Boolean get() = daysUntilNextPeriod == 0L
@@ -87,9 +101,19 @@ object CycleMath {
         lutealLengthDays: Int = DEFAULT_LUTEAL_DAYS,
         today: LocalDate = LocalDate.now(),
         historyLengths: List<Int> = emptyList(),
+        historyPeriodLengths: List<Int> = emptyList(),
+        useSmartPeriodLength: Boolean = true,
     ): CyclePrediction {
         val cycleLength = cycleLengthDays.coerceIn(15, 60)
-        val periodLength = periodLengthDays.coerceIn(1, 15)
+        // Smart period length (Wave A wiring): logged period lengths, when
+        // the caller supplies them, override the manual setting. Previously
+        // smartPeriodLength existed and was tested but never called, so the
+        // period phase/calendar always used the slider value.
+        val periodBasis = if (useSmartPeriodLength)
+            historyPeriodLengths.filter { it in 2..10 }.takeLast(12) else emptyList()
+        val periodLength = if (periodBasis.isNotEmpty())
+            smartPeriodLength(periodBasis, periodLengthDays).coerceIn(1, 15)
+        else periodLengthDays.coerceIn(1, 15)
         val lutealLength = lutealLengthDays.coerceIn(7, 21)
 
         val start = lastPeriodStart
@@ -174,19 +198,24 @@ object CycleMath {
             cycleLengthUsed = cycleLength,
             daysSinceOvulation = ChronoUnit.DAYS.between(ovulation, today)
                 .toInt().takeIf { it >= 0 && !today.isBefore(start) },
+            periodLengthUsed = periodLength,
+            periodLengthBasisCount = periodBasis.size,
+            peakFertilityDay = ovulation,
         )
     }
 
     /**
-     * Smart-calculate with its working shown. Lengths outside 21..45 are set
-     * aside (likely a logging gap or a very irregular cycle); then lengths
+     * Smart-calculate with its working shown. Lengths outside 15..60 are set
+     * aside (likely a logging gap; the range is deliberately wide so long
+     * cycles, e.g. PCOS 46-60d, are learned instead of ignored forever);
+     * then lengths
      * deviating more than 7 days from the median are set aside (if that would
      * empty the set, the plausible set is kept). Set-aside cycles are counted
      * in [SmartCycleResult.excludedCount] so the UI can explain and widen.
      */
     fun smartCycle(history: List<Int>, fallback: Int = 28): SmartCycleResult {
         val recent = history.takeLast(12)
-        val plausible = recent.filter { it in 21..45 }
+        val plausible = recent.filter { it in 15..60 }
         if (plausible.isEmpty()) {
             return SmartCycleResult(
                 lengthDays = fallback.coerceIn(15, 60),
@@ -214,10 +243,41 @@ object CycleMath {
     fun smartCycleLength(history: List<Int>, fallback: Int = 28): Int =
         smartCycle(history, fallback).lengthDays
 
+    /**
+     * Smart period length: mean of the last 12 plausible (2..10d) logged
+     * period lengths, or [fallback] (the manual setting) with no history.
+     * Wired into [predict]/[classifyDay]/[predictFromHistory] — callers pass
+     * logged `periodDays` as historyPeriodLengths.
+     */
     fun smartPeriodLength(history: List<Int>, fallback: Int = 5): Int {
         val plausible = history.filter { it in 2..10 }.takeLast(12)
         if (plausible.isEmpty()) return fallback
         return plausible.average().roundToInt()
+    }
+
+    /**
+     * One-call prediction for the UI: applies smart cycle length AND smart
+     * period length from logged history when [smartCalculate] is on, else the
+     * manual settings. This is the entry point App/coordinator should use so
+     * neither smart calculation can silently go unwired again.
+     */
+    fun predictFromHistory(
+        lastPeriodStart: LocalDate,
+        cycleLengthDays: Int = 28,
+        periodLengthDays: Int = 5,
+        lutealLengthDays: Int = DEFAULT_LUTEAL_DAYS,
+        today: LocalDate = LocalDate.now(),
+        historyLengths: List<Int> = emptyList(),
+        historyPeriodLengths: List<Int> = emptyList(),
+        smartCalculate: Boolean = true,
+    ): CyclePrediction {
+        val effectiveCycle = if (smartCalculate && historyLengths.isNotEmpty())
+            smartCycleLength(historyLengths, cycleLengthDays) else cycleLengthDays
+        return predict(
+            lastPeriodStart, effectiveCycle, periodLengthDays, lutealLengthDays,
+            today, historyLengths, historyPeriodLengths,
+            useSmartPeriodLength = smartCalculate,
+        )
     }
 
     /**
@@ -233,9 +293,13 @@ object CycleMath {
         cycleLengthDays: Int = 28,
         periodLengthDays: Int = 5,
         lutealLengthDays: Int = DEFAULT_LUTEAL_DAYS,
+        historyPeriodLengths: List<Int> = emptyList(),
+        useSmartPeriodLength: Boolean = true,
     ): CyclePhase? {
         val cycleLength = cycleLengthDays.coerceIn(15, 60)
-        val periodLength = periodLengthDays.coerceIn(1, 15)
+        val periodLength = (if (useSmartPeriodLength && historyPeriodLengths.isNotEmpty())
+            smartPeriodLength(historyPeriodLengths, periodLengthDays) else periodLengthDays)
+            .coerceIn(1, 15)
         val lutealLength = lutealLengthDays.coerceIn(7, 21)
         // Find the cycle start at or before [day] (predicted starts included).
         var start = lastPeriodStart
@@ -336,6 +400,35 @@ object BmiMath {
         BmiCategory.OBESE -> 5.0..9.0
     }
 
+    /**
+     * Assess from real inputs only. Returns null — the needs-input state —
+     * when height or pre-pregnancy weight is missing/invalid, so the UI asks
+     * instead of showing a band derived from defaults. [currentWeightKg] and
+     * [gestationalWeek] are optional extras; invalid ones are dropped, not
+     * fatal. Generic population bands, not medical advice for an individual.
+     */
+    fun assess(
+        heightCm: Double?,
+        prePregnancyWeightKg: Double?,
+        currentWeightKg: Double? = null,
+        gestationalWeek: Int? = null,
+    ): BmiAssessment? {
+        if (!BodyMath.validHeightCm(heightCm) ||
+            !BodyMath.validWeightKg(prePregnancyWeightKg)) return null
+        val value = bmi(prePregnancyWeightKg!!, heightCm!!)
+        return BmiAssessment(
+            bmi = value,
+            category = category(value),
+            totalGainBandKg = totalGainBandKg(value),
+            expectedGainBandAtWeekKg = gestationalWeek
+                ?.takeIf { it in 0..42 }
+                ?.let { expectedGainBandAtWeekKg(value, it) },
+            gainKg = currentWeightKg
+                ?.takeIf { BodyMath.validWeightKg(it) }
+                ?.let { it - prePregnancyWeightKg },
+        )
+    }
+
     /** Expected gain band at a given gestational week: ~1.5kg in trimester 1, then linear. */
     fun expectedGainBandAtWeekKg(bmi: Double, week: Int): ClosedFloatingPointRange<Double> {
         val total = totalGainBandKg(bmi)
@@ -345,3 +438,114 @@ object BmiMath {
         return (total.start * f)..(total.endInclusive * f)
     }
 }
+
+// ---- Period history backfill/edit validation (Wave A) ----
+
+/** One logged period span, inclusive of both ends. */
+data class PeriodSpan(val start: LocalDate, val endInclusive: LocalDate) {
+    val periodDays: Int get() = (ChronoUnit.DAYS.between(start, endInclusive) + 1).toInt()
+    fun overlaps(other: PeriodSpan): Boolean =
+        !start.isAfter(other.endInclusive) && !other.start.isAfter(endInclusive)
+}
+
+enum class PeriodEditError {
+    FUTURE_START, FUTURE_END, END_BEFORE_START, TOO_LONG, OVERLAP, NOT_FOUND, INVALID_FLOW,
+}
+
+object PeriodHistoryMath {
+    const val MAX_PERIOD_DAYS = 15
+    val FLOWS = setOf("spotting", "light", "medium", "heavy")
+
+    /**
+     * Validate an add/edit of a past period. Pure and total: returns the
+     * first problem, or null when the span may be written. [existing] are the
+     * other logged spans; pass [excludeStart] when editing so a period never
+     * "overlaps itself". Future starts/ends are rejected — a period that has
+     * not happened yet is a prediction, not a record. (Logging today's start
+     * with the usual length stays on the logPeriodStart path, which may span
+     * into the coming days; backfill/edit is for history.)
+     */
+    fun validate(
+        start: LocalDate,
+        endInclusive: LocalDate,
+        today: LocalDate,
+        existing: List<PeriodSpan>,
+        excludeStart: LocalDate? = null,
+        flow: String? = null,
+    ): PeriodEditError? {
+        if (flow != null && flow !in FLOWS) return PeriodEditError.INVALID_FLOW
+        if (start.isAfter(today)) return PeriodEditError.FUTURE_START
+        if (endInclusive.isBefore(start)) return PeriodEditError.END_BEFORE_START
+        if (endInclusive.isAfter(today)) return PeriodEditError.FUTURE_END
+        val span = PeriodSpan(start, endInclusive)
+        if (span.periodDays > MAX_PERIOD_DAYS) return PeriodEditError.TOO_LONG
+        val clash = existing.any { it.start != excludeStart && it.overlaps(span) }
+        return if (clash) PeriodEditError.OVERLAP else null
+    }
+}
+
+// ---- Body measurements: validation, units, honest BMI (Wave A) ----
+
+/**
+ * Canonical storage is metric (cm/kg). Validation ranges are deliberately
+ * broad — they reject typos and unit mix-ups, not bodies. A value outside
+ * them is treated as "not entered", never silently replaced by a default:
+ * a confident BMI/gain band computed from 165cm/60kg placeholders is worse
+ * than no band (audit gap #7).
+ */
+object BodyMath {
+    const val MIN_HEIGHT_CM = 80.0
+    const val MAX_HEIGHT_CM = 250.0
+    const val MIN_WEIGHT_KG = 20.0
+    const val MAX_WEIGHT_KG = 350.0
+    const val LB_PER_KG = 2.2046226218
+    const val CM_PER_INCH = 2.54
+
+    fun validHeightCm(heightCm: Double?): Boolean =
+        heightCm != null && heightCm.isFinite() && heightCm in MIN_HEIGHT_CM..MAX_HEIGHT_CM
+
+    fun validWeightKg(weightKg: Double?): Boolean =
+        weightKg != null && weightKg.isFinite() && weightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG
+
+    fun kgToLb(kg: Double): Double = kg * LB_PER_KG
+    fun lbToKg(lb: Double): Double = lb / LB_PER_KG
+    fun cmToInches(cm: Double): Double = cm / CM_PER_INCH
+    fun inchesToCm(inches: Double): Double = inches * CM_PER_INCH
+
+    /** Display only; storage stays kg. */
+    fun formatWeight(weightKg: Double, metric: Boolean): String =
+        if (metric) "%.1f kg".format(weightKg) else "%.1f lb".format(kgToLb(weightKg))
+
+    /** Display only; storage stays cm. Imperial shows feet/inches. */
+    fun formatHeight(heightCm: Double, metric: Boolean): String {
+        if (metric) return "%.0f cm".format(heightCm)
+        val totalInches = cmToInches(heightCm)
+        val feet = (totalInches / 12).toInt()
+        val inches = totalInches - feet * 12
+        return "%d′%.0f″".format(feet, inches)
+    }
+
+    /** Parse a user-entered weight in the displayed unit into canonical kg, or null. */
+    fun parseWeightToKg(text: String, metric: Boolean): Double? {
+        val v = text.trim().toDoubleOrNull() ?: return null
+        val kg = if (metric) v else lbToKg(v)
+        return kg.takeIf { validWeightKg(it) }
+    }
+
+    /** Parse a user-entered height (cm, or total inches when imperial) into cm, or null. */
+    fun parseHeightToCm(text: String, metric: Boolean): Double? {
+        val v = text.trim().toDoubleOrNull() ?: return null
+        val cm = if (metric) v else inchesToCm(v)
+        return cm.takeIf { validHeightCm(it) }
+    }
+}
+
+/** BMI + gain bands computed only from real, entered inputs. */
+data class BmiAssessment(
+    val bmi: Double,
+    val category: BmiCategory,
+    val totalGainBandKg: ClosedFloatingPointRange<Double>,
+    val expectedGainBandAtWeekKg: ClosedFloatingPointRange<Double>?,
+    /** current - pre-pregnancy, when a current weight was supplied. */
+    val gainKg: Double?,
+)

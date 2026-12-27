@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -64,6 +66,7 @@ import app.cycleoffline.health.CyclePhase
 import app.cycleoffline.health.CyclePrediction
 import app.cycleoffline.health.GestationalAge
 import app.cycleoffline.health.PredictionConfidence
+import app.cycleoffline.reminders.ReminderPreferences
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -99,10 +102,14 @@ fun HomeScreen(
     onBabyMom: () -> Unit,
     onPregnancyEnded: () -> Unit,
     onPositiveTest: () -> Unit,
+    onDueDateChange: (LocalDate) -> Unit = {},
+    exploreMode: Boolean = false,
 ) {
     val today = LocalDate.now()
     val scope = rememberCoroutineScope()
-    val periodLogs by repo.periodLogs.collectAsState(initial = emptyList())
+    val realPeriodLogs by repo.periodLogs.collectAsState(initial = emptyList())
+    val demoPeriodLogs by repo.periodLogsIncludingDemo.collectAsState(initial = emptyList())
+    val periodLogs = if (exploreMode) demoPeriodLogs else realPeriodLogs
     val todayFlow = periodLogs.firstOrNull { it.dateEpochDay == today.toEpochDay() }?.flow
 
     var periodUndo by remember { mutableStateOf<PeriodStartUndo?>(null) }
@@ -155,7 +162,7 @@ fun HomeScreen(
                         Modifier.matchParentSize(),
                         artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
                     )
-                    PregnancySummaryCard(gestational, dueDate, onBabyMom)
+                    PregnancySummaryCard(gestational, dueDate, onBabyMom, onDueDateChange)
                 }
                 Spacer(Modifier.height(16.dp))
                 PrimaryLogRow(
@@ -791,34 +798,74 @@ private fun TwoWeekWaitCard(prediction: CyclePrediction) {
 }
 
 @Composable
-private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate?, onBabyMom: () -> Unit) {
+private fun PregnancySummaryCard(
+    gestational: GestationalAge,
+    dueDate: LocalDate?,
+    onBabyMom: () -> Unit,
+    onDueDateChange: (LocalDate) -> Unit = {},
+) {
     // Text sits directly on the scrimmed hero art — no opaque card competing
-    // with the one bright element (unslop v0.4.6). Whole panel is the target.
-    Column(
-        Modifier.fillMaxWidth()
-            .clickable(onClick = onBabyMom)
-            .padding(Space.Card)
-            .semantics(mergeDescendants = true) {
-                contentDescription =
-                    "Week ${gestational.weeks}, ${gestational.daysUntilDue} days to go. Open baby and you"
-                role = Role.Button
-            },
-    ) {
-        Eyebrow("Baby and you")
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            buildString {
-                append("${gestational.daysUntilDue} days to go")
-                if (dueDate != null) append(" · due around ${dueDate.format(dateFmt)}")
-                append(". A steady day is a good day.")
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyLarge,
+    // with the one bright element (unslop v0.4.6). The summary block is the
+    // Baby-and-you target; the due-date action sits below it, unmerged, so
+    // TalkBack sees two distinct actions.
+    var showDuePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appointment = remember(dueDate) {
+        ReminderPreferences.read(context).appointment
+    }
+    Column(Modifier.fillMaxWidth().padding(Space.Card)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onBabyMom)
+                .semantics(mergeDescendants = true) {
+                    contentDescription =
+                        "Week ${gestational.weeks}, ${gestational.daysUntilDue} days to go. Open baby and you"
+                    role = Role.Button
+                },
+        ) {
+            Eyebrow("Baby and you")
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
+                style = MaterialTheme.typography.headlineMedium.tabular(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                buildString {
+                    append("${gestational.daysUntilDue} days to go")
+                    if (dueDate != null)
+                        append(" · estimated due date ${dueDate.format(dateFmt)}")
+                    append(". A steady day is a good day.")
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+            )
+            if (appointment != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Appointment ${appointment.toLocalDate().format(dateFmt)} at " +
+                        "%02d:%02d".format(appointment.hour, appointment.minute),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
+        }
+        TextButton(
+            onClick = { showDuePicker = true },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(
+                "Change estimated due date",
+                color = Brand.RoseSoft,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+    if (showDuePicker) {
+        DueDatePickerDialog(
+            initialDue = dueDate,
+            onDismiss = { showDuePicker = false },
+            onPick = { due -> showDuePicker = false; onDueDateChange(due) },
         )
     }
 }
