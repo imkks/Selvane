@@ -1,0 +1,6 @@
+{
+  "properNouns": ["Selvane"],
+  "allow": {
+    "type-scale": ["**/ui/Theme.kt"]
+  }
+}

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -98,15 +99,17 @@ fun ConsultScreen(
                 topics.forEach { t ->
                     val sel = topic == t
                     Box(
-                        Modifier.clip(Radius.Pill)
+                        Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
                             .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
                             .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
                             .clickable { topic = t }
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            t, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                            color = if (sel) Brand.PlumInk else MaterialTheme.colorScheme.onSurface,
+                            t, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium,
+                            // Selected sits on PlumDeep: RoseSoft, not PlumInk (was dark-on-dark).
+                            color = if (sel) Brand.RoseSoft else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -139,8 +142,7 @@ fun ConsultScreen(
                             Eyebrow(qa.topic)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                qa.question, fontFamily = SelvaneFonts.DisplaySerif,
-                                fontSize = 21.sp, lineHeight = 28.sp,
+                                qa.question, style = MaterialTheme.typography.titleLarge,
                             )
                         }
                         Spacer(Modifier.size(12.dp))
@@ -201,8 +203,7 @@ private fun ConsultAnswer(qa: ConsultQa, onBack: () -> Unit) {
             Eyebrow(qa.topic)
             Spacer(Modifier.height(12.dp))
             Text(
-                qa.question, fontFamily = SelvaneFonts.DisplaySerif,
-                style = MaterialTheme.typography.headlineMedium,
+                qa.question,                style = MaterialTheme.typography.headlineMedium,
             )
             Spacer(Modifier.height(16.dp))
             Text(qa.answer, style = MaterialTheme.typography.bodyLarge)

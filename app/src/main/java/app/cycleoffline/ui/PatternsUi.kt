@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -92,7 +93,7 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
             .clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
             .clickable { expanded = !expanded }
-            .padding(24.dp),
+            .padding(Space.Card),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -709,7 +710,7 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
         options.forEach { option ->
             val isSelected = option in selected
             Box(
-                Modifier.clip(Radius.Pill)
+                Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
                     .background(if (isSelected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
                     .border(
                         1.dp,
@@ -717,11 +718,12 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
                         Radius.Pill,
                     )
                     .clickable { onTap(option) }
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .semantics {
                         contentDescription =
                             "$option${if (isSelected) ", selected" else ""}"
                     },
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     option,
@@ -748,7 +750,7 @@ private fun RitualStepper(
         Modifier.fillMaxWidth()
             .clip(Radius.Card)
             .background(Brand.PlumDeep.copy(alpha = 0.55f))
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

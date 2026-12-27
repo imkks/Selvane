@@ -234,44 +234,47 @@ private val LightScheme = lightColorScheme(
 )
 
 /**
- * Seven-step type scale, re-tuned for the platform serif (unslop v0.4.6):
- * 48 / 36 / 28 / 21 / 16 / 14 / 12. System serifs run heavier and wider
- * than Fraunces did, so display steps down (56→48, 40→36) and hierarchy
- * comes from size + colour, weights capped at SemiBold. Numeral-bearing
- * styles carry tabular figures so dates and countdowns don't jitter.
+ * Type scale (v0.4.7, ai-design-check pass): stepped down one notch from
+ * v0.4.6 at Keshav's direction ("big fonts") — 36 / 30 / 28 / 22 / 18 /
+ * 16 / 14 / 12. Serif carries voice (display/headline/titleLarge), sans
+ * carries data and controls. Line-height ratios: display ~1.17, title
+ * ~1.27, body ~1.45. Every screen takes sizes from here via
+ * MaterialTheme.typography; raw fontSize literals outside this file are
+ * type-scale errors (see ai-design-check.json + DESIGN-CHECK.md).
+ * Numeral-bearing styles carry tabular figures.
  */
 private val AppTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 48.sp, lineHeight = 56.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum",
+        fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum",
     ),
     displayMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
+        fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     displaySmall = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
+        fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
+        fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.25).sp, fontFeatureSettings = "tnum",
     ),
     headlineMedium = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Normal,
-        fontSize = 28.sp, lineHeight = 36.sp, fontFeatureSettings = "tnum",
+        fontSize = 22.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum",
     ),
     headlineSmall = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium,
-        fontSize = 21.sp, lineHeight = 28.sp,
+        fontSize = 18.sp, lineHeight = 24.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = SelvaneFonts.DisplaySerif, fontWeight = FontWeight.Medium,
-        fontSize = 21.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum",
+        fontSize = 18.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum",
     ),
     titleMedium = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum",
+        fontSize = 16.sp, lineHeight = 22.sp, fontFeatureSettings = "tnum",
     ),
     titleSmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,
@@ -279,7 +282,7 @@ private val AppTypography = Typography(
     ),
     bodyLarge = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
-        fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum",
+        fontSize = 16.sp, lineHeight = 23.sp, fontFeatureSettings = "tnum",
     ),
     bodyMedium = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
@@ -287,7 +290,7 @@ private val AppTypography = Typography(
     ),
     bodySmall = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
-        fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum",
+        fontSize = 12.sp, lineHeight = 17.sp, fontFeatureSettings = "tnum",
     ),
     labelLarge = TextStyle(
         fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.SemiBold,

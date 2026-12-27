@@ -664,7 +664,11 @@ fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(initial, fontFamily = SelvaneFonts.DisplaySerif, fontSize = (size * 0.42f).sp, color = Brand.RoseSoft)
+        Text(
+            initial, color = Brand.RoseSoft, textAlign = TextAlign.Center,
+            style = if (size >= 64) MaterialTheme.typography.displayMedium
+            else MaterialTheme.typography.titleLarge,
+        )
     }
 }
 
@@ -695,7 +699,7 @@ fun SelvaneHeader(
     }
     val wordmark: @Composable () -> Unit = {
         Text(
-            Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 28.sp,
+            Brand.AppName, style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
@@ -726,7 +730,7 @@ fun SelvaneHeader(
                         role = Role.Button
                     }
                     .heightIn(min = 48.dp)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -740,8 +744,7 @@ fun SelvaneHeader(
                 )
                 Text(
                     modePillLabel(settings.mode), color = Brand.RoseSoft,
-                    fontWeight = FontWeight.Medium, fontSize = 16.sp,
-                    fontFamily = SelvaneFonts.UiSans,
+                    fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
                 )
                 Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
             }
@@ -774,7 +777,7 @@ fun modeLongLabel(mode: Mode): String = when (mode) {
 fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val haptic = rememberHapticTick()
     Box(
-        modifier.fillMaxWidth().height(64.dp)
+        modifier.fillMaxWidth().height(56.dp)
             .clip(Radius.Pill)
             .background(if (enabled) Brand.Cta else Brand.Cta.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { haptic(); onClick() }
@@ -786,9 +789,8 @@ fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = Brand.OnCta, fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold, fontFamily = SelvaneFonts.UiSans,
-        )
+            text, color = Brand.OnCta, style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,        )
     }
 }
 
@@ -805,7 +807,7 @@ fun SearchPill(
         modifier.fillMaxWidth().clip(Radius.Control)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Control)
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(SelvaneIcons.Search, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize))
@@ -814,23 +816,23 @@ fun SearchPill(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp,
-                fontFamily = SelvaneFonts.UiSans,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Brand.Cta),
             modifier = Modifier.weight(1f)
                 .heightIn(min = 48.dp)
-                .padding(vertical = 16.dp)
+                .padding(vertical = 12.dp)
                 .semantics { contentDescription = placeholder },
             decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) {
                     Text(
-                        placeholder, color = Brand.MutedPlum, fontSize = 16.sp,
-                        fontFamily = SelvaneFonts.UiSans,
+                        placeholder, color = Brand.MutedPlum, style = MaterialTheme.typography.bodyLarge,
                     )
                 }
                 inner()
+                }
             },
         )
         if (value.isNotEmpty()) {
@@ -858,7 +860,6 @@ fun Eyebrow(text: String, color: Color = Brand.RoseGold) {
         Text(
             text,
             color = color,
-            fontFamily = SelvaneFonts.UiSans,
             style = MaterialTheme.typography.labelLarge,
         )
     }
@@ -912,9 +913,8 @@ fun SelvaneChip(
         }
         Text(
             label,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
-            fontFamily = SelvaneFonts.UiSans,
             color = if (selected) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -958,7 +958,7 @@ fun StepperRow(
     Row(
         Modifier.fillMaxWidth().clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -968,8 +968,7 @@ fun StepperRow(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                valueText, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                fontFamily = SelvaneFonts.UiSans,
+                valueText, fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.bodyLarge.tabular(),
             )
         }
@@ -999,7 +998,7 @@ private fun StepperDisc(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            glyph, fontSize = 21.sp,
+            glyph, style = MaterialTheme.typography.titleLarge,
             color = if (enabled) Brand.RoseSoft else Brand.MutedPlum,
         )
     }
@@ -1032,7 +1031,7 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
         MoonDots()
         Spacer(Modifier.height(16.dp))
         Text(
-            title, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 21.sp,
+            title, style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
@@ -1149,19 +1148,18 @@ fun SettingsRow(
                     Modifier
                 },
             )
-            .padding(vertical = 16.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label, Modifier.weight(1f), fontSize = 16.sp,
-            fontFamily = SelvaneFonts.UiSans,
+            label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = labelColor ?: MaterialTheme.colorScheme.onSurface,
         )
         if (value != null) {
             Text(
-                value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
-                fontFamily = SelvaneFonts.UiSans,
+                value, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium.tabular(),
+                textAlign = TextAlign.End,
             )
             Spacer(Modifier.size(8.dp))
         }

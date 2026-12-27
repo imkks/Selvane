@@ -211,7 +211,7 @@ object RemotePackStore {
     val defaultSoundscapes: List<RemoteSoundscape> = listOf(
         RemoteSoundscape(
             id = "rain",
-            title = "Gentle Rain",
+            title = "Gentle rain",
             subtitle = "Steady rain on a quiet roof",
             category = "Nature",
             loop = true,
@@ -233,7 +233,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "fire",
-            title = "Warm Hearth",
+            title = "Warm hearth",
             subtitle = "Crackling embers for slow evenings",
             category = "Cozy",
             loop = true,
@@ -244,7 +244,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "wind",
-            title = "Night Wind",
+            title = "Night wind",
             subtitle = "Low evening breeze through leaves",
             category = "Nature",
             loop = true,
@@ -255,7 +255,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "birds",
-            title = "Morning Garden",
+            title = "Morning garden",
             subtitle = "Gentle birdsong at dawn",
             category = "Nature",
             loop = true,
@@ -266,7 +266,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "calm_horizon",
-            title = "Calm Horizon",
+            title = "Calm horizon",
             subtitle = "Slow ambient melody for winding down",
             category = "Music",
             loop = true,
@@ -277,7 +277,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "evening_drift",
-            title = "Evening Drift",
+            title = "Evening drift",
             subtitle = "Soft instrumental rest loop",
             category = "Music",
             loop = true,

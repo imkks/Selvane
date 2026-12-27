@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -48,7 +47,6 @@ import app.cycleoffline.ui.AppRoot
 import app.cycleoffline.ui.AppTheme
 import app.cycleoffline.ui.Brand
 import app.cycleoffline.ui.Mode
-import app.cycleoffline.ui.SelvaneFonts
 import app.cycleoffline.ui.Settings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -232,13 +230,13 @@ internal fun biometricReady(context: Context): Boolean = runCatching {
 @Composable
 private fun BrandedLoadingScreen() {
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(24.dp))
         CircularProgressIndicator(color = Brand.RoseGold)
         Spacer(Modifier.height(16.dp))
@@ -252,13 +250,13 @@ private fun BrandedLoadingScreen() {
 @Composable
 private fun StartupErrorScreen(onRetry: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(16.dp))
         Text(
             "Selvane couldn't open your record just now. " +
@@ -343,13 +341,13 @@ private fun PinLockScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 40.sp)
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(8.dp))
         Text(
             "Enter your PIN to continue.",

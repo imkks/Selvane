@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -282,17 +284,18 @@ fun HomeScreen(
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp),
                         horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LegendDot(Brand.RoseGold, "Period")
-                        Spacer(Modifier.size(20.dp))
+                        Spacer(Modifier.size(16.dp))
                         LegendDot(Brand.Violet, "Fertile window")
-                        Spacer(Modifier.size(20.dp))
+                        Spacer(Modifier.size(16.dp))
                         LegendDot(Brand.Apricot, if (prediction.isLate) "Late" else "Today")
                     }
                         }
                     }
                     Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         InfoCard(
                             title = if (prediction.isDueOrLate) "Period expected" else "Next period",
                             value = rangeLabel(prediction),
@@ -794,7 +797,7 @@ private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate
     Column(
         Modifier.fillMaxWidth()
             .clickable(onClick = onBabyMom)
-            .padding(24.dp)
+            .padding(Space.Card)
             .semantics(mergeDescendants = true) {
                 contentDescription =
                     "Week ${gestational.weeks}, ${gestational.daysUntilDue} days to go. Open baby and you"
@@ -855,11 +858,11 @@ private fun InfoCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(Space.Card)) {
+        Column(Modifier.fillMaxHeight().padding(Space.Card)) {
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(Space.Xs))
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+            Text(value, style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 2)
             Spacer(Modifier.height(8.dp))
             Text(sub, color = subColor, style = MaterialTheme.typography.bodyMedium)
         }
@@ -1069,7 +1072,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(264.dp).semantics { contentDescription = description },
+            Modifier.size(248.dp).semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -1124,7 +1127,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 36.dp),
+                modifier = Modifier.padding(horizontal = 40.dp),
             ) {
                 Text(
                     when {

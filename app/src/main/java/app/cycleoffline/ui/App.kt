@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -246,7 +247,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                         selected = tab == t,
                         onClick = { tab = t },
                         icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(SelvaneIcons.IconSize)) },
-                        label = { Text(label) },
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Brand.RoseGold,
                             selectedTextColor = Brand.RoseGold,
@@ -728,7 +729,7 @@ private fun NextChoice(title: String, sub: String, selected: Boolean, onClick: (
                 Radius.Card,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -857,7 +858,7 @@ private fun TrustRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text
     Row(
         Modifier.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(icon, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize))
         Text(text, style = MaterialTheme.typography.bodyLarge)
@@ -876,7 +877,7 @@ private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () 
                 Radius.Card,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = Space.Xl, vertical = Space.Lg),
+            .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -1000,10 +1001,10 @@ private fun CalendarScreen(
                     listOf("M", "T", "W", "T", "F", "S", "S").forEach {
                         Text(it, Modifier.weight(1f), textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium)
+                            style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 val first = month.atDay(1)
                 val lead = first.dayOfWeek.value - 1 // Monday-first, real maths
                 val days = month.lengthOfMonth()
@@ -1037,34 +1038,42 @@ private fun CalendarScreen(
                 Spacer(Modifier.height(20.dp))
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LegendItem { Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold)) }
-                    Text("Logged", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LegendItem {
-                        Canvas(Modifier.size(16.dp)) {
-                            drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LegendItem { Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold)) }
+                        Text("Logged", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LegendItem {
+                            Canvas(Modifier.size(16.dp)) {
+                                drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                            }
                         }
+                        Text("Expected", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Expected", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LegendItem {
-                        Canvas(Modifier.size(16.dp)) {
-                            drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LegendItem {
+                            Canvas(Modifier.size(16.dp)) {
+                                drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                            }
                         }
+                        Text("Fertile", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Fertile", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LegendItem {
-                        Box(Modifier.size(16.dp).clip(CircleShape)
-                            .border(2.dp, Brand.Apricot, CircleShape))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LegendItem {
+                            Box(Modifier.size(16.dp).clip(CircleShape)
+                                .border(2.dp, Brand.Apricot, CircleShape))
+                        }
+                        Text("Today", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Today", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -1203,12 +1212,13 @@ private fun LegendItem(content: @Composable () -> Unit) {
 @Composable
 private fun SmallChip(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.clip(Radius.Pill)
+        Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
             .background(Brand.PlumDeep)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -1223,7 +1233,7 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val predictedPeriod = phase == CyclePhase.PERIOD && !isActualPeriod
-    Box(Modifier.size(44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         when {
             isActualPeriod -> Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Brand.RoseGold)
@@ -1454,13 +1464,14 @@ private fun SymptomSheet(
                     categories.forEach { c ->
                         val sel = category == c
                         Box(
-                            Modifier.clip(Radius.Pill)
+                            Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
                                 .background(if (sel) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
                             .border(1.dp, if (sel) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
                                 .clickable { category = c }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(c, style = MaterialTheme.typography.bodyLarge,
+                            Text(c, style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface)
                         }

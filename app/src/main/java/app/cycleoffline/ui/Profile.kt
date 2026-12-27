@@ -245,16 +245,16 @@ fun ProfileScreen(
                 ) {
                     Column(Modifier.padding(Space.Card)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AvatarDisc(settings.userName, size = 76)
-                            Spacer(Modifier.size(20.dp))
+                            AvatarDisc(settings.userName, size = 64)
+                            Spacer(Modifier.size(16.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     settings.userName.ifBlank { "Your name" },
-                                    fontFamily = SelvaneFonts.DisplaySerif, fontSize = 28.sp,
+                                    style = MaterialTheme.typography.headlineMedium,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(modeLongLabel(settings.mode),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                             }
                                                     }
                         Spacer(Modifier.height(20.dp))
@@ -272,11 +272,11 @@ fun ProfileScreen(
                                     else -> "$recordCount records · kept on this phone"
                                 },
                                 color = Brand.Apricot,
-                                fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("Tap to edit your name — it never leaves this phone.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -284,7 +284,7 @@ fun ProfileScreen(
             // Cycle & preferences
             PlumCard {
                 Text("Cycle & preferences",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 SettingsRow("Tracking mode", modePillLabel(settings.mode)) { toggleRow("mode") }
                 if (expandedRow == "mode") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -417,7 +417,7 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.padding(Space.Card)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Privacy centre", fontFamily = SelvaneFonts.DisplaySerif, fontSize = 28.sp,
+                        Text("Privacy centre", style = MaterialTheme.typography.headlineMedium,
                             modifier = Modifier.weight(1f))
                         Icon(SelvaneIcons.Lock, contentDescription = null,
                             tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
@@ -429,7 +429,7 @@ fun ProfileScreen(
                     val monthName = LocalDate.now().month
                         .getDisplayName(TextStyle.FULL, Locale.getDefault())
                     Text("$monthName, on this phone",
-                        color = Brand.Apricot, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        color = Brand.Apricot, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(12.dp))
                     val dbBytes = remember {
                         runCatching { context.getDatabasePath("cycle-offline.db").length() }
@@ -495,7 +495,7 @@ fun ProfileScreen(
             // Discretion: privacy she can feel, each toggle explained honestly.
             PlumCard {
                 Text("Discretion",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(8.dp))
                 PrivacyToggle(
                     label = "Discreet notifications",
@@ -544,7 +544,7 @@ fun ProfileScreen(
                 ) {
                     Column(Modifier.padding(Space.Card)) {
                         Text("Your garden is growing",
-                            fontFamily = SelvaneFonts.DisplaySerif, fontSize = 21.sp)
+                            style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "$recordCount records, all on this one phone. " +
@@ -594,7 +594,7 @@ fun ProfileScreen(
             Text(
                 "${Brand.AppName} ${app.cycleoffline.BuildConfig.VERSION_NAME} — ${Brand.Tagline}",
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(28.dp))
         }
@@ -889,7 +889,7 @@ private fun VaultRow(label: String, value: String) {
         Icon(SelvaneIcons.CheckCircle, contentDescription = null,
             tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 16.sp)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
         }
@@ -906,7 +906,7 @@ private fun PrivacyToggle(
 ) {
     Column(Modifier.padding(vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), fontSize = 16.sp)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
         }
         Spacer(Modifier.height(4.dp))
