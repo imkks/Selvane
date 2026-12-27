@@ -5,8 +5,13 @@ core/*/build/
 local.properties
 *.apk
 
-# Bundled font binaries cannot be pushed; run ./fetch-fonts.sh after checkout
-app/src/main/res/font/*.ttf
-
+# Signing keys never go to GitHub
+*.keystore
+*.jks
 # Staged Cloudflare R2 binary bundle (regenerated via scripts/prepare_resources.py)
 cloudflare-r2/dist/
+
+.kotlin/
+
+# Original art binaries: bundled locally, shipped via selvane-art-pack.zip / R2 (cannot push binaries)
+app/src/main/assets/art/*.webp

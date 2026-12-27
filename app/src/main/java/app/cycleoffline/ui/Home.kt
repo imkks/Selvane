@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,10 +45,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,13 +62,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.cycleoffline.data.Content
+import app.cycleoffline.data.Articles
+import app.cycleoffline.data.ConsultContent
+import app.cycleoffline.data.ConsultGuide
+import app.cycleoffline.data.DailyContent
+import app.cycleoffline.data.Guides
+import app.cycleoffline.data.LongArticle
+import app.cycleoffline.data.PersonalAnswers
+import app.cycleoffline.data.Symptoms67
+import app.cycleoffline.data.insightHints
 import app.cycleoffline.data.PeriodStartUndo
 import app.cycleoffline.data.Repository
 import app.cycleoffline.health.CyclePhase
 import app.cycleoffline.health.CyclePrediction
 import app.cycleoffline.health.GestationalAge
 import app.cycleoffline.health.PredictionConfidence
+import app.cycleoffline.reminders.ReminderPreferences
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -94,10 +113,19 @@ fun HomeScreen(
     onBabyMom: () -> Unit,
     onPregnancyEnded: () -> Unit,
     onPositiveTest: () -> Unit,
+    onDueDateChange: (LocalDate) -> Unit = {},
+    exploreMode: Boolean = false,
+    personalAnswers: PersonalAnswers = PersonalAnswers(),
+    onOpenQuestions: () -> Unit = {},
+    onOpenConsult: () -> Unit = {},
+    onReaderOpenChanged: (Boolean) -> Unit = {},
+    todaySymptoms: String = "",
 ) {
     val today = LocalDate.now()
     val scope = rememberCoroutineScope()
-    val periodLogs by repo.periodLogs.collectAsState(initial = emptyList())
+    val realPeriodLogs by repo.periodLogs.collectAsState(initial = emptyList())
+    val demoPeriodLogs by repo.periodLogsIncludingDemo.collectAsState(initial = emptyList())
+    val periodLogs = if (exploreMode) demoPeriodLogs else realPeriodLogs
     val todayFlow = periodLogs.firstOrNull { it.dateEpochDay == today.toEpochDay() }?.flow
 
     var periodUndo by remember { mutableStateOf<PeriodStartUndo?>(null) }
@@ -111,6 +139,19 @@ fun HomeScreen(
     var lateDismissed by remember(prediction.cycleStart) { mutableStateOf(false) }
     var ttcAckDismissed by remember(prediction.cycleStart) { mutableStateOf(false) }
     var insightExpanded by remember { mutableStateOf(false) }
+    var openArticle by remember { mutableStateOf<LongArticle?>(null) }
+    val homeContext = LocalContext.current
+    var savedArticleIds by remember {
+        mutableStateOf(SavedArticlesPrefs.load(homeContext))
+    }
+    var checklistDismissed by remember {
+        mutableStateOf(
+            runCatching {
+                homeContext.getSharedPreferences("selvane_home", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("checklistDismissed", false)
+            }.getOrDefault(false),
+        )
+    }
 
     val startedToday = hasCycles && prediction.cycleStart == today
     val isPregnancy = settings.mode == Mode.PREGNANCY
@@ -123,35 +164,56 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    // One-pane reading: report reader state so App hides the tab bar;
+    // hoisted list state restores exact scroll position on back.
+    val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(openArticle) { onReaderOpenChanged(openArticle != null) }
+    openArticle?.let { article ->
+        ArticleReader(
+            article = article,
+            related = Articles.related(article),
+            saved = article.id in savedArticleIds,
+            onToggleSaved = {
+                savedArticleIds = if (article.id in savedArticleIds)
+                    savedArticleIds - article.id else savedArticleIds + article.id
+                SavedArticlesPrefs.save(homeContext, savedArticleIds)
+            },
+            onOpenRelated = { openArticle = it },
+            onBack = { openArticle = null },
+        )
+        return
+    }
+
+    LazyColumn(state = homeListState, modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
-            Spacer(Modifier.height(22.dp))
-            val greeting = when (LocalTime.now().hour) {
-                in 5..11 -> "Good morning"
-                in 12..16 -> "Good afternoon"
-                in 17..21 -> "Good evening"
-                else -> "Good night"
-            }
+            Spacer(Modifier.height(24.dp))
             Text(
-                greeting + if (settings.userName.isNotBlank()) ", ${settings.userName}" else "" +
-                    " · " + today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
+                    if (settings.userName.isNotBlank()) " · ${settings.userName}" else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 headlineFor(settings, prediction, gestational, hasCycles),
                 style = MaterialTheme.typography.headlineLarge,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
         }
 
         if (isPregnancy) {
             item {
-                PregnancySummaryCard(gestational, dueDate, onBabyMom)
-                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().clip(Radius.Panel)) {
+                    HeroBackground(
+                        backgroundIdFor(settings.mode, prediction.phase, gestational.trimester),
+                        Modifier.matchParentSize(),
+                        artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
+                    )
+                    PregnancySummaryCard(gestational, dueDate, onBabyMom, onDueDateChange)
+                }
+                Spacer(Modifier.height(16.dp))
                 PrimaryLogRow(
                     showPeriodStart = false,
                     startedToday = false,
@@ -160,18 +222,18 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 QuickLogChips(settings, onLog) { showFlowSheet = true }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BodySaidCard(repo, settings, prediction)
                 Spacer(Modifier.height(12.dp))
                 EveningCheckInCard { showEvening = true }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BabyMomToolsCard(onBabyMom)
             }
         } else {
             item {
                 if (!hasCycles) {
                     EmptyCycleCard()
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
                 // Late / due: the most anxious moment gets a calm card, apricot, never alarm red.
                 if (hasCycles && prediction.isDueOrLate && !lateDismissed && !startedToday) {
@@ -182,7 +244,7 @@ fun HomeScreen(
                         onTookTest = { showTestSheet = true },
                         onNotYet = { lateDismissed = true },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 } else if (hasCycles && prediction.isDueOrLate && lateDismissed && !startedToday) {
                     Text(
                         "No rush. The estimate stays here whenever you're ready.",
@@ -256,7 +318,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BodySaidCard(repo, settings, prediction)
                 Spacer(Modifier.height(12.dp))
                 EveningCheckInCard { showEvening = true }
@@ -265,19 +327,31 @@ fun HomeScreen(
             if (hasCycles) {
                 item {
                     Spacer(Modifier.height(20.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(Radius.Panel)
+                    ) {
+                        HeroBackground(
+                            backgroundIdFor(settings.mode, prediction.phase, gestational.trimester),
+                            Modifier.matchParentSize(),
+                            artId = artIdFor(settings.mode, prediction.phase, gestational.trimester),
+                        )
+                        Column(Modifier.padding(vertical = 16.dp)) {
                     OrbitalRing(settings, prediction)
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
                         horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LegendDot(Brand.RoseGold, "Period")
-                        Spacer(Modifier.size(18.dp))
+                        Spacer(Modifier.size(16.dp))
                         LegendDot(Brand.Violet, "Fertile window")
-                        Spacer(Modifier.size(18.dp))
+                        Spacer(Modifier.size(16.dp))
                         LegendDot(Brand.Apricot, if (prediction.isLate) "Late" else "Today")
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         InfoCard(
                             title = if (prediction.isDueOrLate) "Period expected" else "Next period",
                             value = rangeLabel(prediction),
@@ -293,7 +367,7 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -320,7 +394,7 @@ fun HomeScreen(
             // TTC states: fertile hero / two-week wait.
             if (settings.mode == Mode.TTC && hasCycles) {
                 item {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     when {
                         prediction.phase == CyclePhase.FERTILE ||
                             prediction.phase == CyclePhase.OVULATION ->
@@ -335,31 +409,166 @@ fun HomeScreen(
         }
 
         item {
-            Spacer(Modifier.height(14.dp))
+            // Setup checklist (Wave F): gentle first-week steps, hidden
+            // once done or dismissed (dismissal persisted). Never gating.
+            val reminderState = remember { ReminderPreferences.read(homeContext) }
+            val anyReminderOn = settings.remindPeriod || settings.remindFertile ||
+                settings.remindDaily || reminderState.affirmationEnabled ||
+                reminderState.habitEnabled || reminderState.eveningEnabled ||
+                (isPregnancy && reminderState.weeklyEnabled)
+            val backupDone = remember {
+                runCatching {
+                    homeContext.getSharedPreferences("vault", android.content.Context.MODE_PRIVATE)
+                        .getLong("lastExportEpochDay", -1L) >= 0
+                }.getOrDefault(false)
+            }
+            val checklistItems = listOf(
+                SetupChecklistItem(
+                    "personalize",
+                    stringResource(R.string.home_setup_personalize_title),
+                    stringResource(R.string.home_setup_personalize_body),
+                    done = personalAnswers.settled,
+                ),
+                SetupChecklistItem(
+                    "reminders",
+                    stringResource(R.string.home_setup_reminders_title),
+                    stringResource(R.string.home_setup_reminders_body),
+                    done = anyReminderOn,
+                ),
+                SetupChecklistItem(
+                    "backup",
+                    stringResource(R.string.home_setup_backup_title),
+                    stringResource(R.string.home_setup_backup_body),
+                    done = backupDone,
+                ),
+                SetupChecklistItem(
+                    "lock",
+                    stringResource(R.string.home_setup_lock_title),
+                    stringResource(R.string.home_setup_lock_body),
+                    done = settings.biometricUnlock || settings.discreetMode,
+                ),
+            )
+            if (!checklistDismissed && checklistItems.any { !it.done }) {
+                Spacer(Modifier.height(16.dp))
+                HomeSetupChecklist(
+                    items = checklistItems,
+                    onItemClick = { item ->
+                        when (item.id) {
+                            "personalize" -> onOpenQuestions()
+                            else -> onProfile()
+                        }
+                    },
+                    onDismiss = {
+                        checklistDismissed = true
+                        runCatching {
+                            homeContext.getSharedPreferences(
+                                "selvane_home", android.content.Context.MODE_PRIVATE,
+                            ).edit().putBoolean("checklistDismissed", true).apply()
+                        }
+                    },
+                )
+            }
+
+            // Story / insight rail (Wave F): her answers reflected back,
+            // plus guide cards. Cards navigate by id.
+            val railCards = buildList {
+                insightHints(personalAnswers).take(3).forEachIndexed { i, hint ->
+                    add(RailCard("hint-$i", "Noticing, gently", hint))
+                }
+                Guides.all.take(3).forEach { guide ->
+                    add(RailCard(guide.id, "Guide", guide.title, guide.subtitle))
+                }
+            }
+            if (railCards.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                StoryInsightRail(
+                    title = stringResource(R.string.home_rail_insights_title),
+                    cards = railCards,
+                    onCardClick = { card ->
+                        if (card.id.startsWith("hint-")) onOpenQuestions() else onDiscover()
+                    },
+                )
+            }
+
+            // Symptom-based reading: only when something is logged today.
+            val symptomArticles = remember(todaySymptoms) {
+                todaySymptoms.split(",").map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .flatMap { label ->
+                        Symptoms67.byLabel(label)
+                            ?.let { Articles.forSymptom(it) } ?: emptyList()
+                    }
+                    .distinctBy { it.id }.take(3)
+            }
+            if (symptomArticles.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Eyebrow("Reading for what you logged")
+                symptomArticles.forEach { article ->
+                    ArticleRow(article = article, onClick = { openArticle = article })
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            // Daily note (Wave C): one distinct note per pregnancy day,
+            // phase note per cycle day. Replaces the old generic insight.
+            val dailyNote = if (isPregnancy) {
+                DailyContent.pregnancyDay(
+                    (gestational.weeks * 7 + gestational.days + 1).coerceIn(1, 294),
+                )
+            } else {
+                DailyContent.phaseNote(
+                    (if (settings.mode == Mode.TTC) "ttc_" else "") + prediction.phase.name,
+                    prediction.cycleDay.coerceAtLeast(1),
+                )
+            }
             Card(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = Radius.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(Modifier.padding(22.dp)) {
+                Column(Modifier.padding(Space.Card)) {
                     Text(
-                        "Today's insight · general guidance",
+                        stringResource(R.string.home_daily_note),
                         color = Brand.Apricot,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(insightTitle(prediction.phase), style = MaterialTheme.typography.titleLarge)
+                    Text(dailyNote.title, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        Content.dailyInsight(prediction.phase.name, settings.mode.key),
+                        dailyNote.body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = if (insightExpanded) Int.MAX_VALUE else 2,
+                        maxLines = if (insightExpanded) Int.MAX_VALUE else 3,
                     )
+                    if (insightExpanded) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            dailyNote.tip,
+                            color = Brand.Apricot,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     TextButton(onClick = { insightExpanded = !insightExpanded }) {
                         Text(if (insightExpanded) "Read less" else "Read more")
                     }
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            // Ask Selvane in one tap from Home (Wave E consult library).
+            QuietCard(accent = Brand.RoseGold, onClick = onOpenConsult) {
+                Text(
+                    stringResource(R.string.consult_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${ConsultContent.nodes.size + ConsultGuide.all.size} written answers, " +
+                        "kept on this phone. " + stringResource(R.string.consult_not_ai),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
             }
             Spacer(Modifier.height(12.dp))
             QuietCard(accent = Brand.Violet, onClick = onDiscover) {
@@ -384,7 +593,7 @@ fun HomeScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             PrivacyNote()
             Spacer(Modifier.height(28.dp))
         }
@@ -474,14 +683,6 @@ private fun basisLabel(p: CyclePrediction): String = when {
     }
 }
 
-private fun insightTitle(phase: CyclePhase): String = when (phase) {
-    CyclePhase.PERIOD -> "Rest is productive too"
-    CyclePhase.FOLLICULAR -> "Energy often rises before ovulation"
-    CyclePhase.FERTILE -> "Your fertile window is open"
-    CyclePhase.OVULATION -> "Ovulation is estimated today"
-    CyclePhase.LUTEAL -> "A steadier, inward phase"
-    CyclePhase.LATE -> "Waiting is its own kind of hard"
-}
 
 // ---- Building blocks ----
 
@@ -494,11 +695,12 @@ private fun QuietCard(
     Card(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(22.dp)) { content() }
+        Column(Modifier.padding(Space.Card)) { content() }
     }
 }
 
@@ -513,23 +715,23 @@ private fun PrimaryLogRow(
         if (showPeriodStart) {
             Button(
                 onClick = onPeriodStarted,
-                modifier = Modifier.weight(1.15f).height(58.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1.15f).height(56.dp),
+                shape = Radius.Pill,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (startedToday) Brand.PlumDeep else Brand.RoseGold,
                     contentColor = if (startedToday) Brand.RoseSoft else Brand.PlumInk,
                 ),
             ) {
                 Text(
-                    if (startedToday) "Period started ✓" else "Period started",
+                    "Period started",
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
         OutlinedButton(
             onClick = onLog,
-            modifier = Modifier.weight(1f).height(58.dp),
-            shape = RoundedCornerShape(50),
+            modifier = Modifier.weight(1f).height(56.dp),
+            shape = Radius.Control,
         ) {
             Text("+  Log today", style = MaterialTheme.typography.labelLarge)
         }
@@ -559,8 +761,8 @@ private fun QuickLogChips(settings: Settings, onLog: (String?) -> Unit, onFlow: 
 private fun EveningCheckInCard(onClick: () -> Unit) {
     QuietCard(accent = Brand.Apricot, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("☾", color = Brand.Apricot, style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.size(14.dp))
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.size(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("Evening check-in", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -578,7 +780,7 @@ private fun EveningCheckInCard(onClick: () -> Unit) {
 private fun EmptyCycleCard() {
     QuietCard(accent = Brand.RoseGold) {
         Text("No cycles logged yet", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "When your period starts, tap Period started and Selvane begins " +
                 "learning your rhythm. Until then, dates here are early estimates only.",
@@ -620,11 +822,11 @@ private fun LatePeriodCard(
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onPeriodStarted,
                 modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(50),
+                shape = Radius.Pill,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Brand.RoseGold, contentColor = Brand.PlumInk,
                 ),
@@ -632,7 +834,7 @@ private fun LatePeriodCard(
             OutlinedButton(
                 onClick = onTookTest,
                 modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(50),
+                shape = Radius.Control,
             ) { Text("Took a test", style = MaterialTheme.typography.labelLarge) }
         }
         TextButton(onClick = onNotYet) { Text("Not yet — just waiting") }
@@ -701,14 +903,14 @@ private fun TtcNewCycleCard(onKeepTrying: () -> Unit, onTakeBreak: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
                 onClick = onKeepTrying,
-                modifier = Modifier.weight(1f).height(50.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = Radius.Control,
             ) { Text("Keep trying", style = MaterialTheme.typography.labelLarge) }
-            TextButton(onClick = onTakeBreak, modifier = Modifier.weight(1f).height(50.dp)) {
-                Text("Take a break from TTC")
+            TextButton(onClick = onTakeBreak, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text("Pause trying")
             }
         }
     }
@@ -771,21 +973,74 @@ private fun TwoWeekWaitCard(prediction: CyclePrediction) {
 }
 
 @Composable
-private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate?, onBabyMom: () -> Unit) {
-    QuietCard(accent = Brand.Apricot, onClick = onBabyMom) {
-        Text(
-            "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            buildString {
-                append("${gestational.daysUntilDue} days to go")
-                if (dueDate != null) append(" · due around ${dueDate.format(dateFmt)}")
-                append(". A steady day is a good day.")
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyLarge,
+private fun PregnancySummaryCard(
+    gestational: GestationalAge,
+    dueDate: LocalDate?,
+    onBabyMom: () -> Unit,
+    onDueDateChange: (LocalDate) -> Unit = {},
+) {
+    // Text sits directly on the scrimmed hero art — no opaque card competing
+    // with the one bright element (unslop v0.4.6). The summary block is the
+    // Baby-and-you target; the due-date action sits below it, unmerged, so
+    // TalkBack sees two distinct actions.
+    var showDuePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appointment = remember(dueDate) {
+        ReminderPreferences.read(context).appointment
+    }
+    Column(Modifier.fillMaxWidth().padding(Space.Card)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onBabyMom)
+                .semantics(mergeDescendants = true) {
+                    contentDescription =
+                        "Week ${gestational.weeks}, ${gestational.daysUntilDue} days to go. Open baby and you"
+                    role = Role.Button
+                },
+        ) {
+            Eyebrow("Baby and you")
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Week ${gestational.weeks} · day ${gestational.days + 1} of the week",
+                style = MaterialTheme.typography.headlineMedium.tabular(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                buildString {
+                    append("${gestational.daysUntilDue} days to go")
+                    if (dueDate != null)
+                        append(" · estimated due date ${dueDate.format(dateFmt)}")
+                    append(". A steady day is a good day.")
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+            )
+            if (appointment != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Appointment ${appointment.toLocalDate().format(dateFmt)} at " +
+                        "%02d:%02d".format(appointment.hour, appointment.minute),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
+        }
+        TextButton(
+            onClick = { showDuePicker = true },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(
+                "Change estimated due date",
+                color = Brand.RoseSoft,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+    if (showDuePicker) {
+        DueDatePickerDialog(
+            initialDue = dueDate,
+            onDismiss = { showDuePicker = false },
+            onPick = { due -> showDuePicker = false; onDueDateChange(due) },
         )
     }
 }
@@ -793,8 +1048,8 @@ private fun PregnancySummaryCard(gestational: GestationalAge, dueDate: LocalDate
 @Composable
 private fun BabyMomToolsCard(onBabyMom: () -> Unit) {
     QuietCard(accent = Brand.RoseGold, onClick = onBabyMom) {
-        Text("Baby & Mom", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(6.dp))
+        Text("Baby and you", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
         Text(
             "Kick counter, weight, to-dos, names and letters — all in one place, " +
                 "one tap away in the tab below.",
@@ -807,8 +1062,8 @@ private fun BabyMomToolsCard(onBabyMom: () -> Unit) {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.size(6.dp))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.size(8.dp))
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium)
     }
@@ -821,15 +1076,16 @@ private fun InfoCard(
 ) {
     Card(
         modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = Radius.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.fillMaxHeight().padding(Space.Card)) {
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(14.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.Xs))
+            Text(value, style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 2)
+            Spacer(Modifier.height(8.dp))
             Text(sub, color = subColor, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -847,13 +1103,13 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Text("Why this date?", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 "Most likely ${prediction.mostLikelyNextPeriod.format(dateFmt)}, " +
                     "within ${rangeLabel(prediction)}.",
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 when {
                     prediction.basisCycleCount == 0 ->
@@ -863,7 +1119,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     !settings.smartCalculate ->
                         "Using your set cycle length of ${prediction.cycleLengthUsed} days. " +
                             basisLabel(prediction) +
-                            " Turn on smart-calculate in Profile to let your history set the date."
+                            " Turn on \"learn from my history\" in Profile to let your cycles set the date."
                     else -> basisLabel(prediction) +
                         " The window is your own usual range, not a guess dressed as a date."
                 },
@@ -871,7 +1127,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (prediction.excludedCycleCount > 0) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "${prediction.excludedCycleCount} past " +
                         (if (prediction.excludedCycleCount == 1) "cycle was" else "cycles were") +
@@ -885,9 +1141,9 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Confidence: " + when (prediction.confidence) {
+                "Pattern: " + when (prediction.confidence) {
                     PredictionConfidence.HIGH -> "high — a regular pattern over several cycles."
                     PredictionConfidence.MEDIUM -> "medium — a pattern is forming."
                     PredictionConfidence.LOW -> "low for now — more logged cycles will sharpen it."
@@ -895,7 +1151,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 "All dates are estimates from your logged history on this phone. " +
                     "They are not contraception or medical advice.",
@@ -904,7 +1160,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
             )
             Spacer(Modifier.height(20.dp))
             RosePillButton("Got it", onClick = onDismiss)
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -946,7 +1202,7 @@ private fun FlowSheet(
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { onPick(null) }) { Text("Clear today's flow") }
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -982,7 +1238,7 @@ private fun PregnancyTestSheet(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Text("Took a test", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(guidance, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
             Text(
@@ -990,15 +1246,15 @@ private fun PregnancyTestSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             RosePillButton("It was positive") { onResult("positive") }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { onResult("negative") },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = Radius.Control,
             ) { Text("It was negative", style = MaterialTheme.typography.labelLarge) }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = { onResult("not taken yet") }) {
                     Text("I haven't taken one yet")
@@ -1012,7 +1268,7 @@ private fun PregnancyTestSheet(
 /**
  * Orbital cycle ring: thin track, rose period arc, dashed violet fertile arc
  * (shape-encoded, not colour-only), apricot late arc past the expected start,
- * apricot today moon with glow, moon-phase dots around the orbit.
+ * apricot today moon (signature dot), moon-phase dots around the orbit.
  */
 @Composable
 fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
@@ -1020,7 +1276,8 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     val cycleStart = prediction.cycleStart
     val fertileOffset = ChronoUnit.DAYS.between(cycleStart, prediction.fertileStart).toFloat()
     val fertileSpan = (ChronoUnit.DAYS.between(prediction.fertileStart, prediction.fertileEnd) + 1).toFloat()
-    val todayFrac = (prediction.cycleDay - 1).toFloat() / cycle
+    val todayFracTarget = (prediction.cycleDay - 1).toFloat() / cycle
+    val todayFrac by rememberRingSweep(todayFracTarget)
     val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
     val description = when {
@@ -1037,12 +1294,12 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(262.dp).semantics { contentDescription = description },
+            Modifier.size(248.dp).semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = 2.dp.toPx()
-                val inset = 14.dp.toPx()
+                val inset = 16.dp.toPx()
                 val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                 val topLeft = Offset(inset, inset)
                 drawArc(trackColor, -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
@@ -1050,14 +1307,14 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                 drawArc(
                     Brand.RoseGold, -90f,
                     360f * settings.periodLength.coerceIn(1, 15) / cycle, false,
-                    topLeft, arcSize, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
+                    topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                 )
                 // Fertile arc (violet, dashed — readable without colour)
                 drawArc(
                     Brand.Violet, -90f + 360f * fertileOffset / cycle,
                     360f * fertileSpan / cycle, false, topLeft, arcSize,
                     style = Stroke(
-                        5.dp.toPx(), cap = StrokeCap.Round,
+                        4.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)),
                     ),
                 )
@@ -1066,7 +1323,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     drawArc(
                         Brand.Apricot, -90f,
                         360f * minOf(prediction.daysLate, cycle) / cycle, false,
-                        topLeft, arcSize, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
+                        topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
                 val center = Offset(size.width / 2, size.height / 2)
@@ -1077,23 +1334,22 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                         center.x + (radius * cos(angle)).toFloat(),
                         center.y + (radius * sin(angle)).toFloat(),
                     )
-                    drawCircle(dotColor.copy(alpha = 0.55f), radius = 3.dp.toPx(), center = pos)
+                    drawCircle(dotColor.copy(alpha = 0.55f), radius = 4.dp.toPx(), center = pos)
                 }
                 val angle = Math.toRadians(-90.0 + todayFrac * 360.0)
                 val todayPos = Offset(
                     center.x + (radius * cos(angle)).toFloat(),
                     center.y + (radius * sin(angle)).toFloat(),
                 )
-                drawCircle(Brand.Apricot.copy(alpha = 0.25f), radius = 16.dp.toPx(), center = todayPos)
-                drawCircle(Brand.Apricot, radius = 7.dp.toPx(), center = todayPos)
+                drawCircle(Brand.Apricot, radius = 8.dp.toPx(), center = todayPos)
                 drawCircle(
-                    Brand.PlumInk.copy(alpha = 0.35f), radius = 5.dp.toPx(),
-                    center = todayPos + Offset(3.dp.toPx(), -2.dp.toPx()),
+                    Brand.PlumInk.copy(alpha = 0.35f), radius = 4.dp.toPx(),
+                    center = todayPos + Offset(4.dp.toPx(), -2.dp.toPx()),
                 )
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 36.dp),
+                modifier = Modifier.padding(horizontal = 40.dp),
             ) {
                 Text(
                     when {
@@ -1113,7 +1369,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (prediction.isDueOrLate)
                         "Expected ${prediction.mostLikelyNextPeriod.format(shortFmt)}"

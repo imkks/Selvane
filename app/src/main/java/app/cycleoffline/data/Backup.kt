@@ -20,6 +20,22 @@ import javax.crypto.spec.SecretKeySpec
  * ```
  * Plaintext payload is UTF-8 lines, tab-separated; free-text fields are
  * Base64 so notes/letters survive verbatim. Password never leaves the device.
+ *
+ * Payload v3 (Waves C/D, header SELVANE-DATA-3; v1/v2 payloads still
+ * decode, and a v1/v2 restore keeps the on-phone postpartum/baby record
+ * and wellbeing reminder choices): postpartum_baby codec field +
+ * reminder_plan wellbeing keys.
+ * Payload v2 (Wave A/B, header SELVANE-DATA-2; v1 payloads still decode):
+ * kick end time, letter updated day + local photo path, baby-name
+ * gender/added day, body_profile, and embedded letter photos.
+ *
+ * Letters + photos decision: letter photos are copied into app-private
+ * storage (files/letter_photos, Repository.copyLetterPhoto) and, when the
+ * snapshot is taken with a Context, the photo bytes are embedded base64 in
+ * this encrypted payload (<=10MB per photo) and written back on restore.
+ * The legacy external photoUri is carried as text only — bytes behind an
+ * external URI are not ours to copy silently. Demo/explore rows are never
+ * encoded, even if handed to the codec directly.
  */
 object BackupCrypto {
     const val HEADER = "SELVANE-BACKUP-1"
@@ -106,6 +122,22 @@ data class BackupData(
     val articleState: List<ArticleStateEntity> = emptyList(),
     val babyNameFavorites: List<BabyNameFavoriteEntity> = emptyList(),
     val storiesSaved: List<StorySavedEntity> = emptyList(),
+    val bodyProfile: BodyProfileEntity? = null,
+    val letterPhotos: List<LetterPhotoBackup> = emptyList(),
+    /** Wave D postpartum + baby record (payload v3). Null in older backups:
+     *  restore then keeps whatever postpartum/baby record is on the phone. */
+    val postpartumBaby: PostpartumBabyData? = null,
+    /** Wave C reminder_plan wellbeing keys (affirmation/habit/evening,
+     *  habit label, affirmation seen days + their times), stringified.
+     *  Empty in older backups: restore then keeps current choices. */
+    val reminderPlan: Map<String, String> = emptyMap(),
+)
+
+/** One letter photo embedded in the encrypted backup (base64 bytes). */
+data class LetterPhotoBackup(
+    val letterId: Long,
+    val fileName: String,
+    val base64: String,
 )
 
 object BackupCodec {
@@ -116,26 +148,44 @@ object BackupCodec {
     private fun bool(b: Boolean) = if (b) "1" else "0"
 
     fun encode(data: BackupData): String = buildString {
-        appendLine("SELVANE-DATA-1")
+        appendLine("SELVANE-DATA-3")
+        // Demo/explore rows never enter a backup, even if passed in directly.
         data.settings.forEach { (k, v) -> appendLine("setting\t${enc(k)}\t${enc(v)}") }
-        data.periodLogs.forEach { appendLine("period_log\t${it.dateEpochDay}\t${enc(it.flow)}\t${enc(it.note)}") }
-        data.periodCycles.forEach { appendLine("period_cycle\t${it.id}\t${it.startEpochDay}\t${it.periodDays}\t${it.cycleLengthDays ?: "~"}") }
-        data.symptomLogs.forEach { appendLine("symptom_log\t${it.dateEpochDay}\t${enc(it.symptomsCsv)}\t${enc(it.note)}\t${it.waterGlasses}\t${it.sleepHours ?: "~"}") }
-        data.weightLogs.forEach { appendLine("weight_log\t${it.dateEpochDay}\t${it.weightKg}\t${it.pregnancyWeek ?: "~"}") }
-        data.kickSessions.forEach { appendLine("kick\t${it.id}\t${it.dateEpochDay}\t${it.count}\t${it.startedAtMillis}") }
-        data.letters.forEach { appendLine("letter\t${it.id}\t${enc(it.title)}\t${enc(it.body)}\t${it.createdEpochDay}\t${enc(it.photoUri)}") }
-        data.todos.forEach { appendLine("todo\t${it.id}\t${enc(it.title)}\t${enc(it.category)}\t${bool(it.done)}\t${bool(it.custom)}") }
-        data.habits.forEach { appendLine("habit\t${it.id}\t${enc(it.name)}\t${enc(it.colorHex)}\t${it.reminderMinutes ?: "~"}\t${bool(it.archived)}") }
-        data.habitHistory.forEach { appendLine("habit_history\t${it.id}\t${it.taskId}\t${it.dateEpochDay}\t${bool(it.done)}") }
-        data.affirmationState.forEach { appendLine("affirmation\t${enc(it.affirmationId)}\t${bool(it.liked)}") }
-        data.articleState.forEach { appendLine("article\t${enc(it.articleId)}\t${bool(it.saved)}\t${bool(it.read)}") }
-        data.babyNameFavorites.forEach { appendLine("baby_name\t${enc(it.name)}\t${enc(it.origin)}") }
-        data.storiesSaved.forEach { appendLine("story\t${enc(it.storyId)}\t${it.savedEpochDay}") }
+        data.periodLogs.filterNot { it.isDemo }.forEach { appendLine("period_log\t${it.dateEpochDay}\t${enc(it.flow)}\t${enc(it.note)}") }
+        data.periodCycles.filterNot { it.isDemo }.forEach { appendLine("period_cycle\t${it.id}\t${it.startEpochDay}\t${it.periodDays}\t${it.cycleLengthDays ?: "~"}") }
+        data.symptomLogs.filterNot { it.isDemo }.forEach { appendLine("symptom_log\t${it.dateEpochDay}\t${enc(it.symptomsCsv)}\t${enc(it.note)}\t${it.waterGlasses}\t${it.sleepHours ?: "~"}") }
+        data.weightLogs.filterNot { it.isDemo }.forEach { appendLine("weight_log\t${it.dateEpochDay}\t${it.weightKg}\t${it.pregnancyWeek ?: "~"}") }
+        data.kickSessions.filterNot { it.isDemo }.forEach { appendLine("kick\t${it.id}\t${it.dateEpochDay}\t${it.count}\t${it.startedAtMillis}\t${it.endedAtMillis ?: "~"}") }
+        data.letters.filterNot { it.isDemo }.forEach { appendLine("letter\t${it.id}\t${enc(it.title)}\t${enc(it.body)}\t${it.createdEpochDay}\t${enc(it.photoUri)}\t${it.updatedEpochDay ?: "~"}\t${enc(it.photoLocalPath)}") }
+        data.todos.filterNot { it.isDemo }.forEach { appendLine("todo\t${it.id}\t${enc(it.title)}\t${enc(it.category)}\t${bool(it.done)}\t${bool(it.custom)}") }
+        data.habits.filterNot { it.isDemo }.forEach { appendLine("habit\t${it.id}\t${enc(it.name)}\t${enc(it.colorHex)}\t${it.reminderMinutes ?: "~"}\t${bool(it.archived)}") }
+        data.habitHistory.filterNot { it.isDemo }.forEach { appendLine("habit_history\t${it.id}\t${it.taskId}\t${it.dateEpochDay}\t${bool(it.done)}") }
+        data.affirmationState.filterNot { it.isDemo }.forEach { appendLine("affirmation\t${enc(it.affirmationId)}\t${bool(it.liked)}") }
+        data.articleState.filterNot { it.isDemo }.forEach { appendLine("article\t${enc(it.articleId)}\t${bool(it.saved)}\t${bool(it.read)}") }
+        data.babyNameFavorites.filterNot { it.isDemo }.forEach { appendLine("baby_name\t${enc(it.name)}\t${enc(it.origin)}\t${enc(it.gender)}\t${it.addedEpochDay ?: "~"}") }
+        data.storiesSaved.filterNot { it.isDemo }.forEach { appendLine("story\t${enc(it.storyId)}\t${it.savedEpochDay}") }
+        data.bodyProfile?.let {
+            appendLine("body_profile\t${it.heightCm ?: "~"}\t${it.prePregnancyWeightKg ?: "~"}\t${it.updatedAtMillis}")
+        }
+        // Only photos belonging to letters actually in this backup.
+        val letterIds = data.letters.filterNot { it.isDemo }.map { it.id }.toSet()
+        data.letterPhotos.filter { it.letterId in letterIds }.forEach {
+            appendLine("letter_photo\t${it.letterId}\t${enc(it.fileName)}\t${it.base64}")
+        }
+        // Wave D: the whole postpartum/baby codec as one Base64 field.
+        data.postpartumBaby?.let {
+            appendLine("postpartum_baby\t${enc(PostpartumBabyCodec.serialize(it))}")
+        }
+        data.reminderPlan.forEach { (k, v) ->
+            appendLine("reminder_plan\t${enc(k)}\t${enc(v)}")
+        }
     }
 
     fun decode(payload: String): BackupData {
         val lines = payload.lines().filter { it.isNotBlank() }
-        require(lines.firstOrNull() == "SELVANE-DATA-1") { "Unsupported Selvane backup payload" }
+        require(lines.firstOrNull() in setOf("SELVANE-DATA-1", "SELVANE-DATA-2", "SELVANE-DATA-3")) {
+            "Unsupported Selvane backup payload"
+        }
         val settings = mutableMapOf<String, String>()
         val periodLogs = mutableListOf<PeriodLogEntity>()
         val periodCycles = mutableListOf<PeriodCycleEntity>()
@@ -150,7 +200,13 @@ object BackupCodec {
         val articles = mutableListOf<ArticleStateEntity>()
         val names = mutableListOf<BabyNameFavoriteEntity>()
         val stories = mutableListOf<StorySavedEntity>()
+        var bodyProfile: BodyProfileEntity? = null
+        val letterPhotos = mutableListOf<LetterPhotoBackup>()
+        var postpartumBaby: PostpartumBabyData? = null
+        val reminderPlan = mutableMapOf<String, String>()
         fun optInt(s: String): Int? = if (s == "~") null else s.toInt()
+        fun optLong(s: String): Long? = if (s == "~") null else s.toLong()
+        fun optDouble(s: String): Double? = if (s == "~") null else s.toDouble()
         fun optFloat(s: String): Float? = if (s == "~") null else s.toFloat()
         for (line in lines.drop(1)) {
             val f = line.split("\t")
@@ -160,19 +216,47 @@ object BackupCodec {
                 "period_cycle" -> periodCycles += PeriodCycleEntity(f[1].toLong(), f[2].toLong(), f[3].toInt(), optInt(f[4]))
                 "symptom_log" -> symptomLogs += SymptomLogEntity(f[1].toLong(), dec(f[2])!!, dec(f[3]), f[4].toInt(), optFloat(f[5]))
                 "weight_log" -> weightLogs += WeightLogEntity(f[1].toLong(), f[2].toDouble(), optInt(f[3]))
-                "kick" -> kicks += KickSessionEntity(f[1].toLong(), f[2].toLong(), f[3].toInt(), f[4].toLong())
-                "letter" -> letters += LetterEntity(f[1].toLong(), dec(f[2])!!, dec(f[3])!!, f[4].toLong(), dec(f[5]))
+                // v1 lines simply lack the trailing v2 fields.
+                "kick" -> kicks += KickSessionEntity(
+                    f[1].toLong(), f[2].toLong(), f[3].toInt(), f[4].toLong(),
+                    endedAtMillis = f.getOrNull(5)?.let { optLong(it) },
+                )
+                "letter" -> letters += LetterEntity(
+                    f[1].toLong(), dec(f[2])!!, dec(f[3])!!, f[4].toLong(), dec(f[5]),
+                    updatedEpochDay = f.getOrNull(6)?.let { optLong(it) },
+                    photoLocalPath = f.getOrNull(7)?.let { dec(it) },
+                )
                 "todo" -> todos += MomTodoEntity(f[1].toLong(), dec(f[2])!!, dec(f[3])!!, f[4] == "1", f[5] == "1")
                 "habit" -> habits += HabitTaskEntity(f[1].toLong(), dec(f[2])!!, dec(f[3])!!, optInt(f[4]), f[5] == "1")
                 "habit_history" -> history += TaskHistoryEntity(f[1].toLong(), f[2].toLong(), f[3].toLong(), f[4] == "1")
                 "affirmation" -> affirmations += AffirmationStateEntity(dec(f[1])!!, f[2] == "1")
                 "article" -> articles += ArticleStateEntity(dec(f[1])!!, f[2] == "1", f[3] == "1")
-                "baby_name" -> names += BabyNameFavoriteEntity(dec(f[1])!!, dec(f[2])!!)
+                "baby_name" -> names += BabyNameFavoriteEntity(
+                    dec(f[1])!!, dec(f[2])!!,
+                    gender = f.getOrNull(3)?.let { dec(it) },
+                    addedEpochDay = f.getOrNull(4)?.let { optLong(it) },
+                )
                 "story" -> stories += StorySavedEntity(dec(f[1])!!, f[2].toLong())
+                "body_profile" -> bodyProfile = BodyProfileEntity(
+                    id = 1, heightCm = optDouble(f[1]),
+                    prePregnancyWeightKg = optDouble(f[2]),
+                    updatedAtMillis = f[3].toLong(),
+                )
+                "letter_photo" -> letterPhotos += LetterPhotoBackup(f[1].toLong(), dec(f[2])!!, f[3])
+                "postpartum_baby" -> postpartumBaby =
+                    dec(f[1])?.let { PostpartumBabyCodec.deserialize(it) }
+                "reminder_plan" -> reminderPlan[dec(f[1])!!] = dec(f[2])!!
                 else -> error("Unknown backup record: ${f[0]}")
             }
         }
-        return BackupData(settings, periodLogs, periodCycles, symptomLogs, weightLogs, kicks,
-            letters, todos, habits, history, affirmations, articles, names, stories)
+        return BackupData(
+            settings = settings, periodLogs = periodLogs, periodCycles = periodCycles,
+            symptomLogs = symptomLogs, weightLogs = weightLogs, kickSessions = kicks,
+            letters = letters, todos = todos, habits = habits, habitHistory = history,
+            affirmationState = affirmations, articleState = articles,
+            babyNameFavorites = names, storiesSaved = stories,
+            bodyProfile = bodyProfile, letterPhotos = letterPhotos,
+            postpartumBaby = postpartumBaby, reminderPlan = reminderPlan,
+        )
     }
 }

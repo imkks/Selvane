@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- User health records, predictions and PIN stay 100% on-device.
-         INTERNET is used only when the user opts in to download optional
-         studio soundscapes or content pack updates from our static Cloudflare R2 CDN. -->
+    <!-- Nothing of the user's ever leaves the phone: health records,
+         predictions and PIN stay 100% on-device. INTERNET is inbound only —
+         auto-download (toggle in Profile, default on) of content/media packs
+         from our static Cloudflare R2 CDN via anonymous GETs. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to tell Wi-Fi from metered data for auto-download sizing. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

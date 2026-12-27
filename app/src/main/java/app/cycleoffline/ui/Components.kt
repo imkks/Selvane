@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -43,12 +38,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -95,12 +91,12 @@ import kotlin.math.sin
 // ---------------------------------------------------------------------------
 
 object SelvaneMotion {
-    const val QuickMs = 180
+    const val QuickMs = 160
     const val StandardMs = 320
-    const val GentleMs = 560
+    const val GentleMs = 480
 
     /** Single easing for the whole app: gentle decelerate, no bounce. */
-    val Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
     fun <T> spec(durationMs: Int = StandardMs): TweenSpec<T> =
         tween(durationMillis = durationMs, easing = Easing)
@@ -239,6 +235,8 @@ fun modeAccent(mode: Mode): Color = when (mode) {
     Mode.PERIOD -> Brand.Period
     Mode.TTC -> Brand.Fertile
     Mode.PREGNANCY -> Brand.PregnancyAccent
+    Mode.POSTPARTUM -> Brand.RoseSoft
+    Mode.BABY -> Brand.Success
 }
 
 /**
@@ -276,14 +274,6 @@ fun SaveBloom(
                 radius = maxRadius * (0.35f + 0.65f * p),
                 style = Stroke(width = 2.dp.toPx()),
             )
-            val p2 = ((p - 0.3f) / 0.7f).coerceIn(0f, 1f)
-            if (p2 > 0f) {
-                drawCircle(
-                    color = color.copy(alpha = (1f - p2) * 0.4f),
-                    radius = maxRadius * (0.35f + 0.65f * p2),
-                    style = Stroke(width = 1.5.dp.toPx()),
-                )
-            }
         }
     }
 }
@@ -350,7 +340,7 @@ fun PhaseMarker(
                 drawPath(diamond, color)
             }
             PhaseKind.Ovulation -> {
-                drawCircle(color, radius = r * 0.92f, center = c, style = Stroke(1.5.dp.toPx()))
+                drawCircle(color, radius = r * 0.92f, center = c, style = Stroke(1.4.dp.toPx()))
                 // Four-point star at the centre.
                 val star = Path().apply {
                     val outer = r * 0.62f
@@ -385,7 +375,7 @@ fun PhaseMarker(
                 drawCircle(color, radius = r * 0.30f, center = c)
             }
             PhaseKind.Neutral ->
-                drawCircle(color, radius = r * 0.78f, center = c, style = Stroke(1.5.dp.toPx()))
+                drawCircle(color, radius = r * 0.78f, center = c, style = Stroke(1.4.dp.toPx()))
         }
     }
 }
@@ -455,7 +445,7 @@ fun SelvaneCalendarCell(
     ) {
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
             val canvasSize = this.size
-        val r = canvasSize.minDimension / 2f - 3.dp.toPx()
+        val r = canvasSize.minDimension / 2f - 4.dp.toPx()
             val alpha = if (enabled) 1f else 0.4f
             when (kind) {
                 PhaseKind.Period ->
@@ -507,7 +497,7 @@ fun SelvaneCalendarCell(
                 },
             )
             if (kind == PhaseKind.Fertile || kind == PhaseKind.Ovulation || kind == PhaseKind.Pregnancy) {
-                PhaseMarker(kind, size = 7.dp)
+                PhaseMarker(kind, size = 8.dp)
             }
         }
     }
@@ -551,16 +541,16 @@ fun MoonDots(
         ?: litIndex.coerceIn(0, 4)
     Row(
         modifier.then(semantics),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (i in 0 until 5) {
             val (color, dotSize) = if (litCount != null) {
-                if (i < litCount.coerceIn(0, 5)) Brand.RoseGold to 10.dp
+                if (i < litCount.coerceIn(0, 5)) Brand.RoseGold to 12.dp
                 else Brand.MutedPlum.copy(alpha = 0.35f) to 8.dp
             } else {
                 when (abs(i - effectiveLit)) {
-                    0 -> Brand.RoseGold to 11.dp
+                    0 -> Brand.RoseGold to 12.dp
                     1 -> Brand.RoseGold.copy(alpha = 0.45f) to 8.dp
                     else -> Brand.MutedPlum.copy(alpha = 0.6f) to 8.dp
                 }
@@ -621,8 +611,8 @@ fun NightGarden(
                         (0.04f + 0.52f * seededFraction(i * 2 + 2))
                 }
                 drawCircle(
-                    color = if (i % 3 == 0) Brand.Apricot.copy(alpha = 0.55f) else Brand.Ivory.copy(alpha = 0.35f),
-                    radius = (if (i % 3 == 0) 2.2f else 1.5f).dp.toPx(),
+                    color = if (i % 3 == 0) Brand.Apricot.copy(alpha = 0.4f) else Brand.Ivory.copy(alpha = 0.22f),
+                    radius = (if (i % 3 == 0) 1.6f else 1.2f).dp.toPx(),
                     center = Offset(size.width * fx, size.height * fy),
                 )
             }
@@ -633,35 +623,35 @@ fun NightGarden(
                 val stemTop = size.height * (0.90f - 0.10f * seededFraction(i * 3 + 12))
                 val x = size.width * fx
                 drawLine(
-                    color = Brand.Violet.copy(alpha = 0.40f),
+                    color = Brand.Violet.copy(alpha = 0.28f),
                     start = Offset(x, size.height),
                     end = Offset(x, stemTop),
-                    strokeWidth = 1.5.dp.toPx(),
+                    strokeWidth = 1.4.dp.toPx(),
                 )
                 for (p in 0 until 5) {
                     val a = Math.toRadians(p * 72.0 - 90.0)
                     drawCircle(
-                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.75f) else Brand.RoseSoft.copy(alpha = 0.7f),
+                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.55f) else Brand.RoseSoft.copy(alpha = 0.5f),
                         radius = 4.dp.toPx(),
                         center = Offset(
-                            x + (6.dp.toPx() * cos(a)).toFloat(),
-                            stemTop + (6.dp.toPx() * sin(a)).toFloat(),
+                            x + (8.dp.toPx() * cos(a)).toFloat(),
+                            stemTop + (8.dp.toPx() * sin(a)).toFloat(),
                         ),
                     )
                 }
-                drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 2.5.dp.toPx(), center = Offset(x, stemTop))
+                drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 2.4.dp.toPx(), center = Offset(x, stemTop))
             }
             // Moon, top-right of the orbit. phaseProgress drives illumination:
             // 0 = new (thin crescent), 0.5 = half, 1 = full.
             val moon = Offset(cx + size.width * 0.30f, cy - size.height * 0.30f)
-            drawCircle(Brand.Apricot.copy(alpha = 0.85f), radius = 13.dp.toPx(), center = moon)
+            drawCircle(Brand.Apricot.copy(alpha = 0.85f), radius = 12.dp.toPx(), center = moon)
             val overlayOffset = if (phaseProgress == null) {
-                Offset(6.dp.toPx(), -3.dp.toPx())
+                Offset(8.dp.toPx(), -4.dp.toPx())
             } else {
                 val p = phaseProgress.coerceIn(0f, 1f)
                 Offset((-2f + p * 26f).dp.toPx(), (-3f * (1f - p)).dp.toPx())
             }
-            drawCircle(Brand.PlumInk, radius = 11.dp.toPx(), center = moon + overlayOffset)
+            drawCircle(Brand.PlumInk, radius = 12.dp.toPx(), center = moon + overlayOffset)
         }
         content()
     }
@@ -678,7 +668,11 @@ fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(initial, fontFamily = SelvaneFonts.DisplaySerif, fontSize = (size * 0.42f).sp, color = Brand.RoseSoft)
+        Text(
+            initial, color = Brand.RoseSoft, textAlign = TextAlign.Center,
+            style = if (size >= 64) MaterialTheme.typography.displayMedium
+            else MaterialTheme.typography.titleLarge,
+        )
     }
 }
 
@@ -709,7 +703,7 @@ fun SelvaneHeader(
     }
     val wordmark: @Composable () -> Unit = {
         Text(
-            Brand.AppName, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 27.sp,
+            Brand.AppName, style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
@@ -732,7 +726,7 @@ fun SelvaneHeader(
         }
         Box {
             Row(
-                Modifier.clip(RoundedCornerShape(50))
+                Modifier.clip(Radius.Pill)
                     .background(MaterialTheme.colorScheme.surface)
                     .clickable { haptic(); menu = true }
                     .semantics {
@@ -740,29 +734,51 @@ fun SelvaneHeader(
                         role = Role.Button
                     }
                     .heightIn(min = 48.dp)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PhaseMarker(
                     kind = when (settings.mode) {
                         Mode.PERIOD -> PhaseKind.Period
                         Mode.TTC -> PhaseKind.Fertile
                         Mode.PREGNANCY -> PhaseKind.Pregnancy
+                        Mode.POSTPARTUM -> PhaseKind.Today
+                        Mode.BABY -> PhaseKind.Neutral
                     },
-                    size = 11.dp,
+                    size = 12.dp,
                 )
                 Text(
-                    modePillLabel(settings.mode), color = Brand.RoseSoft,
-                    fontWeight = FontWeight.Medium, fontSize = 15.sp,
-                    fontFamily = SelvaneFonts.UiSans,
+                    stringResource(
+                        when (settings.mode) {
+                            Mode.PERIOD -> R.string.mode_period
+                            Mode.TTC -> R.string.mode_trying
+                            Mode.PREGNANCY -> R.string.mode_pregnancy
+                            Mode.POSTPARTUM -> R.string.mode_postpartum
+                            Mode.BABY -> R.string.mode_baby
+                        },
+                    ),
+                    color = Brand.RoseSoft,
+                    fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
                 )
-                Text("⌄", color = Brand.RoseSoft, fontSize = 15.sp)
+                Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 Mode.values().forEach { m ->
                     DropdownMenuItem(
-                        text = { Text(m.label + if (m == settings.mode) "  ✓" else "") },
+                        text = {
+                            Text(
+                                stringResource(
+                                    when (m) {
+                                        Mode.PERIOD -> R.string.mode_period
+                                        Mode.TTC -> R.string.mode_trying_to_conceive
+                                        Mode.PREGNANCY -> R.string.mode_pregnancy
+                                        Mode.POSTPARTUM -> R.string.mode_postpartum
+                                        Mode.BABY -> R.string.mode_baby
+                                    },
+                                ) + if (m == settings.mode) "  ✓" else "",
+                            )
+                        },
                         onClick = { menu = false; haptic(); onMode(m) },
                     )
                 }
@@ -773,14 +789,18 @@ fun SelvaneHeader(
 
 fun modePillLabel(mode: Mode): String = when (mode) {
     Mode.PERIOD -> "Period"
-    Mode.TTC -> "Conceiving"
+    Mode.TTC -> "Trying"
     Mode.PREGNANCY -> "Pregnancy"
+    Mode.POSTPARTUM -> "Postpartum"
+    Mode.BABY -> "Baby"
 }
 
 fun modeLongLabel(mode: Mode): String = when (mode) {
-    Mode.PERIOD -> "Period tracking mode"
-    Mode.TTC -> "Trying to conceive mode"
-    Mode.PREGNANCY -> "Pregnancy tracking mode"
+    Mode.PERIOD -> "Period"
+    Mode.TTC -> "Trying to conceive"
+    Mode.PREGNANCY -> "Pregnancy"
+    Mode.POSTPARTUM -> "Postpartum recovery"
+    Mode.BABY -> "Baby"
 }
 
 /** Full-width rose pill CTA (design: Get started / Save today / Log symptoms). */
@@ -788,8 +808,8 @@ fun modeLongLabel(mode: Mode): String = when (mode) {
 fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val haptic = rememberHapticTick()
     Box(
-        modifier.fillMaxWidth().height(62.dp)
-            .clip(RoundedCornerShape(50))
+        modifier.fillMaxWidth().height(56.dp)
+            .clip(Radius.Pill)
             .background(if (enabled) Brand.Cta else Brand.Cta.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { haptic(); onClick() }
             .semantics(mergeDescendants = true) {
@@ -800,9 +820,8 @@ fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = Brand.OnCta, fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold, fontFamily = SelvaneFonts.UiSans,
-        )
+            text, color = Brand.OnCta, style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,        )
     }
 }
 
@@ -816,34 +835,35 @@ fun SearchPill(
 ) {
     val haptic = rememberHapticTick()
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+        modifier.fillMaxWidth().clip(Radius.Control)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Control)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(22.dp))
+        Icon(SelvaneIcons.Search, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize))
         Spacer(Modifier.size(12.dp))
         androidx.compose.foundation.text.BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp,
-                fontFamily = SelvaneFonts.UiSans,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Brand.Cta),
             modifier = Modifier.weight(1f)
                 .heightIn(min = 48.dp)
-                .padding(vertical = 14.dp)
+                .padding(vertical = 12.dp)
                 .semantics { contentDescription = placeholder },
             decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) {
                     Text(
-                        placeholder, color = Brand.MutedPlum, fontSize = 16.sp,
-                        fontFamily = SelvaneFonts.UiSans,
+                        placeholder, color = Brand.MutedPlum, style = MaterialTheme.typography.bodyLarge,
                     )
                 }
                 inner()
+                }
             },
         )
         if (value.isNotEmpty()) {
@@ -854,7 +874,7 @@ fun SearchPill(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Filled.Close, contentDescription = null,
+                    SelvaneIcons.Close, contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
@@ -863,17 +883,97 @@ fun SearchPill(
     }
 }
 
-/** Eyebrow label: letterspaced caps in rose (design: TODAY'S AFFIRMATION etc.). */
+/** Section label: sentence case, quiet rose. The moon dot carries the signature. */
 @Composable
 fun Eyebrow(text: String, color: Color = Brand.RoseGold) {
-    Text(
-        text.uppercase(),
-        color = color,
-        fontFamily = SelvaneFonts.UiSans,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 2.sp,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
+        Text(
+            text,
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+
+/**
+ * The one chip (unslop v0.4.6): pill is deliberate for chips, selection is
+ * a quiet surface step + rose hairline — never a filled rose block, so the
+ * primary CTA stays the only saturated element on screen. 48dp target.
+ * Click handler is last, per the trailing-lambda rule.
+ */
+@Composable
+fun SelvaneChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val haptic = rememberHapticTick()
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(Radius.Pill)
+            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                if (selected) Brand.RoseSoft.copy(alpha = 0.7f)
+                else MaterialTheme.colorScheme.outlineVariant,
+                Radius.Pill,
+            )
+            .clickable(enabled = enabled) { haptic(); onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                role = Role.Button
+                stateDescription = if (selected) "Selected" else "Not selected"
+                if (!enabled) disabled()
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                leadingIcon, contentDescription = null,
+                tint = if (selected) Brand.RoseGold else Brand.IconDim,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Back link with the thin-line chevron — replaces the "‹" text glyph. */
+@Composable
+fun BackLink(onBack: () -> Unit) {
+    val haptic = rememberHapticTick()
+    Row(
+        Modifier.heightIn(min = 48.dp)
+            .clip(Radius.Control)
+            .clickable { haptic(); onBack() }
+            .padding(end = 12.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Back"
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            SelvaneIcons.ChevronLeft, contentDescription = null,
+            tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+        )
+        Text("Back", color = Brand.RoseSoft, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 /** Stepper row card (design: Water / Sleep / Weight with − + discs). */
@@ -887,9 +987,9 @@ fun StepperRow(
     plusEnabled: Boolean = true,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        Modifier.fillMaxWidth().clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -897,10 +997,9 @@ fun StepperRow(
                 label, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                valueText, fontSize = 17.sp, fontWeight = FontWeight.Medium,
-                fontFamily = SelvaneFonts.UiSans,
+                valueText, fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.bodyLarge.tabular(),
             )
         }
@@ -930,7 +1029,7 @@ private fun StepperDisc(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            glyph, fontSize = 22.sp,
+            glyph, style = MaterialTheme.typography.titleLarge,
             color = if (enabled) Brand.RoseSoft else Brand.MutedPlum,
         )
     }
@@ -938,11 +1037,11 @@ private fun StepperDisc(
 
 /** Privacy caption with lock (design footer on Home / Pregnancy). */
 @Composable
-fun PrivacyNote(text: String = "Everything stays on your phone. No account, no cloud.") {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+fun PrivacyNote(text: String = "Only on this phone") {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(
-            Icons.Filled.Lock, contentDescription = null,
-            tint = Brand.IconDim, modifier = Modifier.size(16.dp),
+            SelvaneIcons.Lock, contentDescription = null,
+            tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
         )
         Text(
             text, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -955,18 +1054,18 @@ fun PrivacyNote(text: String = "Everything stays on your phone. No account, no c
 @Composable
 fun EmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        Modifier.fillMaxWidth().clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(24.dp),
+            .padding(Space.Card),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MoonDots()
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
-            title, fontFamily = SelvaneFonts.DisplaySerif, fontSize = 21.sp,
+            title, style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
@@ -988,13 +1087,13 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
 @Composable
 fun NightGardenArt(
     modifier: Modifier = Modifier,
-    bloomCount: Int = 5,
+    bloomCount: Int = 3,
     phaseProgress: Float? = null,
     contentDescription: String? = null,
 ) {
     Box(
-        modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Brush.verticalGradient(listOf(Brand.PlumDeep, Brand.RaisedPlum))),
+        modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(Brand.PlumDeep),
     ) {
         val semantics = if (contentDescription != null) {
             Modifier.semantics { this.contentDescription = contentDescription }
@@ -1004,8 +1103,8 @@ fun NightGardenArt(
         Canvas(Modifier.fillMaxSize().then(semantics)) {
             // Stems rising from the bottom, moonflowers + buds — plum/violet/rose only, no green.
             val count = bloomCount.coerceIn(0, 9)
-            val stems = if (count == 5) {
-                listOf(0.18f, 0.34f, 0.50f, 0.66f, 0.82f)
+            val stems = if (count == 3) {
+                listOf(0.30f, 0.50f, 0.70f)
             } else {
                 (0 until count).map { i ->
                     if (count == 1) 0.50f else 0.14f + 0.72f * i / (count - 1)
@@ -1016,7 +1115,7 @@ fun NightGardenArt(
                 val topY = size.height * (0.18f + (i % 3) * 0.10f)
                 val lean = (i - (count - 1) / 2f) * 8.dp.toPx()
                 drawLine(
-                    color = Brand.Violet.copy(alpha = 0.45f),
+                    color = Brand.Violet.copy(alpha = 0.35f),
                     start = Offset(x, size.height),
                     end = Offset(x + lean, topY),
                     strokeWidth = 2.dp.toPx(),
@@ -1026,44 +1125,45 @@ fun NightGardenArt(
                 for (p in 0 until 5) {
                     val a = Math.toRadians(p * 72.0 - 90.0)
                     drawCircle(
-                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.85f) else Brand.RoseSoft.copy(alpha = 0.8f),
-                        radius = 7.dp.toPx(),
-                        center = Offset(cx + (11.dp.toPx() * cos(a)).toFloat(), topY + (11.dp.toPx() * sin(a)).toFloat()),
+                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.65f) else Brand.RoseSoft.copy(alpha = 0.6f),
+                        radius = 6.dp.toPx(),
+                        center = Offset(cx + (9.dp.toPx() * cos(a)).toFloat(), topY + (9.dp.toPx() * sin(a)).toFloat()),
                     )
                 }
                 drawCircle(Brand.Apricot, radius = 4.dp.toPx(), center = Offset(cx, topY))
-                // Buds along the stem
-                for (b in 1..3) {
-                    val by = topY + (size.height - topY) * b / 4f
-                    drawCircle(
-                        color = Brand.Violet.copy(alpha = 0.7f),
-                        radius = 3.5.dp.toPx(),
-                        center = Offset(x + if (b % 2 == 0) 9.dp.toPx() else -9.dp.toPx(), by),
-                    )
-                }
             }
             // Crescent moon (illumination follows phaseProgress when given)
             val moon = Offset(size.width * 0.86f, size.height * 0.16f)
-            drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 15.dp.toPx(), center = moon)
+            drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 12.dp.toPx(), center = moon)
             val overlayOffset = if (phaseProgress == null) {
-                Offset(7.dp.toPx(), -4.dp.toPx())
+                Offset(8.dp.toPx(), -4.dp.toPx())
             } else {
                 val p = phaseProgress.coerceIn(0f, 1f)
                 Offset((-2f + p * 30f).dp.toPx(), (-4f * (1f - p)).dp.toPx())
             }
-            drawCircle(Brand.PlumDeep, radius = 13.dp.toPx(), center = moon + overlayOffset)
+            drawCircle(Brand.PlumDeep, radius = 10.dp.toPx(), center = moon + overlayOffset)
         }
     }
 }
 
-/** Chevron row used across Profile (design: label … value ›). 48dp minimum height. */
+/**
+ * Chevron row used across Profile (design: label … value ›). 48dp minimum height.
+ *
+ * PARAMETER ORDER IS LOAD-BEARING: [onClick] must stay LAST. Call sites use
+ * trailing-lambda syntax — `SettingsRow("Cycle length", "28 days") { toggle() }`
+ * — and Kotlin binds a trailing lambda to the last parameter. When [trailing]
+ * was last (v0.4.2), those click handlers silently became trailing *content*,
+ * executed during composition: toggleRow flipped state on every recomposition,
+ * an infinite loop that crashed Profile instantly on tap. Named-argument
+ * calls (`trailing = { Switch(...) }`) are unaffected by the order.
+ */
 @Composable
 fun SettingsRow(
     label: String,
     value: String? = null,
     labelColor: Color? = null,
-    onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth()
@@ -1079,27 +1179,30 @@ fun SettingsRow(
                     Modifier
                 },
             )
-            .padding(vertical = 17.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Label and value share a baseline (different type sizes would
+        // otherwise float against each other); trailing controls stay centred.
         Text(
-            label, Modifier.weight(1f), fontSize = 16.sp,
-            fontFamily = SelvaneFonts.UiSans,
+            label, Modifier.weight(1f).alignByBaseline(),
+            style = MaterialTheme.typography.bodyLarge,
             color = labelColor ?: MaterialTheme.colorScheme.onSurface,
         )
         if (value != null) {
             Text(
-                value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp,
-                fontFamily = SelvaneFonts.UiSans,
+                value, Modifier.alignByBaseline(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium.tabular(),
+                textAlign = TextAlign.End,
             )
             Spacer(Modifier.size(8.dp))
         }
         if (trailing != null) trailing()
         else if (onClick != null) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-                tint = Brand.IconDim, modifier = Modifier.size(18.dp),
+                SelvaneIcons.ArrowForward, contentDescription = null,
+                tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
             )
         }
     }

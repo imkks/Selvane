@@ -64,11 +64,21 @@ data class RemoteContentPack(
     val bundledInApk: Boolean,
 )
 
+data class RemoteMediaAsset(
+    val id: String,
+    val path: String,
+    val bytes: Long,
+    val sha256: String,
+)
+
 data class RemoteManifest(
     val schemaVersion: Int,
     val locale: String,
     val soundscapes: List<RemoteSoundscape>,
     val contentPacks: List<RemoteContentPack>,
+    val backgrounds: List<RemoteMediaAsset> = emptyList(),
+    val avatars: List<RemoteMediaAsset> = emptyList(),
+    val art: List<RemoteMediaAsset> = emptyList(),
 )
 
 /**
@@ -173,24 +183,26 @@ object ResourcePacks {
 }
 
 /**
- * Opt-in static CDN downloader for Cloudflare R2 asset packs (studio ambient soundscapes
+ * Auto-download static CDN downloader for Cloudflare R2 asset packs (studio ambient soundscapes
  * and over-the-air English content refreshes).
  *
  * Privacy contract:
- * - Only performs anonymous GET requests to [cdnBaseUrl] when the user explicitly taps
+ * - Only performs anonymous GET requests to [cdnBaseUrl] when auto-download is on (default) or the user taps
  *   to download a soundscape or refresh packs.
  * - Sends no user IDs, cookies, cycle records, or telemetry.
  * - Verifies SHA-256 before committing any downloaded file.
  */
 object RemotePackStore {
     private const val DIR_NAME = "cdn_packs"
+    private const val MAX_MANIFEST_BYTES = 1_048_576
+    private const val MAX_DOWNLOAD_BYTES = 33_554_432L // 32 MB
 
     /** Configured Cloudflare R2 public URL (set via `-PcdnBaseUrl=https://...`). */
     val cdnBaseUrl: String
         get() = BuildConfig.CDN_BASE_URL.trim().trimEnd('/')
 
     val isCdnConfigured: Boolean
-        get() = cdnBaseUrl.startsWith("https://") || cdnBaseUrl.startsWith("http://")
+        get() = cdnBaseUrl.startsWith("https://") // https only: no cleartext CDN
 
     /**
      * Built-in catalog of the 7 English studio soundscapes staged for Cloudflare R2,
@@ -199,7 +211,7 @@ object RemotePackStore {
     val defaultSoundscapes: List<RemoteSoundscape> = listOf(
         RemoteSoundscape(
             id = "rain",
-            title = "Gentle Rain",
+            title = "Gentle rain",
             subtitle = "Steady rain on a quiet roof",
             category = "Nature",
             loop = true,
@@ -221,7 +233,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "fire",
-            title = "Warm Hearth",
+            title = "Warm hearth",
             subtitle = "Crackling embers for slow evenings",
             category = "Cozy",
             loop = true,
@@ -232,7 +244,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "wind",
-            title = "Night Wind",
+            title = "Night wind",
             subtitle = "Low evening breeze through leaves",
             category = "Nature",
             loop = true,
@@ -243,7 +255,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "birds",
-            title = "Morning Garden",
+            title = "Morning garden",
             subtitle = "Gentle birdsong at dawn",
             category = "Nature",
             loop = true,
@@ -254,7 +266,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "calm_horizon",
-            title = "Calm Horizon",
+            title = "Calm horizon",
             subtitle = "Slow ambient melody for winding down",
             category = "Music",
             loop = true,
@@ -265,7 +277,7 @@ object RemotePackStore {
         ),
         RemoteSoundscape(
             id = "evening_drift",
-            title = "Evening Drift",
+            title = "Evening drift",
             subtitle = "Soft instrumental rest loop",
             category = "Music",
             loop = true,
@@ -278,11 +290,84 @@ object RemotePackStore {
 
     private fun rootDir(context: Context): File = File(context.applicationContext.filesDir, DIR_NAME)
 
+    // Manifest-supplied ids/filenames become file paths: allow only a safe
+    // basename charset so a compromised manifest cannot traverse out of
+    // cdn_packs/ (no separators, no "..", no leading dot).
+    private fun safeBasename(raw: String): String {
+        val name = raw.substringAfterLast('/').substringAfterLast('\\')
+        require(name.isNotBlank() && !name.startsWith(".") &&
+            name.all { it.isLetterOrDigit() || it == '_' || it == '-' || it == '.' } &&
+            !name.contains("..")) { "Unsafe pack name: $raw" }
+        return name
+    }
+
     fun cachedAudioFile(context: Context, soundscapeId: String): File =
-        File(File(rootDir(context), "audio"), "$soundscapeId.ogg")
+        File(File(rootDir(context), "audio"), "${safeBasename(soundscapeId)}.ogg")
 
     fun cachedContentFile(context: Context, filename: String): File =
-        File(File(rootDir(context), "content"), filename)
+        File(File(rootDir(context), "content"), safeBasename(filename))
+
+    fun cachedBackgroundFile(context: Context, id: String): File =
+        File(File(rootDir(context), "backgrounds"), "${safeBasename(id)}.webp")
+
+    fun cachedAvatarFile(context: Context, id: String): File =
+        File(File(rootDir(context), "avatars"), "${safeBasename(id)}.mp4")
+
+    fun isMediaDownloaded(file: File): Boolean = file.isFile && file.length() > 1024L
+
+    /** Built-in catalogs (hashes from the live manifest) so the UI mapping
+     *  is stable before the first manifest fetch. */
+    val defaultBackgrounds: List<RemoteMediaAsset> = listOf(
+        RemoteMediaAsset("bg_period1", "v1/backgrounds/bg_period1.webp", 26704, "18696a160eaed88cdf9f56f0c05b27003805ecc67fcbf413227e5631b4017bba"),
+        RemoteMediaAsset("bg_period2", "v1/backgrounds/bg_period2.webp", 24064, "137444b336b2887f348618ef7940d5b9946c3798536a09be44280b6038d3241d"),
+        RemoteMediaAsset("bg_period3", "v1/backgrounds/bg_period3.webp", 22790, "aa7e351aa4858b179a42701b1fae19587bb69857bf94026feb149dae257e3fb4"),
+        RemoteMediaAsset("bg_get_pregnant1", "v1/backgrounds/bg_get_pregnant1.webp", 19178, "210b6d9cfb16d346d57643bb41425a05886ff1bed950c1c6613b0173c9cd5ac2"),
+        RemoteMediaAsset("bg_get_pregnant2", "v1/backgrounds/bg_get_pregnant2.webp", 25456, "038b1f7c1ed9a43f4e4e0380e93234fe52a7c1b736ae1011cb14c52c16ceed73"),
+        RemoteMediaAsset("bg_get_pregnant3", "v1/backgrounds/bg_get_pregnant3.webp", 22852, "6885b145dc320872b4bf005f4fed7d632d2a7f2f2829ea23e3a42b23abcf2520"),
+    )
+    val defaultAvatars: List<RemoteMediaAsset> = listOf(
+        RemoteMediaAsset("sienna", "v1/avatars/vid_sienna.mp4", 121571, "541d29a7ab10bf9a9e80330b65597e1911c40c838959de36045de7283ced2d36"),
+        RemoteMediaAsset("lauren", "v1/avatars/vid_lauren.mp4", 109900, "c95b87fa3138e7173a6803c271bac540460c0e10a8fd96d1c92922d1b616a261"),
+        RemoteMediaAsset("lumia", "v1/avatars/vid_lumia.mp4", 98240, "c86063fab35d94382a2fd4260cbb13114642f584312b568980513de7b4e52854"),
+        RemoteMediaAsset("hazel", "v1/avatars/vid_hazel.mp4", 97064, "cf566fc808b7e1dad2763cda3474bd4ca86ec4f30732b140eb4e8952b8fd2148"),
+        RemoteMediaAsset("livia", "v1/avatars/vid_livia.mp4", 92227, "d8032874fec5171911888ec8ba23f9891f4b4a7a5611bfba79e374fee65221b4"),
+    )
+
+    fun cachedArtFile(context: Context, id: String): File =
+        File(File(rootDir(context), "art"), "${safeBasename(id)}.webp")
+
+    /** Original Selvane artwork (generated, Moonphase Plum). Bundled in the
+     *  APK assets for now; manifest entries let updates flow via R2. Adding
+     *  future art (Discover covers, wellbeing) is data-only: new manifest
+     *  entries + a mapping id. */
+    val defaultArt: List<RemoteMediaAsset> = listOf(
+        RemoteMediaAsset("hero_menstrual", "v1/art/hero_menstrual.webp", 148884, "40b57d3c95f498e60fab025ee860f7023a4423b66c2a761cd1fa44ad8cd0d03f"),
+        RemoteMediaAsset("hero_follicular", "v1/art/hero_follicular.webp", 112828, "f85d9b5197062157a8a0230fce7d04f766f6eea3d1307d2013983ac23b1bbd54"),
+        RemoteMediaAsset("hero_ovulation", "v1/art/hero_ovulation.webp", 136968, "589fe11d743f4cbe40443e6bc37ff7a261ee71fd4853d9c7a19006a17ea3cba2"),
+        RemoteMediaAsset("hero_luteal", "v1/art/hero_luteal.webp", 126042, "f8dd3754825668e0658267b7b97dde5021692a234731f6bf9bc4e979ae08c600"),
+        RemoteMediaAsset("hero_trimester1", "v1/art/hero_trimester1.webp", 97682, "39836c2d892f11a3a625f2189f1a3f5b56921f128d45936df0c31ff5b1e13a9c"),
+        RemoteMediaAsset("hero_trimester2", "v1/art/hero_trimester2.webp", 137896, "87aa1fd01c38392458a356d559bd55da3e4b33f99c4187c420d97c8411e83715"),
+        RemoteMediaAsset("hero_trimester3", "v1/art/hero_trimester3.webp", 137100, "45268cce8318d2328aa459299f388117dd2f7ddaf6c39550a9ea287a069e62f0"),
+        RemoteMediaAsset("onboarding_welcome", "v1/art/onboarding_welcome.webp", 116984, "1da7f7162fd65a055707fea2969998f31327f587d8fef4e16f47f0fc14a60e56"),
+    )
+
+    suspend fun downloadMediaAsset(
+        context: Context,
+        asset: RemoteMediaAsset,
+        dest: File,
+    ): Result<File> = withContext(Dispatchers.IO) {
+        if (!isCdnConfigured) {
+            return@withContext Result.failure(IllegalStateException("Cloudflare CDN URL is not configured yet."))
+        }
+        runCatching {
+            downloadVerified(
+                url = "$cdnBaseUrl/${asset.path.trimStart('/')}",
+                dest = dest,
+                expectedSha256 = asset.sha256,
+            )
+            dest
+        }
+    }
 
     private fun manifestFile(context: Context): File = File(rootDir(context), "manifest.json")
 
@@ -394,7 +479,18 @@ object RemotePackStore {
         try {
             val code = conn.responseCode
             if (code !in 200..299) error("CDN returned HTTP $code")
-            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val bytes = conn.inputStream.use { input ->
+                val buf = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(16_384)
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n <= 0) break
+                    buf.write(chunk, 0, n)
+                    if (buf.size() > MAX_MANIFEST_BYTES) error("CDN manifest too large")
+                }
+                buf.toByteArray()
+            }
+            return String(bytes, Charsets.UTF_8)
         } finally {
             conn.disconnect()
         }
@@ -413,12 +509,15 @@ object RemotePackStore {
             val code = conn.responseCode
             if (code !in 200..299) error("Download failed (HTTP $code)")
             val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
             conn.inputStream.use { input ->
                 FileOutputStream(tmp).use { output ->
                     val buf = ByteArray(16_384)
                     while (true) {
                         val n = input.read(buf)
                         if (n <= 0) break
+                        total += n
+                        if (total > MAX_DOWNLOAD_BYTES) error("Download too large for ${dest.name}")
                         digest.update(buf, 0, n)
                         output.write(buf, 0, n)
                     }
@@ -573,7 +672,16 @@ object ResourceParsers {
                 bundledInApk = m["bundledInApk"] as? Boolean ?: false,
             )
         }.orEmpty()
-        return RemoteManifest(schemaVersion, locale, soundscapes, contentPacks)
+        fun media(key: String): List<RemoteMediaAsset> =
+            (root[key] as? List<*>)?.mapNotNull { a ->
+                val m = a as? Map<*, *> ?: return@mapNotNull null
+                val id = m.str("id"); val path = m.str("path")
+                if (id.isBlank() || path.isBlank()) null
+                else RemoteMediaAsset(id, path,
+                    (m["bytes"] as? Number)?.toLong() ?: 0L, m.str("sha256"))
+            }.orEmpty()
+        return RemoteManifest(schemaVersion, locale, soundscapes, contentPacks,
+            backgrounds = media("backgrounds"), avatars = media("avatars"), art = media("art"))
     }
 
     private fun Map<*, *>.str(key: String): String = (this[key] as? String)?.trim().orEmpty()
