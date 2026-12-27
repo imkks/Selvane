@@ -21,6 +21,10 @@ import javax.crypto.spec.SecretKeySpec
  * Plaintext payload is UTF-8 lines, tab-separated; free-text fields are
  * Base64 so notes/letters survive verbatim. Password never leaves the device.
  *
+ * Payload v3 (Waves C/D, header SELVANE-DATA-3; v1/v2 payloads still
+ * decode, and a v1/v2 restore keeps the on-phone postpartum/baby record
+ * and wellbeing reminder choices): postpartum_baby codec field +
+ * reminder_plan wellbeing keys.
  * Payload v2 (Wave A/B, header SELVANE-DATA-2; v1 payloads still decode):
  * kick end time, letter updated day + local photo path, baby-name
  * gender/added day, body_profile, and embedded letter photos.
@@ -120,6 +124,13 @@ data class BackupData(
     val storiesSaved: List<StorySavedEntity> = emptyList(),
     val bodyProfile: BodyProfileEntity? = null,
     val letterPhotos: List<LetterPhotoBackup> = emptyList(),
+    /** Wave D postpartum + baby record (payload v3). Null in older backups:
+     *  restore then keeps whatever postpartum/baby record is on the phone. */
+    val postpartumBaby: PostpartumBabyData? = null,
+    /** Wave C reminder_plan wellbeing keys (affirmation/habit/evening,
+     *  habit label, affirmation seen days + their times), stringified.
+     *  Empty in older backups: restore then keeps current choices. */
+    val reminderPlan: Map<String, String> = emptyMap(),
 )
 
 /** One letter photo embedded in the encrypted backup (base64 bytes). */
@@ -137,7 +148,7 @@ object BackupCodec {
     private fun bool(b: Boolean) = if (b) "1" else "0"
 
     fun encode(data: BackupData): String = buildString {
-        appendLine("SELVANE-DATA-2")
+        appendLine("SELVANE-DATA-3")
         // Demo/explore rows never enter a backup, even if passed in directly.
         data.settings.forEach { (k, v) -> appendLine("setting\t${enc(k)}\t${enc(v)}") }
         data.periodLogs.filterNot { it.isDemo }.forEach { appendLine("period_log\t${it.dateEpochDay}\t${enc(it.flow)}\t${enc(it.note)}") }
@@ -161,11 +172,18 @@ object BackupCodec {
         data.letterPhotos.filter { it.letterId in letterIds }.forEach {
             appendLine("letter_photo\t${it.letterId}\t${enc(it.fileName)}\t${it.base64}")
         }
+        // Wave D: the whole postpartum/baby codec as one Base64 field.
+        data.postpartumBaby?.let {
+            appendLine("postpartum_baby\t${enc(PostpartumBabyCodec.serialize(it))}")
+        }
+        data.reminderPlan.forEach { (k, v) ->
+            appendLine("reminder_plan\t${enc(k)}\t${enc(v)}")
+        }
     }
 
     fun decode(payload: String): BackupData {
         val lines = payload.lines().filter { it.isNotBlank() }
-        require(lines.firstOrNull() in setOf("SELVANE-DATA-1", "SELVANE-DATA-2")) {
+        require(lines.firstOrNull() in setOf("SELVANE-DATA-1", "SELVANE-DATA-2", "SELVANE-DATA-3")) {
             "Unsupported Selvane backup payload"
         }
         val settings = mutableMapOf<String, String>()
@@ -184,6 +202,8 @@ object BackupCodec {
         val stories = mutableListOf<StorySavedEntity>()
         var bodyProfile: BodyProfileEntity? = null
         val letterPhotos = mutableListOf<LetterPhotoBackup>()
+        var postpartumBaby: PostpartumBabyData? = null
+        val reminderPlan = mutableMapOf<String, String>()
         fun optInt(s: String): Int? = if (s == "~") null else s.toInt()
         fun optLong(s: String): Long? = if (s == "~") null else s.toLong()
         fun optDouble(s: String): Double? = if (s == "~") null else s.toDouble()
@@ -223,6 +243,9 @@ object BackupCodec {
                     updatedAtMillis = f[3].toLong(),
                 )
                 "letter_photo" -> letterPhotos += LetterPhotoBackup(f[1].toLong(), dec(f[2])!!, f[3])
+                "postpartum_baby" -> postpartumBaby =
+                    dec(f[1])?.let { PostpartumBabyCodec.deserialize(it) }
+                "reminder_plan" -> reminderPlan[dec(f[1])!!] = dec(f[2])!!
                 else -> error("Unknown backup record: ${f[0]}")
             }
         }
@@ -233,6 +256,7 @@ object BackupCodec {
             affirmationState = affirmations, articleState = articles,
             babyNameFavorites = names, storiesSaved = stories,
             bodyProfile = bodyProfile, letterPhotos = letterPhotos,
+            postpartumBaby = postpartumBaby, reminderPlan = reminderPlan,
         )
     }
 }

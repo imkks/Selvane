@@ -23,8 +23,14 @@ import java.time.temporal.ChronoUnit
  * AlarmReceiver posts the notification, BootCompletedReceiver reschedules
  * from the plan persisted in SharedPreferences.
  *
- * Types: period / fertile / daily (period + TTC modes) and, since Wave B,
- * pregnancy weekly milestone / daily gentle note / vitamin / appointment.
+ * Types (10): period upcoming / fertile window / daily log note
+ * (period + TTC modes), pregnancy weekly milestone / daily gentle note /
+ * vitamin / appointment (Wave B), and since Wave C the mode-agnostic
+ * wellbeing types — daily affirmation, habit nudge and evening check-in —
+ * which keep firing in pregnancy too, because wellbeing does not pause
+ * for pregnancy. The nine user-facing reminder kinds are period, fertile,
+ * log, affirmation, habit, weekly pregnancy, vitamin, appointment and
+ * evening check-in; the pregnancy daily note is the tenth type.
  * Pregnancy types only ever schedule while the persisted plan says pregnancy
  * mode is active with a due date, so leaving pregnancy mode (App.kt re-saves
  * the plan on every settings change) cancels them cleanly; the user's
@@ -45,6 +51,11 @@ import java.time.temporal.ChronoUnit
  *   appointmentEnabled (Boolean, default true once set),
  *   appointmentEpochDay (Long, absent = none),
  *   appointmentHour/Minute (the appointment's own time, default 9:00)
+ *   affirmationDaily (Boolean, default false), affirmationDailyHour/Minute (8:00)
+ *   habitReminder (Boolean, default false), habitReminderHour/Minute (18:00),
+ *   habitLabel (String, optional habit name shown in the nudge)
+ *   eveningCheckIn (Boolean, default false), eveningCheckInHour/Minute (20:00)
+ *   affirmationSeenDays (String, comma-separated epoch days, capped)
  * Plan keys written by App.kt via [ReminderPlan.save]: period, fertile,
  * daily, hour, nextPeriod, fertileStart, cycleLength, planPregnancyActive,
  * planDueEpochDay.
@@ -68,15 +79,25 @@ object ReminderPlan {
     const val TYPE_PREG_DAILY = "preg_daily"
     const val TYPE_PREG_VITAMIN = "preg_vitamin"
     const val TYPE_APPOINTMENT = "appointment"
+    const val TYPE_AFFIRMATION = "affirmation"
+    const val TYPE_HABIT = "habit"
+    const val TYPE_EVENING = "evening"
+
+    /** The daily type is the log reminder; alias for callers that say so. */
+    const val TYPE_LOG = TYPE_DAILY
 
     /** Every type the scheduler owns; anything not upcoming is cancelled. */
     val ALL_TYPES = listOf(
         TYPE_PERIOD, TYPE_FERTILE, TYPE_DAILY,
         TYPE_PREG_WEEKLY, TYPE_PREG_DAILY, TYPE_PREG_VITAMIN, TYPE_APPOINTMENT,
+        TYPE_AFFIRMATION, TYPE_HABIT, TYPE_EVENING,
     )
     val PREGNANCY_TYPES = listOf(
         TYPE_PREG_WEEKLY, TYPE_PREG_DAILY, TYPE_PREG_VITAMIN, TYPE_APPOINTMENT,
     )
+
+    /** Mode-agnostic types: these schedule in every mode, pregnancy included. */
+    val WELLBEING_TYPES = listOf(TYPE_AFFIRMATION, TYPE_HABIT, TYPE_EVENING)
 
     fun save(
         context: Context,
@@ -104,9 +125,12 @@ object ReminderPlan {
 }
 
 /**
- * Pregnancy reminder preferences — the API Profile (Stream 4) toggles.
- * Defaults: weekly milestone on at 9:00 (it only fires in pregnancy mode),
- * daily gentle note and vitamin off until she opts in, no appointment.
+ * Reminder preferences beyond the plan App.kt saves — the API Profile
+ * toggles. Defaults: weekly milestone on at 9:00 (it only fires in
+ * pregnancy mode); daily gentle note, vitamin, affirmation, habit and
+ * evening check-in off until she opts in; no appointment. Every setter
+ * persists and reschedules immediately, and boot reschedule reads the
+ * same prefs, so new types survive reboot with no extra wiring.
  */
 object ReminderPreferences {
     const val KEY_WEEKLY = "pregWeekly"
@@ -116,6 +140,11 @@ object ReminderPreferences {
     const val KEY_APPOINTMENT_DAY = "appointmentEpochDay"
     const val KEY_APPOINTMENT_HOUR = "appointmentHour"
     const val KEY_APPOINTMENT_MINUTE = "appointmentMinute"
+    const val KEY_AFFIRMATION = "affirmationDaily"
+    const val KEY_HABIT = "habitReminder"
+    const val KEY_HABIT_LABEL = "habitLabel"
+    const val KEY_EVENING = "eveningCheckIn"
+    const val KEY_AFFIRMATION_SEEN = "affirmationSeenDays"
 
     data class State(
         val weeklyEnabled: Boolean = true,
@@ -130,6 +159,17 @@ object ReminderPreferences {
         val appointmentEnabled: Boolean = true,
         /** The appointment itself (date + time she set), or null if none. */
         val appointment: LocalDateTime? = null,
+        val affirmationEnabled: Boolean = false,
+        val affirmationHour: Int = 8,
+        val affirmationMinute: Int = 0,
+        val habitEnabled: Boolean = false,
+        val habitHour: Int = 18,
+        val habitMinute: Int = 0,
+        /** Optional habit name for the nudge copy; null = generic copy. */
+        val habitLabel: String? = null,
+        val eveningEnabled: Boolean = false,
+        val eveningHour: Int = 20,
+        val eveningMinute: Int = 0,
     )
 
     fun read(context: Context): State = runCatching {
@@ -156,16 +196,29 @@ object ReminderPreferences {
                     p.getInt(KEY_APPOINTMENT_MINUTE, 0).coerceIn(0, 59),
                 )
             },
+            affirmationEnabled = p.getBoolean(KEY_AFFIRMATION, false),
+            affirmationHour = p.getInt("affirmationDailyHour", 8).coerceIn(0, 23),
+            affirmationMinute = p.getInt("affirmationDailyMinute", 0).coerceIn(0, 59),
+            habitEnabled = p.getBoolean(KEY_HABIT, false),
+            habitHour = p.getInt("habitReminderHour", 18).coerceIn(0, 23),
+            habitMinute = p.getInt("habitReminderMinute", 0).coerceIn(0, 59),
+            habitLabel = p.getString(KEY_HABIT_LABEL, null)?.trim()?.takeIf { it.isNotEmpty() },
+            eveningEnabled = p.getBoolean(KEY_EVENING, false),
+            eveningHour = p.getInt("eveningCheckInHour", 20).coerceIn(0, 23),
+            eveningMinute = p.getInt("eveningCheckInMinute", 0).coerceIn(0, 59),
         )
     }.getOrDefault(State())
 
-    /** Enable/disable one pregnancy type; persists + reschedules. Unknown types are ignored. */
+    /** Enable/disable one preference-backed type; persists + reschedules. Unknown types are ignored. */
     fun setEnabled(context: Context, type: String, enabled: Boolean) {
         val key = when (type) {
             ReminderPlan.TYPE_PREG_WEEKLY -> KEY_WEEKLY
             ReminderPlan.TYPE_PREG_DAILY -> KEY_DAILY
             ReminderPlan.TYPE_PREG_VITAMIN -> KEY_VITAMIN
             ReminderPlan.TYPE_APPOINTMENT -> KEY_APPOINTMENT_ENABLED
+            ReminderPlan.TYPE_AFFIRMATION -> KEY_AFFIRMATION
+            ReminderPlan.TYPE_HABIT -> KEY_HABIT
+            ReminderPlan.TYPE_EVENING -> KEY_EVENING
             else -> return
         }
         runCatching {
@@ -175,12 +228,15 @@ object ReminderPreferences {
         ReminderScheduler.rescheduleAll(context)
     }
 
-    /** Set the daily fire time for weekly/daily/vitamin; persists + reschedules. */
+    /** Set the daily fire time for a preference-backed type; persists + reschedules. */
     fun setTime(context: Context, type: String, hour: Int, minute: Int) {
         val prefix = when (type) {
             ReminderPlan.TYPE_PREG_WEEKLY -> "pregWeekly"
             ReminderPlan.TYPE_PREG_DAILY -> "pregDaily"
             ReminderPlan.TYPE_PREG_VITAMIN -> "pregVitamin"
+            ReminderPlan.TYPE_AFFIRMATION -> "affirmationDaily"
+            ReminderPlan.TYPE_HABIT -> "habitReminder"
+            ReminderPlan.TYPE_EVENING -> "eveningCheckIn"
             else -> return
         }
         runCatching {
@@ -216,6 +272,38 @@ object ReminderPreferences {
                 .apply()
         }
         ReminderScheduler.rescheduleAll(context)
+    }
+
+    /**
+     * Name the habit the daily nudge refers to (null/blank = generic
+     * copy). The label is only ever shown in the notification shade,
+     * never on the lock screen, and never in discreet mode.
+     */
+    fun setHabitLabel(context: Context, label: String?) {
+        runCatching {
+            val editor = context.getSharedPreferences(ReminderPlan.PREFS, Context.MODE_PRIVATE).edit()
+            val clean = label?.trim()?.take(60)?.takeIf { it.isNotEmpty() }
+            if (clean != null) editor.putString(KEY_HABIT_LABEL, clean)
+            else editor.remove(KEY_HABIT_LABEL)
+            editor.apply()
+        }
+    }
+
+    /** Epoch days an affirmation was seen, for the gentle streak count. */
+    fun affirmationSeenDays(context: Context): Set<Long> = runCatching {
+        val raw = context.getSharedPreferences(ReminderPlan.PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_AFFIRMATION_SEEN, null) ?: return emptySet()
+        ReminderMath.parseSeenDays(raw)
+    }.getOrDefault(emptySet())
+
+    /** Record that today's affirmation was seen. Capped, never throws. */
+    fun recordAffirmationSeen(context: Context, day: LocalDate = LocalDate.now()) {
+        runCatching {
+            val updated = ReminderMath.withSeenDay(affirmationSeenDays(context), day)
+            context.getSharedPreferences(ReminderPlan.PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_AFFIRMATION_SEEN, ReminderMath.formatSeenDays(updated))
+                .apply()
+        }
     }
 }
 
@@ -325,6 +413,26 @@ object ReminderMath {
     fun gentleMessageFor(date: LocalDate): String =
         gentleMessages[Math.floorMod(date.toEpochDay(), gentleMessages.size.toLong()).toInt()]
 
+    // ------------------------------------------------ affirmation streak
+    // Pure helpers; the streak maths itself lives in
+    // app.cycleoffline.data.AffirmationStreak (gentle, no guilt). Seen
+    // days persist as a capped comma-separated epoch-day string.
+
+    /** Keep at most this many seen days (about thirteen months). */
+    const val MAX_SEEN_DAYS = 400
+
+    fun parseSeenDays(raw: String): Set<Long> =
+        raw.split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .filter { it in -100_000L..200_000L }
+            .toSet()
+
+    fun formatSeenDays(days: Set<Long>): String =
+        days.sorted().takeLast(MAX_SEEN_DAYS).joinToString(",")
+
+    fun withSeenDay(days: Set<Long>, day: LocalDate): Set<Long> =
+        (days + day.toEpochDay()).sorted().takeLast(MAX_SEEN_DAYS).toSet()
+
     /**
      * Notification copy. Discreet mode: nothing a glance can decode, for any
      * type. Otherwise data-aware and claim-free (estimates say "estimated").
@@ -337,10 +445,12 @@ object ReminderMath {
         daysUntilFertile: Long? = null,
         appointmentDaysUntil: Long? = null,
         today: LocalDate = LocalDate.now(),
+        habitLabel: String? = null,
     ): Pair<String, String> {
         if (discreet) {
             return "Selvane" to when (type) {
-                ReminderPlan.TYPE_DAILY, ReminderPlan.TYPE_PREG_DAILY ->
+                ReminderPlan.TYPE_DAILY, ReminderPlan.TYPE_PREG_DAILY,
+                ReminderPlan.TYPE_AFFIRMATION, ReminderPlan.TYPE_EVENING ->
                     "A quiet note from Selvane, when you're ready."
                 else -> "A quiet note from Selvane."
             }
@@ -376,7 +486,17 @@ object ReminderMath {
                     "You have an appointment in about $appointmentDaysUntil days."
                 else "You had an appointment recently — hope it went well."
             }
-            else -> "Your daily insight is ready."
+            ReminderPlan.TYPE_AFFIRMATION ->
+                "A small kind sentence is waiting for you in Selvane."
+            ReminderPlan.TYPE_HABIT -> {
+                val label = habitLabel?.trim()?.takeIf { it.isNotEmpty() }
+                if (label != null) "A gentle nudge for $label, if today allows."
+                else "A gentle nudge for your habit, if today allows."
+            }
+            ReminderPlan.TYPE_EVENING ->
+                "How did today feel? A minute to check in, if you'd like."
+            // TYPE_DAILY is the log reminder; unknown types land here too.
+            else -> "Your daily note is ready — log how today felt, if you'd like."
         }
     }
 }
@@ -391,6 +511,9 @@ object ReminderScheduler {
         ReminderPlan.TYPE_PREG_DAILY to 4105,
         ReminderPlan.TYPE_PREG_VITAMIN to 4106,
         ReminderPlan.TYPE_APPOINTMENT to 4107,
+        ReminderPlan.TYPE_AFFIRMATION to 4108,
+        ReminderPlan.TYPE_HABIT to 4109,
+        ReminderPlan.TYPE_EVENING to 4110,
     )
 
     fun canScheduleExact(context: Context): Boolean {
@@ -423,6 +546,21 @@ object ReminderScheduler {
                     ?.let { LocalDate.ofEpochDay(it) }
             } else null
             val out = mutableMapOf<String, LocalDateTime>()
+            // Wellbeing types are mode-agnostic: affirmation, habit and
+            // evening check-in keep their rhythm in pregnancy too.
+            val prefs = ReminderPreferences.read(context)
+            if (prefs.affirmationEnabled) {
+                ReminderMath.nextDaily(now, prefs.affirmationHour, prefs.affirmationMinute)
+                    ?.let { out[ReminderPlan.TYPE_AFFIRMATION] = it }
+            }
+            if (prefs.habitEnabled) {
+                ReminderMath.nextDaily(now, prefs.habitHour, prefs.habitMinute)
+                    ?.let { out[ReminderPlan.TYPE_HABIT] = it }
+            }
+            if (prefs.eveningEnabled) {
+                ReminderMath.nextDaily(now, prefs.eveningHour, prefs.eveningMinute)
+                    ?.let { out[ReminderPlan.TYPE_EVENING] = it }
+            }
             if (!pregnancyActive) {
                 if (p.getBoolean("period", false)) {
                     // Remind 2 days before the predicted next period, rolling by cycles.
@@ -440,7 +578,6 @@ object ReminderScheduler {
                         ?.let { out[ReminderPlan.TYPE_DAILY] = it }
                 }
             } else if (due != null) {
-                val prefs = ReminderPreferences.read(context)
                 // Dailies stop a fortnight past the estimated due date; the
                 // end-of-pregnancy flow (mode change) stops them sooner.
                 val lastDay = due.plusDays(14)
@@ -514,7 +651,7 @@ object ReminderScheduler {
         }
     }
 
-    /** Cancel every reminder alarm (all types, codes 4101-4107). Delete-everything path. */
+    /** Cancel every reminder alarm (all types, codes 4101-4110). Delete-everything path. */
     fun cancelAll(context: Context) {
         for (type in ReminderPlan.ALL_TYPES) cancel(context, type)
     }
@@ -581,17 +718,18 @@ object ReminderScheduler {
             ?.getLong("planDueEpochDay", Long.MIN_VALUE)
             ?.takeIf { it in (today.toEpochDay() - 400)..(today.toEpochDay() + 400) }
             ?.let { LocalDate.ofEpochDay(it) }
-        val appointment = ReminderPreferences.read(context).appointment
+        val prefs = ReminderPreferences.read(context)
         return ReminderMath.wordingFor(
             type = type,
             discreet = discreetMode(context),
             week = due?.let { ReminderMath.completedWeeksOn(it, today) },
             daysUntilPeriod = daysUntil(context, "nextPeriod"),
             daysUntilFertile = daysUntil(context, "fertileStart"),
-            appointmentDaysUntil = appointment?.let {
+            appointmentDaysUntil = prefs.appointment?.let {
                 ChronoUnit.DAYS.between(today, it.toLocalDate())
             },
             today = today,
+            habitLabel = prefs.habitLabel,
         )
     }
 

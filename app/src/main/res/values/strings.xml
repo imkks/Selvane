@@ -1,4 +1,228 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Selvane string resources (Wave F foundation).
+
+  English only for now; this file is the localization prerequisite, not a
+  localization. Values mirror the copy already hard-coded in the UI so the
+  integrator can migrate call sites file by file without changing what she
+  reads. Migration order (see Wave F report): App.kt tabs/header, Profile.kt
+  sections, Reminders.kt wording, Home.kt, then Screens/Consult/Components.
+  Content packs (affirmations, stories, articles, consult) stay in their
+  JSON catalogs and are NOT extracted here.
+
+  Rules: sentence case; discreet wording for anything that can appear in a
+  notification; %1$s / %1$d placeholders only; escape apostrophes.
+-->
 <resources>
+
+    <!-- App -->
     <string name="app_name">Selvane</string>
+    <string name="app_tagline">Your cycle, by moonlight</string>
+
+    <!-- Tabs and modes -->
+    <string name="tab_home">Home</string>
+    <string name="tab_calendar">Calendar</string>
+    <string name="tab_discover">Discover</string>
+    <string name="tab_wellbeing">Wellbeing</string>
+    <string name="tab_baby_and_you">Baby and you</string>
+    <string name="tab_profile">Profile</string>
+    <string name="mode_period">Period</string>
+    <string name="mode_trying">Trying</string>
+    <string name="mode_trying_to_conceive">Trying to conceive</string>
+    <string name="mode_pregnancy">Pregnancy</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_done">Done</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_got_it">Got it</string>
+    <string name="action_keep_my_data">Keep my data</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_save">Save</string>
+    <string name="action_search">Search</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="action_thank_you">Thank you</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_yes">Yes</string>
+    <string name="action_no">No</string>
+    <string name="state_selected">Selected</string>
+    <string name="state_not_selected">Not selected</string>
+
+    <!-- First run / onboarding -->
+    <string name="onboarding_eyebrow">A few gentle questions</string>
+    <string name="onboarding_progress">Question %1$d of %2$d · optional</string>
+    <string name="onboarding_skip_question">Skip this one</string>
+    <string name="onboarding_skip_all">Skip all of these</string>
+    <string name="onboarding_see_plan">See my plan</string>
+    <string name="onboarding_plan_title">Your plan, in short</string>
+    <string name="onboarding_plan_subtitle">Based only on what you chose to share. Change or erase it any time in Profile.</string>
+    <string name="onboarding_start">Start with Selvane</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_begin">Begin</string>
+    <string name="onboarding_mode_period_title">My period</string>
+    <string name="onboarding_mode_period_body">Track your cycle, flow, and daily patterns</string>
+    <string name="onboarding_mode_ttc_title">Trying to conceive</string>
+    <string name="onboarding_mode_ttc_body">Fertile-window estimates, explained honestly</string>
+    <string name="onboarding_mode_pregnancy_title">I\'m pregnant</string>
+    <string name="onboarding_mode_pregnancy_body">Week-by-week notes for you and your baby</string>
+    <string name="onboarding_explore">Just explore first</string>
+
+    <!-- Home -->
+    <string name="home_log_today">Log today</string>
+    <string name="home_period_started">Period started</string>
+    <string name="home_took_a_test">Took a test</string>
+    <string name="home_why_this_date">Why this date?</string>
+    <string name="home_evening_checkin">Evening check-in</string>
+    <string name="home_no_cycles_yet">No cycles logged yet</string>
+    <string name="home_guides_offline">Guides that work offline</string>
+    <string name="home_setup_title">Settling in</string>
+    <string name="home_setup_subtitle">A few small things, whenever you\'re ready. Nothing here is overdue.</string>
+    <string name="home_setup_personalize_title">Answer a few gentle questions</string>
+    <string name="home_setup_personalize_body">So Home reflects you. Every question is skippable.</string>
+    <string name="home_setup_reminders_title">Choose your reminders</string>
+    <string name="home_setup_reminders_body">Gentle, discreet, and easy to switch off.</string>
+    <string name="home_setup_backup_title">Make an encrypted backup</string>
+    <string name="home_setup_backup_body">A copy only you can open, in case this phone is lost.</string>
+    <string name="home_setup_lock_title">Add a PIN or fingerprint</string>
+    <string name="home_setup_lock_body">A quiet lock for a private record.</string>
+    <string name="home_rail_stories_title">For you, today</string>
+    <string name="home_rail_insights_title">Noticing, gently</string>
+
+    <!-- Calendar and phases -->
+    <string name="calendar_title">Calendar</string>
+    <string name="phase_period">Period</string>
+    <string name="phase_fertile">Fertile window</string>
+    <string name="phase_ovulation">Ovulation estimate</string>
+    <string name="phase_pregnancy">Pregnancy</string>
+    <string name="phase_today">Today</string>
+    <string name="calendar_predicted">Predicted</string>
+    <string name="calendar_logged">Logged</string>
+
+    <!-- Discover / wellbeing / consult -->
+    <string name="discover_title">Discover</string>
+    <string name="wellbeing_title">Wellbeing</string>
+    <string name="consult_title">Ask Selvane</string>
+    <string name="consult_not_ai">A guide written ahead of time, not an AI and not medical advice.</string>
+    <string name="affirmations_title">Affirmations</string>
+    <string name="breath_title">Breathe</string>
+    <string name="habits_title">Habits</string>
+
+    <!-- Profile sections -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_name_hint">Tap to edit your name — it never leaves this phone.</string>
+    <string name="profile_name_title">Your name</string>
+    <string name="profile_name_body">Used only for greetings on this phone.</string>
+    <string name="profile_name_label">Name</string>
+    <string name="profile_cycle_preferences">Cycle &amp; preferences</string>
+    <string name="profile_smart_calculate">Smart-calculate from my history (ignores irregular cycles)</string>
+    <string name="profile_your_body">Your body</string>
+    <string name="profile_height_cm">Height in centimetres</string>
+    <string name="profile_save_height">Save height</string>
+    <string name="profile_save_weight">Save weight</string>
+    <string name="profile_log_weight">Log today\'s weight</string>
+    <string name="profile_pregnancy_reminders">Pregnancy reminders</string>
+    <string name="profile_discretion">Discretion</string>
+    <string name="profile_personalization">Your answers</string>
+    <string name="profile_personalization_body">The gentle questions from setup. Edit or erase them here.</string>
+    <string name="profile_personalization_erase">Erase my answers</string>
+    <string name="profile_due_date">Due date</string>
+    <string name="profile_last_period">Last period</string>
+    <string name="profile_pick_due_date">Pick due date</string>
+    <string name="profile_pick_last_period">Pick last period date</string>
+    <string name="profile_change_due_date">Change due date</string>
+    <string name="profile_clear_appointment">Clear appointment date</string>
+    <string name="profile_allow_notifications">Allow notifications</string>
+    <string name="profile_allow_exact_alarms">Allow exact alarms</string>
+    <string name="profile_exact_alarms_body">Exact alarms aren\'t granted yet, so reminders may arrive a little late.</string>
+
+    <!-- Privacy centre -->
+    <string name="privacy_centre_title">Privacy centre</string>
+    <string name="privacy_only_on_this_phone">Only on this phone</string>
+    <string name="privacy_nothing_leaves">Nothing of yours leaves this phone. No account, no ads, no tracking.</string>
+    <string name="privacy_downloads_body">Selvane may download content packs (stories, sounds, art) from our server. It never uploads your record.</string>
+    <string name="privacy_auto_download">Download content automatically</string>
+    <string name="privacy_predictions_estimate">Predictions are estimates, not medical advice or contraception.</string>
+    <string name="privacy_month_on_phone">%1$s, on this phone</string>
+    <string name="privacy_delete_everything">Delete everything</string>
+    <string name="privacy_delete_title">Delete everything?</string>
+    <string name="privacy_delete_confirm_label">Type DELETE to confirm</string>
+    <string name="privacy_garden_growing">Your garden is growing</string>
+
+    <!-- Backup -->
+    <string name="backup_export">Export a copy</string>
+    <string name="backup_export_title">Encrypted backup</string>
+    <string name="backup_password_label">Backup password</string>
+    <string name="backup_password_repeat_label">Repeat password</string>
+    <string name="backup_password_hint">At least 8 characters. Without it, the backup cannot be opened — not even by us.</string>
+    <string name="backup_restore">Restore from a backup</string>
+    <string name="backup_wrong_password">That password didn\'t open this backup.</string>
+    <string name="backup_not_a_backup">That file isn\'t a Selvane backup.</string>
+
+    <!-- PIN and lock -->
+    <string name="pin_current_label">Current PIN</string>
+    <string name="pin_new_label">New PIN (4–8 digits)</string>
+    <string name="pin_repeat_label">Repeat new PIN</string>
+    <string name="pin_save">Save PIN</string>
+    <string name="pin_remove">Remove PIN</string>
+    <string name="pin_unlock_title">Welcome back</string>
+    <string name="pin_wrong">That PIN didn\'t match. Try again.</string>
+    <string name="pin_biometric">Use fingerprint</string>
+    <string name="lock_hide_recents">Hide Selvane from recent apps</string>
+    <string name="lock_discreet_mode">Discreet mode</string>
+    <string name="lock_discreet_body">Notifications and the app switcher stay vague.</string>
+
+    <!-- Reminders: settings -->
+    <string name="reminders_title">Reminders</string>
+    <string name="reminder_period">Period is coming</string>
+    <string name="reminder_fertile">Fertile window</string>
+    <string name="reminder_daily">Daily check-in</string>
+    <string name="reminder_pregnancy_weekly">Weekly milestone</string>
+    <string name="reminder_pregnancy_daily">Daily baby note</string>
+    <string name="reminder_vitamin">Supplements</string>
+    <string name="reminder_appointment">Appointments</string>
+    <string name="reminder_time">Reminder time</string>
+
+    <!-- Reminders: notification wording (discreet first) -->
+    <string name="notification_discreet">A quiet note from Selvane.</string>
+    <string name="notification_discreet_ready">A quiet note from Selvane, when you\'re ready.</string>
+    <string name="notification_period_soon">A gentle heads-up: your period is expected soon.</string>
+    <string name="notification_period_in_days">A gentle heads-up: your period is expected in about %1$d days.</string>
+    <string name="notification_period_tomorrow">A gentle heads-up: your period is expected tomorrow.</string>
+    <string name="notification_period_today">Your period is expected around today.</string>
+    <string name="notification_period_late">Your period was expected a few days ago — bodies vary. Log it when it arrives, if you\'d like.</string>
+    <string name="notification_fertile_today">Your fertile window is estimated to start today.</string>
+    <string name="notification_fertile_tomorrow">Your fertile window is estimated to start tomorrow.</string>
+    <string name="notification_fertile_in_days">Your fertile window is estimated to start in about %1$d days.</string>
+    <string name="notification_fertile_now">You\'re in your estimated fertile window.</string>
+
+    <!-- Mode transitions -->
+    <string name="transition_new_chapter">A new chapter</string>
+    <string name="transition_begin_pregnancy">Begin pregnancy tracking</string>
+    <string name="transition_return_pregnancy_title">Return to pregnancy mode?</string>
+    <string name="transition_return_pregnancy">Return to pregnancy</string>
+    <string name="transition_keep_trying">Keep trying</string>
+    <string name="transition_pause_trying">Pause trying</string>
+
+    <!-- Errors and empty states -->
+    <string name="error_generic">Something didn\'t work. Your record is safe — please try again.</string>
+    <string name="empty_nothing_here">Nothing here yet</string>
+    <string name="empty_nothing_body">When there is something to show, it will appear here.</string>
+
+    <!-- Waves C-F integration (v0.6.0): new modes and wellbeing reminders -->
+    <string name="mode_postpartum">Postpartum</string>
+    <string name="mode_baby">Baby</string>
+    <string name="reminder_affirmation">Daily affirmation</string>
+    <string name="reminder_habit">Habit nudge</string>
+    <string name="reminder_evening">Evening check-in</string>
+    <string name="reminder_daily_log">Daily log note</string>
+    <string name="profile_wellbeing_reminders">Wellbeing reminders</string>
+    <string name="home_daily_note">For today</string>
+    <string name="discover_articles">Articles</string>
+    <string name="discover_guides">Guides</string>
+
 </resources>

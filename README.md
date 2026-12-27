@@ -1,4 +1,4 @@
-# Selvane — Moonphase Plum · offline period / TTC / pregnancy tracker
+# Selvane — Moonphase Plum · offline period / TTC / pregnancy / postpartum / baby tracker
 
 Native Android app built from the Femin offline feature structure
 (`~/workspace/your_files/femin-offline-full-feature-list.md`). App code and
@@ -37,7 +37,7 @@ nothing for CI to miss. The exact look varies by phone/OEM.
 egress-CA truststore) adapted from Homefolio. Toolchain: AGP 8.7.3, Kotlin 2.1.0,
 Compose BOM 2025.01.00, Room 2.6.1, JDK 17, compileSdk/targetSdk 35, minSdk 26.
 
-Debug APK: `~/workspace/your_files/Selvane-v0.5.0.apk` (v0.5.0, versionCode 12).
+Debug APK: `~/workspace/your_files/Selvane-v0.6.0.apk` (v0.6.0, versionCode 13).
 Package id is still `app.cycleoffline` (rename before release if desired);
 the app label/wordmark is **Selvane**.
 
@@ -69,6 +69,76 @@ Version shown in Profile footer.
 - Rebuild packs: `python3 scripts/prepare_resources.py --source <extracted_dir>`
 - Publish to R2: `./cloudflare-r2/publish.sh <r2-bucket-name>`
 - Point APK at your R2 URL: `gradle :app:assembleRelease -PcdnBaseUrl=https://<your-r2-domain>`
+
+## Waves C–F (v0.6.0, 27 Dec 2026)
+- **Five modes, nothing deleted on switch:** period, trying to conceive,
+  pregnancy, postpartum, baby. All 25 switch pairs are allowed and
+  non-destructive (`ModeSwitchMatrix`); leaving pregnancy still goes
+  through the gentle end-of-pregnancy flow (baby arrived / pregnancy
+  ended / just switching views), which now offers postpartum recovery
+  and baby alongside period/TTC/rest. Postpartum home follows recovery
+  day by day (41-day arc, bleeding/mood/sleep/feeding log, check-up
+  suggestions); baby home keeps feeding, sleep, diapers, growth and
+  milestones. Birth-date, baby-profile and growth dialogs included;
+  arriving from pregnancy starts counting from today, correctable
+  anytime. Calendar in postpartum/baby shows logged days only — no
+  cycle predictions or period backfill.
+- **Tabs stay stable; Wellbeing is never evicted.** Pregnancy gets a
+  sixth destination (Baby and you) beside Wellbeing instead of swapping
+  it out; postpartum/baby keep the standard five with their recovery /
+  baby Home. Nothing moves under her thumb between modes.
+- **Daily layer (Wave C):** 294 distinct pregnancy day notes, 224 phase
+  notes (4 phases × 28, plus TTC variants), 41 postpartum day notes —
+  shown as the Home daily-note card (postpartum note inside postpartum
+  home). Yoga is now 8 units / 51 poses tagged by trimester, cycle phase
+  or postpartum, each pose with instruction, caution and a timer.
+  Affirmation streak is recorded on view and rendered kindly (no guilt
+  copy). Ten reminder types: period, fertile, daily log note, pregnancy
+  weekly/daily/vitamin, appointment, plus new affirmation, habit (with
+  optional habit name) and evening check-in — toggles and half-hour time
+  steppers in Profile, discreet wording throughout, boot reschedule,
+  alarms 4101–4110 cancelled by delete-everything.
+- **Consult + reading (Wave E):** Ask Selvane is now 252 branching
+  answers in 18 topic groups (group shelf, starters, follow-up
+  branching) plus the original 150 answers reachable via search — 402
+  in all, one tap from Home. Discover adds 54 long articles
+  (search/category/saved filter, full reader with related reading,
+  saved ids in prefs) and a 15-card guides shelf, beside the existing
+  stories and short guides. Symptoms grew 30 → 67 entries (legacy labels
+  verbatim, so history stored as labels keeps resolving; categories,
+  search, frequent-first, still two taps). Articles for symptoms logged
+  today surface on Home.
+- **Personalization (Wave F):** optional 10-question questionnaire
+  offered after Begin (never gating; every question skippable, skip-all
+  settles it), revisited/edited/erased in Profile, reflected back as a
+  plan summary, a Home setup checklist (dismissal persisted, hidden
+  when done) and a story/insight rail. Answers are encrypted at rest
+  (AES-256-GCM, Android Keystore key; plaintext fallback values migrate
+  on startup). **Honest encryption claim: personalization answers are
+  encrypted; the Room database is not yet** — SQLCipher was deferred
+  with a migration plan in `ENCRYPTION-DECISION.md`, and backups remain
+  password-encrypted files. Answers are deliberately not in backups yet.
+- **Backup/delete completeness:** backup payload v3
+  (`SELVANE-DATA-3`; v1/v2 backups still restore, and restoring one
+  keeps the on-phone postpartum/baby record and wellbeing reminder
+  choices) adds the postpartum/baby codec field and the Wave C
+  `reminder_plan` keys. Delete-everything also clears
+  `selvane_postpartum_baby`, `selvane_personalization`,
+  `selvane_saved_articles` and `selvane_home` prefs and cancels alarms
+  4108–4110.
+- **Strings:** 178 resources in `strings.xml`. Migrated so far: App tab
+  labels, header mode pill + mode menu, Home daily-note/consult/checklist
+  headings, Discover headings, Consult title, Profile title and section
+  headers (cycle & preferences, pregnancy/wellbeing reminders, privacy
+  centre, discretion, personalization) and reminder names. The rest of
+  the hard-coded copy is deferred explicitly — migration continues file
+  by file without changing what she reads.
+- Honest gaps: postpartum/baby hero art is the drawn moon fallback (no
+  art batch yet); questionnaire questions are period/TTC/pregnancy
+  framed (postpartum/baby reuse the pregnancy set); appointment time
+  still date + 9:00 default; pregnancy reminder times still fixed 9:00
+  (wellbeing reminders have time steppers); saved-article state is
+  prefs, not Room; database encryption deferred as above.
 
 ## Wave A+B (v0.5.0, 27 Dec 2026)
 - No demo contamination: fresh installs seed nothing; "look around
@@ -210,10 +280,12 @@ kdf=PBKDF2WithHmacSHA256 iterations=210000 salt=<base64> iv=<base64>
 cipher=AES/GCM/NoPadding
 <base64 ciphertext>
 ```
-Plaintext payload: `SELVANE-DATA-1` header, then tab-separated records
+Plaintext payload: `SELVANE-DATA-3` header (v1/v2 payloads still decode),
+then tab-separated records
 (`setting`, `period_log`, `period_cycle`, `symptom_log`, `weight_log`, `kick`,
 `letter`, `todo`, `habit`, `habit_history`, `affirmation`, `article`,
-`baby_name`, `story`); free-text fields are Base64 so notes/letters survive
+`baby_name`, `story`, `body_profile`, `letter_photo`, `postpartum_baby`,
+`reminder_plan`); free-text fields are Base64 so notes/letters survive
 verbatim. Default filename `selvane-backup-<date>.selvane`. The password never
 leaves the device; without it the file cannot be opened (GCM authentication
 fails on a wrong password or tampering).

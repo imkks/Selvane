@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +64,11 @@ import app.cycleoffline.biometricReady
 import app.cycleoffline.data.BackupCodec
 import app.cycleoffline.data.BodyProfileEntity
 import app.cycleoffline.data.ExploreModePrefs
+import app.cycleoffline.data.ModeSwitchMatrix
+import app.cycleoffline.data.PersonalAnswers
+import app.cycleoffline.data.PersonalizationStore
+import app.cycleoffline.data.PostpartumBabyStore
+import app.cycleoffline.data.planSummary
 import app.cycleoffline.data.BackupCrypto
 import app.cycleoffline.data.PinStore
 import app.cycleoffline.data.Repository
@@ -189,11 +198,16 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     hideFromRecents = m["hideFromRecents"]?.toBooleanStrictOrNull() ?: hideFromRecents,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     repo: Repository,
     pinStore: PinStore,
     settings: Settings,
+    personalAnswers: PersonalAnswers = PersonalAnswers(),
+    onOpenQuestions: () -> Unit = {},
+    onAnswersErased: () -> Unit = {},
+    // Last, so trailing-lambda call sites keep binding here.
     onSettings: (Settings) -> Unit,
 ) {
     val context = LocalContext.current
@@ -361,6 +375,7 @@ fun ProfileScreen(
     var showEndFlow by remember { mutableStateOf(false) }
     var showPregnancyStart by remember { mutableStateOf(false) }
     var confirmPregnancyReturn by remember { mutableStateOf(false) }
+    var switchNote by remember { mutableStateOf<String?>(null) }
     var showDueEdit by remember { mutableStateOf(false) }
     var dateTarget by remember { mutableStateOf<ProfileDateTarget?>(null) }
     var pickedDueDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -375,7 +390,19 @@ fun ProfileScreen(
             target == Mode.PREGNANCY && settings.dueEpochDay == null ->
                 showPregnancyStart = true
             target == Mode.PREGNANCY -> confirmPregnancyReturn = true
-            else -> onSettings(settings.copy(mode = target))
+            else -> {
+                // Safe, non-destructive switch (ModeSwitchMatrix: all 25
+                // pairs allowed, nothing deleted). Postpartum/baby
+                // transitions state that plainly, once.
+                if (target == Mode.POSTPARTUM || target == Mode.BABY ||
+                    settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
+                ) {
+                    switchNote = ModeSwitchMatrix.switchNote(
+                        settings.mode.toMode5(), target.toMode5(),
+                    )
+                }
+                onSettings(settings.copy(mode = target))
+            }
         }
     }
 
@@ -384,7 +411,10 @@ fun ProfileScreen(
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, ::requestMode, {})
             Spacer(Modifier.height(24.dp))
-            Text("Profile", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                stringResource(R.string.profile_title),
+                style = MaterialTheme.typography.headlineLarge,
+            )
             Spacer(Modifier.height(20.dp))
             // Identity card
             Card(
@@ -436,12 +466,15 @@ fun ProfileScreen(
             Spacer(Modifier.height(20.dp))
             // Cycle & preferences
             PlumCard {
-                Text("Cycle & preferences",
+                Text(stringResource(R.string.profile_cycle_preferences),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 SettingsRow("Tracking mode", modePillLabel(settings.mode)) { toggleRow("mode") }
                 if (expandedRow == "mode") {
                     Column(Modifier.padding(bottom = 16.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Mode.values().forEach { m ->
                                 SelvaneChip(modePillLabel(m), selected = settings.mode == m) {
                                     requestMode(m)
@@ -504,6 +537,8 @@ fun ProfileScreen(
                 }
                 DividerLine()
                 val anyReminder = settings.remindPeriod || settings.remindFertile || settings.remindDaily ||
+                    pregReminders.affirmationEnabled || pregReminders.habitEnabled ||
+                    pregReminders.eveningEnabled ||
                     (settings.mode == Mode.PREGNANCY &&
                         (pregReminders.weeklyEnabled || pregReminders.dailyEnabled ||
                             pregReminders.vitaminEnabled ||
@@ -536,13 +571,16 @@ fun ProfileScreen(
                         ReminderToggle("Fertile window starts", settings.remindFertile) {
                             onSettings(settings.copy(remindFertile = it))
                         }
-                        ReminderToggle("Daily note", settings.remindDaily) {
+                        ReminderToggle(
+                            stringResource(R.string.reminder_daily_log),
+                            settings.remindDaily,
+                        ) {
                             onSettings(settings.copy(remindDaily = it))
                         }
                         Spacer(Modifier.height(16.dp))
                         DividerLine()
                         Spacer(Modifier.height(16.dp))
-                        Text("Pregnancy reminders",
+                        Text(stringResource(R.string.profile_pregnancy_reminders),
                             style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -602,9 +640,117 @@ fun ProfileScreen(
                                 }) { Text("Clear appointment date") }
                             }
                         }
+                        Spacer(Modifier.height(16.dp))
+                        DividerLine()
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.profile_wellbeing_reminders),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "For every mode. Discreet wording applies here too.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        ReminderToggle(
+                            stringResource(R.string.reminder_affirmation),
+                            pregReminders.affirmationEnabled,
+                            explanation = "One kind sentence at " +
+                                formatReminderTime(
+                                    pregReminders.affirmationHour,
+                                    pregReminders.affirmationMinute,
+                                ) + ".",
+                        ) { setPregReminder(ReminderPlan.TYPE_AFFIRMATION, it) }
+                        if (pregReminders.affirmationEnabled) {
+                            ReminderTimeStepper(
+                                hour = pregReminders.affirmationHour,
+                                minute = pregReminders.affirmationMinute,
+                                onChange = { h, m ->
+                                    ReminderPreferences.setTime(
+                                        context, ReminderPlan.TYPE_AFFIRMATION, h, m,
+                                    )
+                                    pregReminders = ReminderPreferences.read(context)
+                                },
+                            )
+                        }
+                        ReminderToggle(
+                            stringResource(R.string.reminder_habit),
+                            pregReminders.habitEnabled,
+                            explanation = "A gentle nudge at " +
+                                formatReminderTime(
+                                    pregReminders.habitHour, pregReminders.habitMinute,
+                                ) + ", for one small ritual.",
+                        ) { setPregReminder(ReminderPlan.TYPE_HABIT, it) }
+                        if (pregReminders.habitEnabled) {
+                            ReminderTimeStepper(
+                                hour = pregReminders.habitHour,
+                                minute = pregReminders.habitMinute,
+                                onChange = { h, m ->
+                                    ReminderPreferences.setTime(
+                                        context, ReminderPlan.TYPE_HABIT, h, m,
+                                    )
+                                    pregReminders = ReminderPreferences.read(context)
+                                },
+                            )
+                            var habitLabelDraft by remember(pregReminders.habitLabel) {
+                                mutableStateOf(pregReminders.habitLabel ?: "")
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                OutlinedTextField(
+                                    habitLabelDraft,
+                                    { habitLabelDraft = it.take(60) },
+                                    label = { Text("Habit name (optional)") },
+                                    singleLine = true,
+                                    shape = Radius.Control,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        ReminderPreferences.setHabitLabel(
+                                            context, habitLabelDraft,
+                                        )
+                                        pregReminders =
+                                            ReminderPreferences.read(context)
+                                        message = "Habit name saved, only on this phone."
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("Save") }
+                            }
+                            Text(
+                                "Shown in the reminder itself, never on the " +
+                                    "lock screen and never in discreet mode.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        ReminderToggle(
+                            stringResource(R.string.reminder_evening),
+                            pregReminders.eveningEnabled,
+                            explanation = "Sixty quiet seconds to close the day, at " +
+                                formatReminderTime(
+                                    pregReminders.eveningHour,
+                                    pregReminders.eveningMinute,
+                                ) + ".",
+                        ) { setPregReminder(ReminderPlan.TYPE_EVENING, it) }
+                        if (pregReminders.eveningEnabled) {
+                            ReminderTimeStepper(
+                                hour = pregReminders.eveningHour,
+                                minute = pregReminders.eveningMinute,
+                                onChange = { h, m ->
+                                    ReminderPreferences.setTime(
+                                        context, ReminderPlan.TYPE_EVENING, h, m,
+                                    )
+                                    pregReminders = ReminderPreferences.read(context)
+                                },
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Period, fertile and daily reminder time: " +
+                            "Period, fertile and daily log reminder time: " +
                                 "%02d:00".format(settings.reminderHour) +
                                 ". Pregnancy reminders use the times above.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -713,6 +859,67 @@ fun ProfileScreen(
                 },
             )
             Spacer(Modifier.height(20.dp))
+            // Personalization (Wave F): revisit or erase her answers.
+            // Answers are encrypted at rest on this phone; the database
+            // itself is not yet encrypted (see ENCRYPTION-DECISION.md).
+            PlumCard {
+                Text(
+                    stringResource(R.string.profile_personalization),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (personalAnswers.answeredCount > 0)
+                        stringResource(R.string.profile_personalization_body) +
+                            " ${personalAnswers.answeredCount} answered so far."
+                    else stringResource(R.string.profile_personalization_body),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+                if (personalAnswers.settled) {
+                    Spacer(Modifier.height(12.dp))
+                    planSummary(
+                        personalAnswers,
+                        when (settings.mode) {
+                            Mode.TTC -> "ttc"
+                            Mode.PREGNANCY, Mode.POSTPARTUM, Mode.BABY -> "pregnancy"
+                            Mode.PERIOD -> "period"
+                        },
+                    ).take(3).forEach { line ->
+                        Text(
+                            "· $line",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenQuestions,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            if (personalAnswers.settled) "Revisit my answers"
+                            else "Answer a few questions",
+                        )
+                    }
+                    if (personalAnswers.answeredCount > 0 || personalAnswers.settled) {
+                        TextButton(
+                            onClick = {
+                                PersonalizationStore.clear(context)
+                                onAnswersErased()
+                                message = "Your answers were erased from this phone."
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.profile_personalization_erase))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
             // Privacy centre
             Card(
                 Modifier.fillMaxWidth()
@@ -723,7 +930,9 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.padding(Space.Card)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Privacy centre", style = MaterialTheme.typography.headlineMedium,
+                        Text(
+                        stringResource(R.string.privacy_centre_title),
+                        style = MaterialTheme.typography.headlineMedium,
                             modifier = Modifier.weight(1f))
                         Icon(SelvaneIcons.Lock, contentDescription = null,
                             tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
@@ -800,7 +1009,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(20.dp))
             // Discretion: privacy she can feel, each toggle explained honestly.
             PlumCard {
-                Text("Discretion",
+                Text(stringResource(R.string.profile_discretion),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(8.dp))
                 PrivacyToggle(
@@ -1059,6 +1268,18 @@ fun ProfileScreen(
         )
     }
 
+    switchNote?.let { note ->
+        AlertDialog(
+            onDismissRequest = { switchNote = null },
+            title = { Text(stringResource(R.string.transition_new_chapter)) },
+            text = { Text(note) },
+            confirmButton = {
+                TextButton(onClick = { switchNote = null }) {
+                    Text(stringResource(R.string.action_got_it))
+                }
+            },
+        )
+    }
     if (showEndFlow) {
         EndOfPregnancyDialog(
             suggestedNext = endFlowTarget,
@@ -1073,6 +1294,23 @@ fun ProfileScreen(
                         context.getSharedPreferences("selvane_pregnancy", Context.MODE_PRIVATE)
                             .edit().remove("last_seen_week").apply()
                     }
+                }
+                if (nextMode == Mode.POSTPARTUM || nextMode == Mode.BABY) {
+                    // Start counting from today if no birth date yet;
+                    // correctable anytime from Home.
+                    val record = PostpartumBabyStore.load(context)
+                    val todayEpoch = LocalDate.now().toEpochDay()
+                    PostpartumBabyStore.save(
+                        context,
+                        record.copy(
+                            postpartum = if (record.postpartum.birthEpochDay == null)
+                                record.postpartum.copy(birthEpochDay = todayEpoch)
+                            else record.postpartum,
+                            baby = if (record.baby.birthEpochDay == null)
+                                record.baby.copy(birthEpochDay = todayEpoch)
+                            else record.baby,
+                        ),
+                    )
                 }
                 onSettings(settings.copy(
                     mode = nextMode,
@@ -1496,9 +1734,9 @@ private fun EndOfPregnancyDialog(
                                 ProfilePregnancyEnding.ARRIVED ->
                                     "Your pregnancy letters and notes are kept as a " +
                                         "keepsake, and the week-by-week countdown will " +
-                                        "quietly stop. Rest and recovery come first — " +
-                                        "Selvane will be here when your cycle returns, " +
-                                        "whenever that is."
+                                        "quietly stop. Rest and recovery come first. " +
+                                        "Postpartum mode follows your recovery, and " +
+                                        "baby mode keeps feeding, sleep and growth."
                                 ProfilePregnancyEnding.ENDED ->
                                     "Thank you for trusting Selvane with this. There " +
                                         "is no right way to feel, and nothing you need " +
@@ -1525,6 +1763,22 @@ private fun EndOfPregnancyDialog(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(16.dp))
+                        if (ending == ProfilePregnancyEnding.ARRIVED ||
+                            ending == ProfilePregnancyEnding.EXPLORING
+                        ) {
+                            SelvaneChip(
+                                "Postpartum recovery",
+                                selected = !rest && next == Mode.POSTPARTUM,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { next = Mode.POSTPARTUM; rest = false }
+                            Spacer(Modifier.height(8.dp))
+                            SelvaneChip(
+                                "Baby",
+                                selected = !rest && next == Mode.BABY,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { next = Mode.BABY; rest = false }
+                            Spacer(Modifier.height(8.dp))
+                        }
                         SelvaneChip(
                             "Track my period",
                             selected = !rest && next == Mode.PERIOD,
@@ -1845,6 +2099,38 @@ private fun BodyCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/** Half-hour stepper for a wellbeing reminder time (48dp targets). */
+@Composable
+private fun ReminderTimeStepper(
+    hour: Int,
+    minute: Int,
+    onChange: (hour: Int, minute: Int) -> Unit,
+) {
+    fun shift(deltaMinutes: Int) {
+        val total = ((hour * 60 + minute + deltaMinutes) % 1440 + 1440) % 1440
+        onChange(total / 60, total % 60)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            "At ${formatReminderTime(hour, minute)}",
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedButton(
+            onClick = { shift(-30) },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Earlier") }
+        OutlinedButton(
+            onClick = { shift(30) },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Later") }
     }
 }
 

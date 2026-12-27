@@ -83,7 +83,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
+import app.cycleoffline.data.AffirmationStreak
+import app.cycleoffline.data.Articles
 import app.cycleoffline.data.ConsultGuide
+import app.cycleoffline.data.Guides
+import app.cycleoffline.data.LongArticle
+import app.cycleoffline.data.YogaUnit
+import app.cycleoffline.data.YogaUnits
+import app.cycleoffline.reminders.ReminderPreferences
 import app.cycleoffline.data.Content
 import app.cycleoffline.data.FileAmbientPlayer
 import app.cycleoffline.data.HeartbeatPlayer
@@ -2042,6 +2051,8 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
 fun DiscoverScreen(
     repo: Repository,
     settings: Settings,
+    initialConsult: Boolean = false,
+    onConsultClosed: () -> Unit = {},
     onMode: (Mode) -> Unit,
     onProfile: () -> Unit,
     onWellbeing: () -> Unit,
@@ -2055,7 +2066,12 @@ fun DiscoverScreen(
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
     var openStory by remember { mutableStateOf<StoryGuide?>(null) }
-    var showConsult by rememberSaveable { mutableStateOf(false) }
+    var showConsult by rememberSaveable(initialConsult) { mutableStateOf(initialConsult) }
+    // Wave E long articles + guides.
+    var openArticle by remember { mutableStateOf<LongArticle?>(null) }
+    var savedArticleIds by remember { mutableStateOf(SavedArticlesPrefs.load(context)) }
+    var articleCategory by remember { mutableStateOf("All") }
+    var expandedGuide by remember { mutableStateOf<String?>(null) }
 
     val savedStoryIds = remember(savedStories) { savedStories.map { it.storyId }.toSet() }
     val categories = remember(allStories) {
@@ -2065,7 +2081,9 @@ fun DiscoverScreen(
     }
     val visible = Content.articles.filter { article ->
         val inCategory = when (category) {
-            "All" -> settings.mode.key in article.modes
+            // Postpartum/baby have no legacy mode key: show the library.
+            "All" -> settings.mode.key in article.modes ||
+                settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
             "Saved" -> states.any { it.articleId == article.id && it.saved }
             else -> article.category.equals(category, ignoreCase = true)
         }
@@ -2075,7 +2093,8 @@ fun DiscoverScreen(
     val visibleStories = remember(allStories, category, query, settings.mode, savedStoryIds) {
         allStories.filter { story ->
             val inCategory = when (category) {
-                "All" -> settings.mode.key in story.modes
+                "All" -> settings.mode.key in story.modes ||
+                    settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
                 "Saved" -> story.id in savedStoryIds
                 else -> story.category.equals(category, ignoreCase = true)
             }
@@ -2104,7 +2123,28 @@ fun DiscoverScreen(
     if (showConsult) {
         ConsultScreen(
             initialTopic = ConsultGuide.topicForMode(settings.mode.key),
-            onBack = { showConsult = false },
+            onBack = { showConsult = false; onConsultClosed() },
+        )
+        return
+    }
+
+    openArticle?.let { article ->
+        ArticleReader(
+            article = article,
+            related = Articles.related(article),
+            saved = article.id in savedArticleIds,
+            onToggleSaved = {
+                savedArticleIds = if (article.id in savedArticleIds)
+                    savedArticleIds - article.id else savedArticleIds + article.id
+                SavedArticlesPrefs.save(context, savedArticleIds)
+            },
+            onOpenRelated = { openArticle = it },
+            onPhaseTag = { tag ->
+                articleCategory = "All"
+                query = phaseTagLabel(tag)
+                openArticle = null
+            },
+            onBack = { openArticle = null },
         )
         return
     }
@@ -2114,10 +2154,20 @@ fun DiscoverScreen(
             Spacer(Modifier.height(20.dp))
             SelvaneHeader(settings, onMode, onProfile)
             Spacer(Modifier.height(24.dp))
-            Text("Discover", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                stringResource(R.string.tab_discover),
+                style = MaterialTheme.typography.headlineLarge,
+            )
             Spacer(Modifier.height(8.dp))
-            Text("Guides and ${allStories.size} quick stories, kept on this phone",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                when (settings.mode) {
+                    Mode.POSTPARTUM -> "Recovery reading, guides and quick stories, kept on this phone"
+                    Mode.BABY -> "Baby reading, guides and quick stories, kept on this phone"
+                    else -> "Articles, guides and ${allStories.size} quick stories, kept on this phone"
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+            )
             Spacer(Modifier.height(20.dp))
             SearchPill(query, { query = it }, "Search guides & stories")
             Spacer(Modifier.height(16.dp))
@@ -2318,6 +2368,81 @@ fun DiscoverScreen(
                     .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)))
             }
         }
+        // Wave E long articles: search + category filter + saved shelf,
+        // opening the full reader. Phase-relevant reading sorts first.
+        item {
+            Spacer(Modifier.height(Space.Lg))
+            Eyebrow(
+                stringResource(R.string.discover_articles) +
+                    " · ${Articles.all.size} long reads",
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Space.Sm),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                (listOf("All", "Saved") + Articles.categories).forEach { c ->
+                    SelvaneChip(c, selected = articleCategory == c) {
+                        articleCategory = c
+                    }
+                }
+            }
+            Spacer(Modifier.height(Space.Xs))
+        }
+        val phaseTagForMode = when (settings.mode) {
+            Mode.PREGNANCY -> "pregnancy"
+            Mode.POSTPARTUM -> "postpartum"
+            Mode.TTC -> "ttc"
+            Mode.BABY -> "postpartum"
+            Mode.PERIOD -> "period"
+        }
+        val visibleArticles = Articles.search(query)
+            .filter { article ->
+                when (articleCategory) {
+                    "All" -> true
+                    "Saved" -> article.id in savedArticleIds
+                    else -> article.category.equals(articleCategory, ignoreCase = true)
+                }
+            }
+            .sortedByDescending { phaseTagForMode in it.phaseTags }
+        if (visibleArticles.isEmpty()) {
+            item {
+                EmptyState(
+                    if (articleCategory == "Saved") "No saved articles yet"
+                    else "No articles match",
+                    if (articleCategory == "Saved")
+                        "Save an article from its reader and it will wait for you here, offline."
+                    else "Try another search or category — every article here is bundled in the app.",
+                )
+                Spacer(Modifier.height(Space.Md))
+            }
+        } else {
+            items(visibleArticles, key = { "article-" + it.id }) { article ->
+                ArticleRow(article = article, onClick = { openArticle = article })
+            }
+        }
+        // Wave E guides shelf: short step-by-step cards, one open at a time.
+        val visibleGuides = Guides.search(query)
+        if (visibleGuides.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Space.Lg))
+                Eyebrow(
+                    stringResource(R.string.discover_guides) +
+                        " · ${visibleGuides.size} step-by-step",
+                )
+                Spacer(Modifier.height(Space.Sm))
+            }
+            items(visibleGuides, key = { "guide-" + it.id }) { guide ->
+                GuideCardView(
+                    guide = guide,
+                    expanded = expandedGuide == guide.id,
+                    onToggle = {
+                        expandedGuide = if (expandedGuide == guide.id) null else guide.id
+                    },
+                )
+                Spacer(Modifier.height(Space.Sm))
+            }
+        }
         item {
             Spacer(Modifier.height(20.dp))
             PlumCard {
@@ -2475,6 +2600,16 @@ fun WellbeingScreen(
         mutableStateOf((LocalDate.now().toEpochDay() % allAffirmations.size.coerceAtLeast(1)).toInt())
     }
     var yogaOpen by remember { mutableStateOf(false) }
+    var affirmationSeenDays by remember {
+        mutableStateOf(ReminderPreferences.affirmationSeenDays(context))
+    }
+    var editingHabit by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var deletingHabit by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    // Seeing today's affirmation counts, kindly: record once per open.
+    LaunchedEffect(Unit) {
+        ReminderPreferences.recordAffirmationSeen(context)
+        affirmationSeenDays = ReminderPreferences.affirmationSeenDays(context)
+    }
     var soundscapesOpen by remember { mutableStateOf(false) }
     var showConsult by rememberSaveable { mutableStateOf(false) }
     // Prefix "synth:" for built-in offline noise, "r2:<id>" for downloaded studio tracks.
@@ -2598,6 +2733,14 @@ fun WellbeingScreen(
                 Box(Modifier.background(Brand.PlumDeep)) {
                     Column(Modifier.padding(Space.Card)) {
                         Eyebrow("Today's affirmation · ${activeAffirmations.size} in set")
+                        Spacer(Modifier.height(Space.Xs))
+                        Text(
+                            AffirmationStreak.message(
+                                affirmationSeenDays, LocalDate.now(),
+                            ),
+                            color = Brand.Apricot,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
                         Spacer(Modifier.height(16.dp))
                         Text("“${affirmation.text}”", style = MaterialTheme.typography.headlineMedium)
                         Spacer(Modifier.height(20.dp))
@@ -2726,13 +2869,59 @@ fun WellbeingScreen(
                                     tint = Brand.PlumInk, modifier = Modifier.size(SelvaneIcons.IconSize))
                             }
                             Spacer(Modifier.size(16.dp))
-                            Text(habit.name, style = MaterialTheme.typography.bodyLarge,
+                            Text(
+                                habit.name, style = MaterialTheme.typography.bodyLarge,
                                 color = if (done) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { editingHabit = habit.id to habit.name },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Edit", style = MaterialTheme.typography.labelMedium) }
+                            TextButton(
+                                onClick = { deletingHabit = habit.id to habit.name },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    "Delete",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                // Expanded habit options: one tap adds, completion persists
+                // in habit history like every other habit.
+                val habitSuggestions = listOf(
+                    "Drink a glass of water", "Ten-minute walk", "Vitamins",
+                    "Stretch before bed", "Lights out by ten", "Morning daylight",
+                    "Pelvic floor set", "Write one line", "No phone for an hour",
+                    "Eat a proper breakfast",
+                ).filter { suggestion ->
+                    habits.none { it.name.equals(suggestion, ignoreCase = true) }
+                }
+                if (habitSuggestions.isNotEmpty()) {
+                    Text(
+                        "Small rituals to try",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(Space.Xs))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        habitSuggestions.forEach { suggestion ->
+                            SelvaneChip(suggestion, selected = false) {
+                                scope.launch { repo.addHabit(suggestion) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(Space.Sm))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(habitInput, { habitInput = it }, label = { Text("New habit") },
@@ -2748,7 +2937,8 @@ fun WellbeingScreen(
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ToolCard(
                     icon = SelvaneIcons.Leaf, title = "Gentle yoga",
-                    sub = "12 minutes · gentle in pregnancy", modifier = Modifier.weight(1f),
+                    sub = "${YogaUnits.all.size} short units · with cautions",
+                    modifier = Modifier.weight(1f),
                 ) { yogaOpen = !yogaOpen }
                 ToolCard(
                     icon = SelvaneIcons.Sound, title = "Soundscapes",
@@ -2839,16 +3029,7 @@ fun WellbeingScreen(
             }
             if (yogaOpen) {
                 Spacer(Modifier.height(16.dp))
-                PlumCard {
-                    Eyebrow("Gentle sequence")
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Cat-cow (1 min) · Side stretch (2 min) · Supported squat (2 min) · " +
-                            "Wall calf stretch (2 min) · Seated breathing (3 min) · Rest on your side (2 min).\n\n" +
-                            "Move within comfort and stop if anything hurts.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
+                YogaUnitsPanel(settings = settings)
             }
             if (activeSoundLabel != null) {
                 Spacer(Modifier.height(12.dp))
@@ -2865,6 +3046,286 @@ fun WellbeingScreen(
             Spacer(Modifier.height(16.dp))
             ConsultEntryCard { showConsult = true }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    editingHabit?.let { (habitId, habitName) ->
+        var draft by remember(habitId) { mutableStateOf(habitName) }
+        AlertDialog(
+            onDismissRequest = { editingHabit = null },
+            title = { Text("Edit habit") },
+            text = {
+                OutlinedTextField(
+                    draft, { draft = it.take(80) },
+                    label = { Text("Habit") },
+                    singleLine = true,
+                    shape = Radius.Control,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { repo.renameHabit(habitId, draft) }
+                        editingHabit = null
+                    },
+                    enabled = draft.isNotBlank(),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { editingHabit = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Cancel") }
+            },
+        )
+    }
+    deletingHabit?.let { (habitId, habitName) ->
+        AlertDialog(
+            onDismissRequest = { deletingHabit = null },
+            title = { Text("Delete this habit?") },
+            text = {
+                Text(
+                    "\u201C$habitName\u201D and its completion history will be " +
+                        "removed from this phone. Nothing else changes.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { repo.deleteHabit(habitId) }
+                        deletingHabit = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { deletingHabit = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Keep it") }
+            },
+        )
+    }
+}
+
+/** Wave C yoga units: tag-filtered list, pose-by-pose timer and cautions. */
+@Composable
+private fun YogaUnitsPanel(settings: Settings) {
+    val defaultTag = remember(settings.mode, settings.dueEpochDay) {
+        when (settings.mode) {
+            Mode.POSTPARTUM, Mode.BABY -> "postpartum"
+            Mode.PREGNANCY -> {
+                val weeks = settings.dueEpochDay?.let { due ->
+                    ((280 - (due - LocalDate.now().toEpochDay())) / 7).toInt()
+                } ?: 20
+                when {
+                    weeks < 14 -> "trimester1"
+                    weeks < 28 -> "trimester2"
+                    else -> "trimester3"
+                }
+            }
+            Mode.TTC -> "follicular"
+            Mode.PERIOD -> "menstrual"
+        }
+    }
+    var tag by remember(defaultTag) { mutableStateOf(defaultTag) }
+    var openUnitId by remember { mutableStateOf<String?>(null) }
+    var poseIndex by remember { mutableStateOf(0) }
+    var secondsLeft by remember { mutableStateOf(0) }
+    var timerRunning by remember { mutableStateOf(false) }
+
+    fun tagLabel(t: String): String = when (t) {
+        "trimester1" -> "First trimester"
+        "trimester2" -> "Second trimester"
+        "trimester3" -> "Third trimester"
+        "menstrual" -> "Period days"
+        "follicular" -> "Building phase"
+        "ovulation" -> "Fertile window"
+        "luteal" -> "Luteal phase"
+        "postpartum" -> "Postpartum"
+        else -> t
+    }
+
+    LaunchedEffect(timerRunning, secondsLeft) {
+        if (timerRunning && secondsLeft > 0) {
+            delay(1000)
+            secondsLeft -= 1
+            if (secondsLeft == 0) timerRunning = false
+        }
+    }
+
+    PlumCard {
+        Eyebrow("Gentle yoga · ${YogaUnits.all.size} units")
+        Spacer(Modifier.height(Space.Sm))
+        Text(
+            "Gentle movement and breathing, not medical treatment. Every " +
+                "pose carries its caution — stop with pain, dizziness, " +
+                "bleeding, fluid loss or reduced baby movements, and " +
+                "contact a clinician.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(Space.Md))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            YogaUnits.tags.forEach { t ->
+                SelvaneChip(tagLabel(t), selected = tag == t) {
+                    tag = t
+                    openUnitId = null
+                    timerRunning = false
+                }
+            }
+        }
+        Spacer(Modifier.height(Space.Md))
+        YogaUnits.forTag(tag).forEach { unit ->
+            YogaUnitRow(
+                unit = unit,
+                expanded = openUnitId == unit.id,
+                poseIndex = poseIndex,
+                secondsLeft = secondsLeft,
+                timerRunning = timerRunning,
+                onToggle = {
+                    if (openUnitId == unit.id) {
+                        openUnitId = null
+                        timerRunning = false
+                    } else {
+                        openUnitId = unit.id
+                        poseIndex = 0
+                        secondsLeft = unit.poses.firstOrNull()?.seconds ?: 0
+                        timerRunning = false
+                    }
+                },
+                onPose = { index ->
+                    poseIndex = index
+                    secondsLeft = unit.poses.getOrNull(index)?.seconds ?: 0
+                    timerRunning = false
+                },
+                onTimerToggle = {
+                    if (secondsLeft == 0) {
+                        secondsLeft = unit.poses.getOrNull(poseIndex)?.seconds ?: 0
+                    }
+                    timerRunning = !timerRunning
+                },
+            )
+            Spacer(Modifier.height(Space.Sm))
+        }
+    }
+}
+
+@Composable
+private fun YogaUnitRow(
+    unit: YogaUnit,
+    expanded: Boolean,
+    poseIndex: Int,
+    secondsLeft: Int,
+    timerRunning: Boolean,
+    onToggle: () -> Unit,
+    onPose: (Int) -> Unit,
+    onTimerToggle: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(Radius.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(Space.Card),
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(onClick = onToggle)
+                .semantics(mergeDescendants = true) {
+                    contentDescription =
+                        if (expanded) "Collapse ${unit.title}" else "Open ${unit.title}"
+                    role = Role.Button
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(unit.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${unit.minutes} minutes · ${unit.poses.size} poses",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
+            Icon(
+                SelvaneIcons.ChevronDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+        }
+        if (expanded) {
+            val pose = unit.poses.getOrNull(poseIndex) ?: unit.poses.first()
+            Spacer(Modifier.height(Space.Md))
+            Eyebrow("Pose ${poseIndex + 1} of ${unit.poses.size}")
+            Spacer(Modifier.height(Space.Xs))
+            Text(pose.name, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(Space.Xs))
+            Text(pose.instruction, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "Caution: ${pose.caution}",
+                color = Brand.Apricot,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.Sm),
+            ) {
+                Text(
+                    "${secondsLeft / 60}:${"%02d".format(secondsLeft % 60)}",
+                    style = MaterialTheme.typography.headlineMedium.tabular(),
+                    modifier = Modifier.weight(1f),
+                )
+                SelvaneChip(
+                    if (timerRunning) "Pause" else "Start timer",
+                    selected = timerRunning,
+                ) { onTimerToggle() }
+            }
+            Spacer(Modifier.height(Space.Sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
+                TextButton(
+                    onClick = { onPose((poseIndex - 1).coerceAtLeast(0)) },
+                    enabled = poseIndex > 0,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Previous pose") }
+                TextButton(
+                    onClick = {
+                        onPose((poseIndex + 1).coerceAtMost(unit.poses.lastIndex))
+                    },
+                    enabled = poseIndex < unit.poses.lastIndex,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Next pose") }
+            }
+            Spacer(Modifier.height(Space.Sm))
+            unit.poses.forEachIndexed { index, p ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { onPose(index) }
+                        .padding(vertical = Space.Xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${index + 1}. ${p.name}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (index == poseIndex) Brand.RoseSoft
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${p.seconds}s",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                }
+            }
         }
     }
 }

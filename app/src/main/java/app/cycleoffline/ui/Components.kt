@@ -38,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -233,6 +235,8 @@ fun modeAccent(mode: Mode): Color = when (mode) {
     Mode.PERIOD -> Brand.Period
     Mode.TTC -> Brand.Fertile
     Mode.PREGNANCY -> Brand.PregnancyAccent
+    Mode.POSTPARTUM -> Brand.RoseSoft
+    Mode.BABY -> Brand.Success
 }
 
 /**
@@ -739,11 +743,22 @@ fun SelvaneHeader(
                         Mode.PERIOD -> PhaseKind.Period
                         Mode.TTC -> PhaseKind.Fertile
                         Mode.PREGNANCY -> PhaseKind.Pregnancy
+                        Mode.POSTPARTUM -> PhaseKind.Today
+                        Mode.BABY -> PhaseKind.Neutral
                     },
                     size = 12.dp,
                 )
                 Text(
-                    modePillLabel(settings.mode), color = Brand.RoseSoft,
+                    stringResource(
+                        when (settings.mode) {
+                            Mode.PERIOD -> R.string.mode_period
+                            Mode.TTC -> R.string.mode_trying
+                            Mode.PREGNANCY -> R.string.mode_pregnancy
+                            Mode.POSTPARTUM -> R.string.mode_postpartum
+                            Mode.BABY -> R.string.mode_baby
+                        },
+                    ),
+                    color = Brand.RoseSoft,
                     fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
                 )
                 Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
@@ -751,7 +766,19 @@ fun SelvaneHeader(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 Mode.values().forEach { m ->
                     DropdownMenuItem(
-                        text = { Text(m.label + if (m == settings.mode) "  ✓" else "") },
+                        text = {
+                            Text(
+                                stringResource(
+                                    when (m) {
+                                        Mode.PERIOD -> R.string.mode_period
+                                        Mode.TTC -> R.string.mode_trying_to_conceive
+                                        Mode.PREGNANCY -> R.string.mode_pregnancy
+                                        Mode.POSTPARTUM -> R.string.mode_postpartum
+                                        Mode.BABY -> R.string.mode_baby
+                                    },
+                                ) + if (m == settings.mode) "  ✓" else "",
+                            )
+                        },
                         onClick = { menu = false; haptic(); onMode(m) },
                     )
                 }
@@ -764,12 +791,16 @@ fun modePillLabel(mode: Mode): String = when (mode) {
     Mode.PERIOD -> "Period"
     Mode.TTC -> "Trying"
     Mode.PREGNANCY -> "Pregnancy"
+    Mode.POSTPARTUM -> "Postpartum"
+    Mode.BABY -> "Baby"
 }
 
 fun modeLongLabel(mode: Mode): String = when (mode) {
     Mode.PERIOD -> "Period"
     Mode.TTC -> "Trying to conceive"
     Mode.PREGNANCY -> "Pregnancy"
+    Mode.POSTPARTUM -> "Postpartum recovery"
+    Mode.BABY -> "Baby"
 }
 
 /** Full-width rose pill CTA (design: Get started / Save today / Log symptoms). */

@@ -51,6 +51,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -59,7 +61,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.cycleoffline.data.Content
+import app.cycleoffline.data.Articles
+import app.cycleoffline.data.ConsultContent
+import app.cycleoffline.data.ConsultGuide
+import app.cycleoffline.data.DailyContent
+import app.cycleoffline.data.Guides
+import app.cycleoffline.data.LongArticle
+import app.cycleoffline.data.PersonalAnswers
+import app.cycleoffline.data.Symptoms67
+import app.cycleoffline.data.insightHints
 import app.cycleoffline.data.PeriodStartUndo
 import app.cycleoffline.data.Repository
 import app.cycleoffline.health.CyclePhase
@@ -104,6 +114,10 @@ fun HomeScreen(
     onPositiveTest: () -> Unit,
     onDueDateChange: (LocalDate) -> Unit = {},
     exploreMode: Boolean = false,
+    personalAnswers: PersonalAnswers = PersonalAnswers(),
+    onOpenQuestions: () -> Unit = {},
+    onOpenConsult: () -> Unit = {},
+    todaySymptoms: String = "",
 ) {
     val today = LocalDate.now()
     val scope = rememberCoroutineScope()
@@ -123,6 +137,19 @@ fun HomeScreen(
     var lateDismissed by remember(prediction.cycleStart) { mutableStateOf(false) }
     var ttcAckDismissed by remember(prediction.cycleStart) { mutableStateOf(false) }
     var insightExpanded by remember { mutableStateOf(false) }
+    var openArticle by remember { mutableStateOf<LongArticle?>(null) }
+    val homeContext = LocalContext.current
+    var savedArticleIds by remember {
+        mutableStateOf(SavedArticlesPrefs.load(homeContext))
+    }
+    var checklistDismissed by remember {
+        mutableStateOf(
+            runCatching {
+                homeContext.getSharedPreferences("selvane_home", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("checklistDismissed", false)
+            }.getOrDefault(false),
+        )
+    }
 
     val startedToday = hasCycles && prediction.cycleStart == today
     val isPregnancy = settings.mode == Mode.PREGNANCY
@@ -133,6 +160,22 @@ fun HomeScreen(
             editStartCard = true
             lateDismissed = false
         }
+    }
+
+    openArticle?.let { article ->
+        ArticleReader(
+            article = article,
+            related = Articles.related(article),
+            saved = article.id in savedArticleIds,
+            onToggleSaved = {
+                savedArticleIds = if (article.id in savedArticleIds)
+                    savedArticleIds - article.id else savedArticleIds + article.id
+                SavedArticlesPrefs.save(homeContext, savedArticleIds)
+            },
+            onOpenRelated = { openArticle = it },
+            onBack = { openArticle = null },
+        )
+        return
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
@@ -360,7 +403,118 @@ fun HomeScreen(
         }
 
         item {
+            // Setup checklist (Wave F): gentle first-week steps, hidden
+            // once done or dismissed (dismissal persisted). Never gating.
+            val reminderState = remember { ReminderPreferences.read(homeContext) }
+            val anyReminderOn = settings.remindPeriod || settings.remindFertile ||
+                settings.remindDaily || reminderState.affirmationEnabled ||
+                reminderState.habitEnabled || reminderState.eveningEnabled ||
+                (isPregnancy && reminderState.weeklyEnabled)
+            val backupDone = remember {
+                runCatching {
+                    homeContext.getSharedPreferences("vault", android.content.Context.MODE_PRIVATE)
+                        .getLong("lastExportEpochDay", -1L) >= 0
+                }.getOrDefault(false)
+            }
+            val checklistItems = listOf(
+                SetupChecklistItem(
+                    "personalize",
+                    stringResource(R.string.home_setup_personalize_title),
+                    stringResource(R.string.home_setup_personalize_body),
+                    done = personalAnswers.settled,
+                ),
+                SetupChecklistItem(
+                    "reminders",
+                    stringResource(R.string.home_setup_reminders_title),
+                    stringResource(R.string.home_setup_reminders_body),
+                    done = anyReminderOn,
+                ),
+                SetupChecklistItem(
+                    "backup",
+                    stringResource(R.string.home_setup_backup_title),
+                    stringResource(R.string.home_setup_backup_body),
+                    done = backupDone,
+                ),
+                SetupChecklistItem(
+                    "lock",
+                    stringResource(R.string.home_setup_lock_title),
+                    stringResource(R.string.home_setup_lock_body),
+                    done = settings.biometricUnlock || settings.discreetMode,
+                ),
+            )
+            if (!checklistDismissed && checklistItems.any { !it.done }) {
+                Spacer(Modifier.height(16.dp))
+                HomeSetupChecklist(
+                    items = checklistItems,
+                    onItemClick = { item ->
+                        when (item.id) {
+                            "personalize" -> onOpenQuestions()
+                            else -> onProfile()
+                        }
+                    },
+                    onDismiss = {
+                        checklistDismissed = true
+                        runCatching {
+                            homeContext.getSharedPreferences(
+                                "selvane_home", android.content.Context.MODE_PRIVATE,
+                            ).edit().putBoolean("checklistDismissed", true).apply()
+                        }
+                    },
+                )
+            }
+
+            // Story / insight rail (Wave F): her answers reflected back,
+            // plus guide cards. Cards navigate by id.
+            val railCards = buildList {
+                insightHints(personalAnswers).take(3).forEachIndexed { i, hint ->
+                    add(RailCard("hint-$i", "Noticing, gently", hint))
+                }
+                Guides.all.take(3).forEach { guide ->
+                    add(RailCard(guide.id, "Guide", guide.title, guide.subtitle))
+                }
+            }
+            if (railCards.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                StoryInsightRail(
+                    title = stringResource(R.string.home_rail_insights_title),
+                    cards = railCards,
+                    onCardClick = { card ->
+                        if (card.id.startsWith("hint-")) onOpenQuestions() else onDiscover()
+                    },
+                )
+            }
+
+            // Symptom-based reading: only when something is logged today.
+            val symptomArticles = remember(todaySymptoms) {
+                todaySymptoms.split(",").map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .flatMap { label ->
+                        Symptoms67.byLabel(label)
+                            ?.let { Articles.forSymptom(it) } ?: emptyList()
+                    }
+                    .distinctBy { it.id }.take(3)
+            }
+            if (symptomArticles.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Eyebrow("Reading for what you logged")
+                symptomArticles.forEach { article ->
+                    ArticleRow(article = article, onClick = { openArticle = article })
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
+            // Daily note (Wave C): one distinct note per pregnancy day,
+            // phase note per cycle day. Replaces the old generic insight.
+            val dailyNote = if (isPregnancy) {
+                DailyContent.pregnancyDay(
+                    (gestational.weeks * 7 + gestational.days + 1).coerceIn(1, 294),
+                )
+            } else {
+                DailyContent.phaseNote(
+                    (if (settings.mode == Mode.TTC) "ttc_" else "") + prediction.phase.name,
+                    prediction.cycleDay.coerceAtLeast(1),
+                )
+            }
             Card(
                 Modifier.fillMaxWidth(),
                 shape = Radius.Card,
@@ -369,23 +523,46 @@ fun HomeScreen(
             ) {
                 Column(Modifier.padding(Space.Card)) {
                     Text(
-                        "For today",
+                        stringResource(R.string.home_daily_note),
                         color = Brand.Apricot,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(insightTitle(prediction.phase), style = MaterialTheme.typography.titleLarge)
+                    Text(dailyNote.title, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        Content.dailyInsight(prediction.phase.name, settings.mode.key),
+                        dailyNote.body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = if (insightExpanded) Int.MAX_VALUE else 2,
+                        maxLines = if (insightExpanded) Int.MAX_VALUE else 3,
                     )
+                    if (insightExpanded) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            dailyNote.tip,
+                            color = Brand.Apricot,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     TextButton(onClick = { insightExpanded = !insightExpanded }) {
                         Text(if (insightExpanded) "Read less" else "Read more")
                     }
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            // Ask Selvane in one tap from Home (Wave E consult library).
+            QuietCard(accent = Brand.RoseGold, onClick = onOpenConsult) {
+                Text(
+                    stringResource(R.string.consult_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${ConsultContent.nodes.size + ConsultGuide.all.size} written answers, " +
+                        "kept on this phone. " + stringResource(R.string.consult_not_ai),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
             }
             Spacer(Modifier.height(12.dp))
             QuietCard(accent = Brand.Violet, onClick = onDiscover) {
@@ -500,14 +677,6 @@ private fun basisLabel(p: CyclePrediction): String = when {
     }
 }
 
-private fun insightTitle(phase: CyclePhase): String = when (phase) {
-    CyclePhase.PERIOD -> "Rest is productive too"
-    CyclePhase.FOLLICULAR -> "Energy often rises before ovulation"
-    CyclePhase.FERTILE -> "Your fertile window is open"
-    CyclePhase.OVULATION -> "Ovulation is estimated today"
-    CyclePhase.LUTEAL -> "A steadier, inward phase"
-    CyclePhase.LATE -> "Waiting is its own kind of hard"
-}
 
 // ---- Building blocks ----
 

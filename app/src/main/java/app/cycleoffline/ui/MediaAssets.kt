@@ -36,6 +36,9 @@ fun backgroundIdFor(mode: Mode, phase: CyclePhase, trimester: Int): String = whe
     Mode.PREGNANCY -> "bg_get_pregnant${trimester.coerceIn(1, 3)}"
     Mode.TTC -> "bg_get_pregnant${variantFor(phase)}"
     Mode.PERIOD -> "bg_period${variantFor(phase)}"
+    // No postpartum/baby art batch yet: drawn moon fallback shows until
+    // the media manifest carries those backgrounds.
+    Mode.POSTPARTUM, Mode.BABY -> "bg_period1"
 }
 
 /** Original generated Selvane hero art for this moment (primary hero;

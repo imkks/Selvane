@@ -568,6 +568,8 @@ object ConsultGuide {
     fun topicForMode(modeKey: String): String = when (modeKey) {
         "ttc" -> "Trying to conceive"
         "pregnancy" -> "Pregnancy"
+        "postpartum" -> "Postpartum"
+        "baby" -> "Baby"
         else -> "Period"
     }
 

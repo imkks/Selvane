@@ -160,3 +160,18 @@ RECEIVE_BOOT_COMPLETED / USE_BIOMETRIC (+USE_FINGERPRINT legacy from
 biometric lib) — no INTERNET. Visual parity still on-device; highest risk:
 Home density, check-in sheet with keyboard, Fraunces variable-font weights,
 biometric prompt on real hardware.
+
+## Waves C–F (v0.6.0, 27 Dec 2026) — beyond the 8 approved screens
+Postpartum and baby homes are new screens with no Stitch counterpart;
+they reuse the Moonphase Plum system (drawn NightGarden/MoonDots hero
+fallback until a postpartum/baby art batch lands, Space.Page 24 /
+Space.Card 20, one SelvaneChip, theme type tokens only, 48dp targets,
+sentence case). Pregnancy now has six tabs (Baby and you beside
+Wellbeing, never instead of it); postpartum/baby keep the standard five.
+Home gained the daily-note card, setup checklist, story/insight rail,
+symptom-based article rows and a one-tap Ask Selvane entry; Discover
+gained long articles + guides shelves; Wellbeing gained yoga units with
+pose timer/cautions, affirmation streak and habit edit/delete. Visual
+check remains on-device; highest-risk new surfaces: six-tab bar label
+fit, questionnaire dialog height on small screens, yoga panel density,
+postpartum/baby hero text over drawn art.

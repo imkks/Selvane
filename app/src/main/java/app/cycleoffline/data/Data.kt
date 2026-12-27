@@ -311,6 +311,9 @@ val KickSessionEntity.durationMillis: Long?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertHistories(l: List<TaskHistoryEntity>)
     @Query("DELETE FROM habit_tasks") suspend fun clearTasks()
     @Query("DELETE FROM task_history") suspend fun clearHistoryAll()
+    @Query("UPDATE habit_tasks SET name = :name WHERE id = :id") suspend fun renameTask(id: Long, name: String)
+    @Query("DELETE FROM task_history WHERE taskId = :taskId") suspend fun clearHistoryForTask(taskId: Long)
+    @Query("DELETE FROM habit_tasks WHERE id = :id") suspend fun deleteTask(id: Long)
     @Query("DELETE FROM habit_tasks WHERE isDemo = 1") suspend fun clearDemoTasks()
     @Query("DELETE FROM task_history WHERE isDemo = 1") suspend fun clearDemoHistory()
 }
@@ -895,6 +898,17 @@ class Repository(
     suspend fun setTodoDone(id: Long, done: Boolean) = db.todoDao().setDone(id, done)
     suspend fun addTodo(title: String) = db.todoDao().insert(MomTodoEntity(title = title, category = "Mine", custom = true))
     suspend fun addHabit(name: String) { db.habitDao().insertTask(HabitTaskEntity(name = name)) }
+    suspend fun renameHabit(taskId: Long, name: String) {
+        val clean = name.trim().take(80)
+        if (clean.isNotBlank()) db.habitDao().renameTask(taskId, clean)
+    }
+    /** Remove a habit and its completion history (Wellbeing edit/delete). */
+    suspend fun deleteHabit(taskId: Long) {
+        db.withTransaction {
+            db.habitDao().clearHistoryForTask(taskId)
+            db.habitDao().deleteTask(taskId)
+        }
+    }
     suspend fun setHabitDone(taskId: Long, date: LocalDate, done: Boolean) {
         if (done) db.habitDao().insertHistory(TaskHistoryEntity(taskId = taskId, dateEpochDay = date.toEpochDay()))
         else db.habitDao().clearHistory(taskId, date.toEpochDay())
@@ -958,6 +972,8 @@ class Repository(
             storiesSaved = db.contentDao().storiesOnce(),
             bodyProfile = db.bodyProfileDao().profileOnce(),
             letterPhotos = photos,
+            postpartumBaby = context?.let { PostpartumBabyStore.load(it) },
+            reminderPlan = context?.let { readReminderPlanBackupKeys(it) } ?: emptyMap(),
         )
     }
 
@@ -1026,6 +1042,45 @@ class Repository(
                 data.storiesSaved.map { it.copy(isDemo = false) })
             data.bodyProfile?.let { db.bodyProfileDao().upsert(it.copy(id = 1)) }
         }
+        // Payload v3 extras. Absent in older backups -> keep what is on
+        // the phone rather than wiping a record the backup never knew.
+        if (context != null) {
+            data.postpartumBaby?.let { PostpartumBabyStore.save(context, it) }
+            if (data.reminderPlan.isNotEmpty()) {
+                writeReminderPlanBackupKeys(context, data.reminderPlan)
+            }
+        }
+    }
+
+    /** Wave C wellbeing reminder keys carried in backups (reminder_plan). */
+    private fun readReminderPlanBackupKeys(context: Context): Map<String, String> =
+        runCatching {
+            val p = context.getSharedPreferences("reminder_plan", Context.MODE_PRIVATE)
+            REMINDER_PLAN_BACKUP_KEYS.mapNotNull { key ->
+                if (!p.contains(key)) null
+                else key to when (val v = p.all[key]) {
+                    is Boolean, is Int, is Long -> v.toString()
+                    is String -> v
+                    else -> return@mapNotNull null
+                }
+            }.toMap()
+        }.getOrDefault(emptyMap())
+
+    private fun writeReminderPlanBackupKeys(context: Context, values: Map<String, String>) {
+        runCatching {
+            val editor = context.getSharedPreferences("reminder_plan", Context.MODE_PRIVATE).edit()
+            values.forEach { (key, value) ->
+                if (key !in REMINDER_PLAN_BACKUP_KEYS) return@forEach
+                when {
+                    key.endsWith("Hour") || key.endsWith("Minute") ->
+                        value.toIntOrNull()?.let { editor.putInt(key, it) }
+                    key == "habitLabel" || key == "affirmationSeenDays" ->
+                        editor.putString(key, value)
+                    else -> value.toBooleanStrictOrNull()?.let { editor.putBoolean(key, it) }
+                }
+            }
+            editor.apply()
+        }
     }
 
     private suspend fun clearAllTables() {
@@ -1090,6 +1145,11 @@ class Repository(
             listOf(
                 "settings", "reminder_plan", "selvane_pregnancy", "vault",
                 "selvane_pregnancy_tools", "selvane_profile_body",
+                // Waves C-F: postpartum/baby record, personalization
+                // answers (encrypted at rest), saved long articles and
+                // Home checklist/rail dismissal state.
+                PostpartumBabyStore.PREFS_NAME, PersonalizationStore.PREFS_NAME,
+                "selvane_saved_articles", "selvane_home",
             ).forEach { name ->
                 ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
             }
@@ -1106,8 +1166,10 @@ class Repository(
             val am = ctx.getSystemService(AlarmManager::class.java)
             // Request codes mirror ReminderScheduler's private map:
             // 4101 period, 4102 fertile, 4103 daily, 4104 preg weekly,
-            // 4105 preg daily, 4106 preg vitamin, 4107 appointment.
-            listOf(4101, 4102, 4103, 4104, 4105, 4106, 4107).forEach { code ->
+            // 4105 preg daily, 4106 preg vitamin, 4107 appointment,
+            // 4108 affirmation, 4109 habit, 4110 evening check-in.
+            // (ReminderScheduler.cancelAll covers the same ten.)
+            listOf(4101, 4102, 4103, 4104, 4105, 4106, 4107, 4108, 4109, 4110).forEach { code ->
                 val pi = PendingIntent.getBroadcast(
                     ctx, code,
                     Intent(ctx, AlarmReceiver::class.java),
@@ -1262,6 +1324,13 @@ class Repository(
     }
 
     companion object {
+        /** reminder_plan keys added in Wave C, carried in backups. */
+        val REMINDER_PLAN_BACKUP_KEYS = listOf(
+            "affirmationDaily", "affirmationDailyHour", "affirmationDailyMinute",
+            "habitReminder", "habitReminderHour", "habitReminderMinute",
+            "habitLabel", "eveningCheckIn", "eveningCheckInHour",
+            "eveningCheckInMinute", "affirmationSeenDays",
+        )
         const val LETTER_PHOTOS_DIR = "letter_photos"
         const val CDN_PACKS_DIR = "cdn_packs"
         /** Photos larger than this stay on-device only (backup stays portable). */

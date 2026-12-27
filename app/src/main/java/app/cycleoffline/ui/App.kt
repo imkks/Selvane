@@ -67,10 +67,21 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.cycleoffline.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.cycleoffline.data.BabyState
 import app.cycleoffline.data.Content
+import app.cycleoffline.data.GrowthEntry
+import app.cycleoffline.data.ModeSwitchMatrix
+import app.cycleoffline.data.PersonalAnswers
+import app.cycleoffline.data.PersonalizationStore
+import app.cycleoffline.data.PostpartumBabyData
+import app.cycleoffline.data.PostpartumBabyStore
+import app.cycleoffline.data.SelvaneMode5
+import app.cycleoffline.data.Symptoms67
 import app.cycleoffline.data.ExploreModePrefs
 import app.cycleoffline.data.ResourcePacks
 import app.cycleoffline.data.PeriodCycleEntity
@@ -96,8 +107,14 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 enum class Mode(val key: String, val label: String) {
-    PERIOD("period", "Period"), TTC("ttc", "Trying to conceive"), PREGNANCY("pregnancy", "Pregnancy")
+    PERIOD("period", "Period"), TTC("ttc", "Trying to conceive"),
+    PREGNANCY("pregnancy", "Pregnancy"), POSTPARTUM("postpartum", "Postpartum"),
+    BABY("baby", "Baby"),
 }
+
+/** Bridge to the Wave D switch matrix (keys match by design). */
+fun Mode.toMode5(): SelvaneMode5 =
+    SelvaneMode5.fromKey(key) ?: SelvaneMode5.PERIOD
 
 data class Settings(
     val mode: Mode = Mode.PERIOD,
@@ -170,6 +187,29 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     var endFlowTarget by remember { mutableStateOf<Mode?>(null) }
     var showDueSetup by remember { mutableStateOf(false) }
     var showPositiveTest by remember { mutableStateOf(false) }
+    // Wave D: postpartum/baby record, hoisted here and persisted through
+    // PostpartumBabyStore on every change (autosave, like the rest).
+    var postpartumBaby by remember { mutableStateOf(PostpartumBabyStore.load(context)) }
+    fun updatePostpartumBaby(next: PostpartumBabyData) {
+        postpartumBaby = next
+        PostpartumBabyStore.save(context, next)
+    }
+    var showBirthDatePicker by remember { mutableStateOf(false) }
+    var showBabyProfile by remember { mutableStateOf(false) }
+    var showGrowthDialog by remember { mutableStateOf(false) }
+    // Wave F: personalization answers (encrypted at rest). Migration of any
+    // legacy plaintext runs once at startup; failure degrades silently.
+    var personalAnswers by remember { mutableStateOf(PersonalizationStore.load(context)) }
+    LaunchedEffect(Unit) {
+        runCatching { PersonalizationStore.migrateIfNeeded(context) }
+        personalAnswers = PersonalizationStore.load(context)
+    }
+    var showQuestions by remember { mutableStateOf(false) }
+    // Offer the questionnaire once, right after Begin — never as a gate:
+    // every question is skippable and Home is one tap away throughout.
+    var offerQuestionsAfterBegin by remember { mutableStateOf(false) }
+    var switchNote by remember { mutableStateOf<String?>(null) }
+    var discoverConsult by remember { mutableStateOf(false) }
 
     // Actual logged starts only — predictions never invent a cycle.
     val cycleStarts = remember(cycles) {
@@ -231,6 +271,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
             // seeds flagged demo rows only. Either way the choice is
             // persisted first so a relaunch reads the same mode.
             exploreMode = explore
+            offerQuestionsAfterBegin = !explore
             ExploreModePrefs.setExplore(context, explore)
             scope.launch {
                 val presetTodos = ResourcePacks.momTodos(context)
@@ -261,11 +302,17 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
         return
     }
 
-    // Discover is a real tab (unslop layout pass): reading was buried
-    // behind a card. Five tabs in every mode; pregnancy swaps Wellbeing
-    // for Baby and you, everything else stays put.
+    // Tab choice (Waves C-F): tabs stay stable and Wellbeing is never
+    // evicted. Pregnancy gets a sixth destination, Baby and you, beside
+    // Wellbeing — the old swap hid affirmations/breath/habits exactly
+    // when she may want them most. Postpartum and baby keep the standard
+    // five; their Home is the recovery/baby home, so no extra tab is
+    // needed and nothing moves under her thumb between modes.
     val tabs = if (s.mode == Mode.PREGNANCY)
-        listOf(Tab.HOME, Tab.BABY_MOM, Tab.CALENDAR, Tab.DISCOVER, Tab.PROFILE)
+        listOf(
+            Tab.HOME, Tab.BABY_MOM, Tab.CALENDAR, Tab.DISCOVER,
+            Tab.WELLBEING, Tab.PROFILE,
+        )
     else
         listOf(Tab.HOME, Tab.CALENDAR, Tab.DISCOVER, Tab.WELLBEING, Tab.PROFILE)
     LaunchedEffect(s.mode) { if (tab !in tabs) tab = Tab.HOME }
@@ -280,7 +327,18 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                 showEndFlow = true
             }
             m == Mode.PREGNANCY && dueDate == null -> showDueSetup = true
-            else -> onSettings(s.copy(mode = m))
+            else -> {
+                // Non-destructive switch (ModeSwitchMatrix: all 25 pairs
+                // allowed, nothing deleted). Postpartum/baby transitions
+                // say so out loud, gently, once.
+                if (m == Mode.POSTPARTUM || m == Mode.BABY ||
+                    s.mode == Mode.POSTPARTUM || s.mode == Mode.BABY
+                ) {
+                    switchNote = ModeSwitchMatrix.switchNote(s.mode.toMode5(), m.toMode5())
+                }
+                tab = Tab.HOME
+                onSettings(s.copy(mode = m))
+            }
         }
     }
 
@@ -292,12 +350,12 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
             ) {
                 tabs.forEach { t ->
                     val (label, icon) = when (t) {
-                        Tab.HOME -> "Home" to SelvaneIcons.Home
-                        Tab.CALENDAR -> "Calendar" to SelvaneIcons.Calendar
-                        Tab.DISCOVER -> "Discover" to SelvaneIcons.Book
-                        Tab.WELLBEING -> "Wellbeing" to SelvaneIcons.HeartOutline
-                        Tab.BABY_MOM -> "Baby and you" to SelvaneIcons.Heart
-                        Tab.PROFILE -> "Profile" to SelvaneIcons.Person
+                        Tab.HOME -> stringResource(R.string.tab_home) to SelvaneIcons.Home
+                        Tab.CALENDAR -> stringResource(R.string.tab_calendar) to SelvaneIcons.Calendar
+                        Tab.DISCOVER -> stringResource(R.string.tab_discover) to SelvaneIcons.Book
+                        Tab.WELLBEING -> stringResource(R.string.tab_wellbeing) to SelvaneIcons.HeartOutline
+                        Tab.BABY_MOM -> stringResource(R.string.tab_baby_and_you) to SelvaneIcons.Heart
+                        Tab.PROFILE -> stringResource(R.string.tab_profile) to SelvaneIcons.Person
                     }
                     NavigationBarItem(
                         selected = tab == t,
@@ -322,11 +380,11 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
             when {
                 tab == Tab.DISCOVER -> DiscoverScreen(
                     repo, s,
+                    initialConsult = discoverConsult,
+                    onConsultClosed = { discoverConsult = false },
                     onMode = ::requestMode,
                     onProfile = { tab = Tab.PROFILE },
-                    onWellbeing = {
-                        tab = if (s.mode == Mode.PREGNANCY) Tab.BABY_MOM else Tab.WELLBEING
-                    },
+                    onWellbeing = { tab = Tab.WELLBEING },
                 )
                 pregnancyNeedsDue -> DueDateSetup(
                     settings = s,
@@ -336,6 +394,52 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                         onSettings(s.copy(mode = Mode.PREGNANCY, dueEpochDay = due.toEpochDay()))
                     },
                 )
+                tab == Tab.HOME && s.mode == Mode.POSTPARTUM -> Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(horizontal = Space.Page)) {
+                        Spacer(Modifier.height(Space.Lg))
+                        SelvaneHeader(s, ::requestMode, onProfile = { tab = Tab.PROFILE })
+                    }
+                    PostpartumHome(
+                        state = postpartumBaby.postpartum,
+                        modifier = Modifier.weight(1f),
+                        onLogToday = { log ->
+                            updatePostpartumBaby(
+                                postpartumBaby.copy(
+                                    postpartum = postpartumBaby.postpartum.withLog(log),
+                                ),
+                            )
+                        },
+                        onChooseBirthDate = { showBirthDatePicker = true },
+                        onOpenBaby = { requestMode(Mode.BABY) },
+                    )
+                }
+                tab == Tab.HOME && s.mode == Mode.BABY -> Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(horizontal = Space.Page)) {
+                        Spacer(Modifier.height(Space.Lg))
+                        SelvaneHeader(s, ::requestMode, onProfile = { tab = Tab.PROFILE })
+                    }
+                    BabyHome(
+                        state = postpartumBaby.baby,
+                        modifier = Modifier.weight(1f),
+                        onLogToday = { log ->
+                            updatePostpartumBaby(
+                                postpartumBaby.copy(baby = postpartumBaby.baby.withLog(log)),
+                            )
+                        },
+                        onToggleMilestone = { id, marked ->
+                            updatePostpartumBaby(
+                                postpartumBaby.copy(
+                                    baby = postpartumBaby.baby.withMilestone(
+                                        id, marked, if (marked) today else null,
+                                    ),
+                                ),
+                            )
+                        },
+                        onAddGrowth = { showGrowthDialog = true },
+                        onEditBabyProfile = { showBabyProfile = true },
+                        onOpenPostpartum = { requestMode(Mode.POSTPARTUM) },
+                    )
+                }
                 tab == Tab.HOME -> HomeScreen(
                     settings = s,
                     prediction = prediction,
@@ -356,6 +460,12 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                         onSettings(s.copy(dueEpochDay = due.toEpochDay()))
                     },
                     exploreMode = exploreMode,
+                    personalAnswers = personalAnswers,
+                    onOpenQuestions = { showQuestions = true },
+                    onOpenConsult = { discoverConsult = true; tab = Tab.DISCOVER },
+                    todaySymptoms = symptomLogs
+                        .firstOrNull { it.dateEpochDay == today.toEpochDay() }
+                        ?.symptomsCsv.orEmpty(),
                 )
                 tab == Tab.BABY_MOM -> LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp)
@@ -392,9 +502,133 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onProfile = { tab = Tab.PROFILE },
                     onBack = { tab = Tab.HOME },
                 )
-                else -> ProfileScreen(repo, pinStore, s, onSettings)
+                else -> ProfileScreen(
+                    repo, pinStore, s,
+                    personalAnswers = personalAnswers,
+                    onOpenQuestions = { showQuestions = true },
+                    onAnswersErased = { personalAnswers = PersonalAnswers() },
+                    onSettings = onSettings,
+                )
             }
         }
+    }
+
+    // Questionnaire offer after Begin, and revisit from Home/Profile.
+    // Never gating: skip-all saves a settled stamp and lands on Home.
+    LaunchedEffect(offerQuestionsAfterBegin, s.onboarded) {
+        if (offerQuestionsAfterBegin && s.onboarded && !personalAnswers.settled) {
+            showQuestions = true
+        }
+        offerQuestionsAfterBegin = false
+    }
+    if (showQuestions) {
+        AlertDialog(
+            onDismissRequest = { showQuestions = false },
+            title = { Text(stringResource(R.string.onboarding_eyebrow)) },
+            text = {
+                PersonalizationQuestions(
+                    modeKey = when (s.mode) {
+                        Mode.TTC -> "ttc"
+                        Mode.PREGNANCY, Mode.POSTPARTUM, Mode.BABY -> "pregnancy"
+                        Mode.PERIOD -> "period"
+                    },
+                    initial = personalAnswers,
+                    onFinish = { answers ->
+                        personalAnswers = answers
+                        PersonalizationStore.save(context, answers)
+                        showQuestions = false
+                    },
+                    onSkipAll = { answers ->
+                        personalAnswers = answers
+                        PersonalizationStore.save(context, answers)
+                        showQuestions = false
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showQuestions = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+    switchNote?.let { note ->
+        AlertDialog(
+            onDismissRequest = { switchNote = null },
+            title = { Text(stringResource(R.string.transition_new_chapter)) },
+            text = { Text(note) },
+            confirmButton = {
+                TextButton(onClick = { switchNote = null }) {
+                    Text(stringResource(R.string.action_got_it))
+                }
+            },
+        )
+    }
+    if (showBirthDatePicker) {
+        SelvaneDatePickerDialog(
+            title = "Birth date",
+            initial = postpartumBaby.postpartum.birthEpochDay
+                ?.let { LocalDate.ofEpochDay(it) } ?: today,
+            minDate = today.minusDays(730),
+            maxDate = today,
+            supporting = "Recovery days count from this date. Change it anytime.",
+            onDismiss = { showBirthDatePicker = false },
+            onPick = { date ->
+                showBirthDatePicker = false
+                updatePostpartumBaby(
+                    postpartumBaby.copy(
+                        postpartum = postpartumBaby.postpartum
+                            .copy(birthEpochDay = date.toEpochDay()),
+                        baby = if (postpartumBaby.baby.birthEpochDay == null)
+                            postpartumBaby.baby.copy(birthEpochDay = date.toEpochDay())
+                        else postpartumBaby.baby,
+                    ),
+                )
+            },
+        )
+    }
+    if (showBabyProfile) {
+        BabyProfileDialog(
+            baby = postpartumBaby.baby,
+            today = today,
+            onDismiss = { showBabyProfile = false },
+            onSave = { name, birth ->
+                showBabyProfile = false
+                updatePostpartumBaby(
+                    postpartumBaby.copy(
+                        baby = postpartumBaby.baby.copy(
+                            name = name.take(60),
+                            birthEpochDay = birth?.toEpochDay()
+                                ?: postpartumBaby.baby.birthEpochDay,
+                        ),
+                        postpartum = if (postpartumBaby.postpartum.birthEpochDay == null &&
+                            birth != null
+                        ) postpartumBaby.postpartum.copy(birthEpochDay = birth.toEpochDay())
+                        else postpartumBaby.postpartum,
+                    ),
+                )
+            },
+        )
+    }
+    if (showGrowthDialog) {
+        GrowthDialog(
+            unitsMetric = s.unitsMetric,
+            onDismiss = { showGrowthDialog = false },
+            onSave = { weightKg, lengthCm ->
+                showGrowthDialog = false
+                updatePostpartumBaby(
+                    postpartumBaby.copy(
+                        baby = postpartumBaby.baby.withGrowth(
+                            GrowthEntry(
+                                dateEpochDay = today.toEpochDay(),
+                                weightKg = weightKg,
+                                lengthCm = lengthCm,
+                            ),
+                        ),
+                    ),
+                )
+            },
+        )
     }
 
     logRequest?.let { request ->
@@ -447,6 +681,21 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
             onComplete = { updated ->
                 showEndFlow = false
                 tab = Tab.HOME
+                // Arriving into postpartum/baby: start counting from
+                // today if no birth date is recorded yet. She can correct
+                // it anytime from Home; nothing else is assumed.
+                if (updated.mode == Mode.POSTPARTUM || updated.mode == Mode.BABY) {
+                    val pp = postpartumBaby.postpartum
+                    val baby = postpartumBaby.baby
+                    updatePostpartumBaby(
+                        postpartumBaby.copy(
+                            postpartum = if (pp.birthEpochDay == null)
+                                pp.copy(birthEpochDay = today.toEpochDay()) else pp,
+                            baby = if (baby.birthEpochDay == null)
+                                baby.copy(birthEpochDay = today.toEpochDay()) else baby,
+                        ),
+                    )
+                }
                 onSettings(updated)
             },
         )
@@ -835,8 +1084,10 @@ private fun EndOfPregnancyFlow(
                                 "Your pregnancy letters and notes " +
                                     "are kept as a keepsake, and the week-by-week " +
                                     "countdown will quietly stop. Rest and recovery " +
-                                    "come first — Selvane will be here when your " +
-                                    "cycle returns, whenever that is.",
+                                    "come first. Postpartum mode follows your " +
+                                    "recovery day by day, and baby mode keeps " +
+                                    "feeding, sleep and growth — choose either, " +
+                                    "or neither, and change anytime.",
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                         }
@@ -888,6 +1139,23 @@ private fun EndOfPregnancyFlow(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Spacer(Modifier.height(20.dp))
+                    if (ending == PregnancyEnding.ARRIVED ||
+                        ending == PregnancyEnding.EXPLORING
+                    ) {
+                        NextChoice(
+                            "Postpartum recovery",
+                            "Your healing, bleeding, mood and rest, day by day. " +
+                                "Counting starts today — correct the birth date anytime.",
+                            selected = !rest && next == Mode.POSTPARTUM,
+                        ) { next = Mode.POSTPARTUM; rest = false }
+                        Spacer(Modifier.height(12.dp))
+                        NextChoice(
+                            "Baby",
+                            "Feeding, sleep, growth and milestones in one calm place.",
+                            selected = !rest && next == Mode.BABY,
+                        ) { next = Mode.BABY; rest = false }
+                        Spacer(Modifier.height(12.dp))
+                    }
                     NextChoice(
                         "Track my period",
                         "Gentle cycle tracking, when it returns.",
@@ -927,6 +1195,133 @@ private fun EndOfPregnancyFlow(
             Spacer(Modifier.height(32.dp))
         }
     }
+}
+
+/** Baby name + birth date editing, from Baby home. Both optional. */
+@Composable
+private fun BabyProfileDialog(
+    baby: BabyState,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onSave: (name: String, birth: LocalDate?) -> Unit,
+) {
+    var name by remember(baby.name) { mutableStateOf(baby.name) }
+    var birth by remember(baby.birthEpochDay) {
+        mutableStateOf(baby.birthEpochDay?.let { LocalDate.ofEpochDay(it) })
+    }
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        SelvaneDatePickerDialog(
+            title = "Baby's birth date",
+            initial = birth ?: today,
+            minDate = today.minusDays(1825),
+            maxDate = today,
+            supporting = "Age and milestones count from this date.",
+            onDismiss = { picking = false },
+            onPick = { birth = it; picking = false },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Baby's profile") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    name, { name = it.take(60) },
+                    label = { Text("Name (optional)") },
+                    singleLine = true,
+                    shape = Radius.Control,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.Md))
+                Text(
+                    birth?.let { "Born ${it.format(dateFmt)}" }
+                        ?: "No birth date yet",
+                    style = MaterialTheme.typography.bodyLarge.tabular(),
+                )
+                TextButton(
+                    onClick = { picking = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (birth == null) "Add birth date" else "Change birth date") }
+                Text(
+                    "Kept only on this phone, like everything in Selvane.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name.trim(), birth) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+/** One growth measurement for today; either field may be left blank. */
+@Composable
+private fun GrowthDialog(
+    unitsMetric: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (weightKg: Double?, lengthCm: Double?) -> Unit,
+) {
+    var weightText by remember { mutableStateOf("") }
+    var lengthText by remember { mutableStateOf("") }
+    val weight = weightText.replace(',', '.').toDoubleOrNull()
+        ?.let { if (unitsMetric) it else it / 2.20462 }
+        ?.takeIf { it in 0.5..40.0 }
+    val length = lengthText.replace(',', '.').toDoubleOrNull()
+        ?.let { if (unitsMetric) it else it * 2.54 }
+        ?.takeIf { it in 20.0..140.0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a measurement") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    weightText, { weightText = it },
+                    label = { Text(if (unitsMetric) "Weight in kg" else "Weight in lb") },
+                    singleLine = true,
+                    shape = Radius.Control,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.Md))
+                OutlinedTextField(
+                    lengthText, { lengthText = it },
+                    label = { Text(if (unitsMetric) "Length in cm" else "Length in inches") },
+                    singleLine = true,
+                    shape = Radius.Control,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.Sm))
+                Text(
+                    "One or both — only what you measured. No charts of " +
+                        "judgement here, just your own record.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(weight, length) },
+                enabled = weight != null || length != null,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 @Composable
@@ -1252,6 +1647,9 @@ private fun CalendarScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val isPregnancy = settings.mode == Mode.PREGNANCY && dueDate != null
+    // Postpartum/baby: no cycle predictions or period backfill — the
+    // calendar is a quiet record of logged days, nothing projected.
+    val isPostpartumBaby = settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
     var appointment by remember {
         mutableStateOf(ReminderPreferences.read(context).appointment)
     }
@@ -1321,8 +1719,18 @@ private fun CalendarScreen(
             SelvaneHeader(settings, onMode, onProfile)
             Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Calendar", style = MaterialTheme.typography.headlineLarge,
+                Text(stringResource(R.string.tab_calendar), style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.weight(1f))
+            }
+            if (isPostpartumBaby) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (settings.mode == Mode.POSTPARTUM)
+                        "Your recovery days, as logged. Nothing is predicted here."
+                    else "Baby days, as logged. Nothing is predicted here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
             Spacer(Modifier.height(20.dp))
             Row(
@@ -1366,8 +1774,10 @@ private fun CalendarScreen(
                                             ReminderMath.isWeekStart(dueDate, date)
                                         DayCell(
                                             dayNum = dayNum,
-                                            phase = if (isPregnancy) null else phaseForDay(date),
-                                            isActualPeriod = !isPregnancy && date in actualPeriodDays,
+                                            phase = if (isPregnancy || isPostpartumBaby) null
+                                                else phaseForDay(date),
+                                            isActualPeriod = !isPregnancy && !isPostpartumBaby &&
+                                                date in actualPeriodDays,
                                             isToday = date == today,
                                             isSelected = date == selected,
                                             hasSymptoms = !symptomsByDay[date].isNullOrBlank(),
@@ -1377,8 +1787,10 @@ private fun CalendarScreen(
                                             isReminderDay = date == nextReminderDay,
                                             description = dayDescription(
                                                 date, today, isPregnancy, dueDate,
-                                                actualPeriod = date in actualPeriodDays,
-                                                phase = if (isPregnancy) null else phaseForDay(date),
+                                                actualPeriod = !isPostpartumBaby &&
+                                                    date in actualPeriodDays,
+                                                phase = if (isPregnancy || isPostpartumBaby) null
+                                                    else phaseForDay(date),
                                                 appointment = appointment?.toLocalDate() == date,
                                             ),
                                         ) { selected = date }
@@ -1389,7 +1801,14 @@ private fun CalendarScreen(
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                if (isPregnancy) {
+                if (isPostpartumBaby) {
+                    LegendRows(
+                        listOf(
+                            "Logged" to LegendKind.LOGGED,
+                            "Today" to LegendKind.TODAY,
+                        )
+                    )
+                } else if (isPregnancy) {
                     LegendRows(
                         listOf(
                             "Week starts" to LegendKind.WEEK_START,
@@ -1412,9 +1831,10 @@ private fun CalendarScreen(
             Spacer(Modifier.height(20.dp))
 
             // ---- Selected-day card: always about the selected day. ----
-            val selPhase = if (isPregnancy) null else phaseForDay(selected)
-            val containing = containingCycle(selected)
-            val selCycleDay = cycleStarts.lastOrNull { !it.isAfter(selected) }
+            val selPhase = if (isPregnancy || isPostpartumBaby) null else phaseForDay(selected)
+            val containing = if (isPostpartumBaby) null else containingCycle(selected)
+            val selCycleDay = if (isPostpartumBaby) null
+            else cycleStarts.lastOrNull { !it.isAfter(selected) }
                 ?.let { (ChronoUnit.DAYS.between(it, selected).toInt() + 1) }
                 ?.takeIf { it in 1..90 }
             PlumCard {
@@ -1464,7 +1884,7 @@ private fun CalendarScreen(
                 )
 
                 // Period backfill (period/TTC, today or past only).
-                if (!isPregnancy) {
+                if (!isPregnancy && !isPostpartumBaby) {
                     Spacer(Modifier.height(16.dp))
                     when {
                         selected.isAfter(today) -> Text(
@@ -1572,6 +1992,22 @@ private fun CalendarScreen(
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                     }
+                }
+            } else if (isPostpartumBaby) {
+                PlumCard {
+                    Text(
+                        if (settings.mode == Mode.POSTPARTUM) "Recovery record"
+                        else "Baby record",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Your cycle history is kept exactly as it was, and " +
+                            "returns whenever you switch back. For now this " +
+                            "calendar simply shows what you log.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             } else if (cycleStarts.isEmpty()) {
                 EmptyState(
@@ -2263,12 +2699,19 @@ private fun SymptomSheet(
     var query by remember { mutableStateOf("") }
     var category by remember(date, initialCategory) { mutableStateOf(initialCategory ?: "All") }
     val today = LocalDate.now()
-    val categories = listOf("All") + Content.symptomCatalog.keys.toList() + "Sleep"
-    val visible: List<Pair<String, String>> = if (category == "Sleep") emptyList()
-    else Content.symptomCatalog
-        .filterKeys { category == "All" || it == category }
-        .flatMap { (cat, symptoms) -> symptoms.map { cat to it } }
-        .filter { it.second.contains(query, ignoreCase = true) }
+    // Wave E catalog: 67 entries, legacy 30 labels verbatim, so history
+    // stored as label strings in symptomsCsv keeps resolving. Two taps
+    // stay two taps: frequent chips first, then the frequent-first grid.
+    val categories = listOf("All") + Symptoms67.categories
+    val visible: List<Pair<String, String>> = run {
+        val base = when {
+            query.isNotBlank() -> Symptoms67.search(query)
+            category == "All" -> Symptoms67.frequentFirst(frequent)
+            else -> Symptoms67.byCategory(category)
+        }
+        base.filter { category == "All" || it.category == category }
+            .map { it.category to it.label }
+    }
 
     fun persist(
         symptoms: Set<String> = selected,
@@ -2373,7 +2816,7 @@ private fun SymptomSheet(
                 }
 
                 // Frequent-first: her own most-logged, before any catalogue.
-                if (frequent.isNotEmpty() && category != "Sleep") {
+                if (frequent.isNotEmpty()) {
                     Text("Often for you", color = Brand.Apricot,
                         style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
@@ -2399,12 +2842,10 @@ private fun SymptomSheet(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                if (category != "Sleep") {
-                    SearchPill(query, { query = it }, "Search symptoms")
-                    Spacer(Modifier.height(16.dp))
-                }
+                SearchPill(query, { query = it }, "Search symptoms")
+                Spacer(Modifier.height(16.dp))
             }
-            if (category != "Sleep" && visible.isEmpty()) {
+            if (visible.isEmpty()) {
                 item {
                     EmptyState(
                         "No symptoms match “$query”",
@@ -2412,7 +2853,7 @@ private fun SymptomSheet(
                     )
                     Spacer(Modifier.height(16.dp))
                 }
-            } else if (category != "Sleep") {
+            } else {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         visible.chunked(2).forEach { rowItems ->

@@ -208,3 +208,14 @@ no glow, no emoji, no Bold, no exclamation/hype, one easing curve.
   improved, structure unchanged.
 - Binaries (art WebPs) still cannot ride the snapshot push; art pack
   zip remains Keshav's upload step.
+
+## Waves C–F integration (v0.6.0, 27 Dec 2026)
+New surfaces were built inside the existing system rather than beside
+it: type tokens only (no raw fontSize), Space.Page 24 / Space.Card 20,
+the one SelvaneChip, sentence case, 48dp targets, hairlines over
+shadows, no gradients/glow. The ai-design-check checker
+(`ai_design_check` skill, local bin) read 0 errors / 1 warning before
+integration (a buzzword in a consult group tone label, since reworded)
+and 0 / 0 after — see DESIGN-CHECK.md for the config and allowlist.
+Tab decision recorded in code and README: Wellbeing is never evicted;
+pregnancy carries a sixth destination instead of swapping.
