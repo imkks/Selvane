@@ -15,3 +15,14 @@ cloudflare-r2/dist/
 
 # Original art binaries: bundled locally, shipped via selvane-art-pack.zip / R2 (cannot push binaries)
 app/src/main/assets/art/*.webp
+
+# OS metadata
+.DS_Store
+
+# Non-editable heavy/irrelevant binaries inside Femin Content Library
+# (audio is already transcoded in app/src/main/res/raw/ and hosted on Cloudflare R2;
+#  indexes and text docs stay committed)
+Femin Content Library/05-Audio/**/*.wav
+Femin Content Library/05-Audio/**/*.mp3
+Femin Content Library/07-Images/branding/
+Femin Content Library/07-Images/illustrations/pro_*/

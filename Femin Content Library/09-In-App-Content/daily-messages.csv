@@ -1,0 +1,773 @@
+﻿no,program,program_id,phase,schedule,week,day,message_type,text,key
+1,Period & cycle,period,Period,Daily (fixed day),,1,daily,Your period starts today. Listen to your body and rest.,period_period_daily_day_1
+2,Period & cycle,period,Period,Daily (fixed day),,2,daily,Day %1$d of your period️. Rest as needed and take care of yourself.,period_period_daily_day_2
+3,Period & cycle,period,Period,Daily (fixed day),,3,daily,Day %1$d of your period️. Take it easy and manage stress levels.,period_period_daily_day_3
+4,Period & cycle,period,Period,Daily (fixed day),,4,daily,Day %1$d of your period️. Consider taking a warm bath for relaxation.,period_period_daily_day_4
+5,Period & cycle,period,Period,Daily (fixed day),,5,daily,Day %1$d of your period️. Track your flow and stay comfortable.,period_period_daily_day_5
+6,Period & cycle,period,Period,Daily (fixed day),,6,daily,Day %1$d of your period️. Continue to listen to your body and rest if needed.,period_period_daily_day_6
+7,Period & cycle,period,Period,Daily (fixed day),,7,daily,Day %1$d of your period️. Energy levels rising.,period_period_daily_day_7
+8,Period & cycle,period,Period,Daily (fixed day),,8,daily,Day %1$d of your period️. Focus on goals.,period_period_daily_day_8
+9,Period & cycle,period,Period,Daily (fixed day),,9,daily,Day %1$d of your period️. You’re feeling better.,period_period_daily_day_9
+10,Period & cycle,period,Period,Daily (fixed day),,10,daily,Day %1$d of your period️. Stay mindful.,period_period_daily_day_10
+11,Period & cycle,period,Period,Daily (fixed day),,1,note,Keep hydrated and use comfortable sanitary products.,period_period_note_day_1
+12,Period & cycle,period,Period,Daily (fixed day),,2,note,Light exercise can help reduce cramps.,period_period_note_day_2
+13,Period & cycle,period,Period,Daily (fixed day),,3,note,Rest well and manage stress.,period_period_note_day_3
+14,Period & cycle,period,Period,Daily (fixed day),,4,note,Warm baths can ease muscle tension.,period_period_note_day_4
+15,Period & cycle,period,Period,Daily (fixed day),,5,note,Track your flow intensity.,period_period_note_day_5
+16,Period & cycle,period,Period,Daily (fixed day),,6,note,Staying active can help reduce bloating.,period_period_note_day_6
+17,Period & cycle,period,Period,Daily (fixed day),,7,note,Stock up on supplies.,period_period_note_day_7
+18,Period & cycle,period,Period,Daily (fixed day),,8,note,Track any changes.,period_period_note_day_8
+19,Period & cycle,period,Period,Daily (fixed day),,9,note,Monitor your symptoms.,period_period_note_day_9
+20,Period & cycle,period,Period,Daily (fixed day),,10,note,Track ovulation signs.,period_period_note_day_10
+21,Period & cycle,period,Period,Daily (fixed day),,1,tips,Avoid caffeine and high-sugar foods.,period_period_tips_day_1
+22,Period & cycle,period,Period,Daily (fixed day),,2,tips,Try gentle yoga or stretching.,period_period_tips_day_2
+23,Period & cycle,period,Period,Daily (fixed day),,3,tips,Practice deep breathing exercises.,period_period_tips_day_3
+24,Period & cycle,period,Period,Daily (fixed day),,4,tips,Add Epsom salts to your bath.,period_period_tips_day_4
+25,Period & cycle,period,Period,Daily (fixed day),,5,tips,Maintain a balanced diet to replenish any lost nutrients.,period_period_tips_day_5
+26,Period & cycle,period,Period,Daily (fixed day),,6,tips,Engage in gentle stretching exercises.,period_period_tips_day_6
+27,Period & cycle,period,Period,Daily (fixed day),,7,tips,Plan ahead for next cycle.,period_period_tips_day_7
+28,Period & cycle,period,Period,Daily (fixed day),,8,tips,Stay hydrated and active.,period_period_tips_day_8
+29,Period & cycle,period,Period,Daily (fixed day),,9,tips,"Eat balanced, healthy meals.",period_period_tips_day_9
+30,Period & cycle,period,Period,Daily (fixed day),,10,tips,Practice stress relief.,period_period_tips_day_10
+31,Period & cycle,period,Period,Random (any day in phase),,1,daily,Fertility may begin soon; stay attentive with protection.,period_period_daily_random_1
+32,Period & cycle,period,Period,Random (any day in phase),,2,daily,Fertile days could start soon-be mindful of protection.,period_period_daily_random_2
+33,Period & cycle,period,Period,Random (any day in phase),,3,daily,High fertility risk approaching-use added caution.,period_period_daily_random_3
+34,Period & cycle,period,Period,Random (any day in phase),,1,note,Longer periods can affect your fertile window-keep track closely.,period_period_note_random_1
+35,Period & cycle,period,Period,Random (any day in phase),,2,note,"Even with a long period, fertility can return quickly.",period_period_note_random_2
+36,Period & cycle,period,Period,Random (any day in phase),,3,note,Long cycles can still align with typical fertility timing.,period_period_note_random_3
+37,Period & cycle,period,Period,Random (any day in phase),,1,tips,Start using extra precautions to avoid surprises.,period_period_tips_random_1
+38,Period & cycle,period,Period,Random (any day in phase),,2,tips,Consider tracking symptoms like cervical mucus for accuracy.,period_period_tips_random_2
+39,Period & cycle,period,Period,Random (any day in phase),,3,tips,Regular tracking will help avoid miscalculating fertile days.,period_period_tips_random_3
+40,Period & cycle,period,Period,Phase notification (rotating),,1,phase notification,"Hello, take care of yourself during this period. Your body deserves rest! ��‍♀️",period_period_notify_1
+41,Period & cycle,period,Period,Phase notification (rotating),,2,phase notification,Don’t forget to drink plenty of water during your menstrual period. Hydration is important! �� Your body is preparing for the future.,period_period_notify_2
+42,Period & cycle,period,Period,Phase notification (rotating),,3,phase notification,A hot tea may be good for pain. Relax and rest. ☕ Make a fresh start with a renewed body!,period_period_notify_3
+43,Period & cycle,period,Period,Phase notification (rotating),,4,phase notification,Your body is renewing itself this week. Take time for yourself and relax. ��,period_period_notify_4
+44,Period & cycle,period,Period,Phase notification (rotating),,5,phase notification,Be careful about eating healthy. It is important that the body gets the nutrients it needs. �� A healthy body is the harbinger of a healthy future.,period_period_notify_5
+45,Period & cycle,period,Period,Phase notification (rotating),,6,phase notification,"Light exercises can relax your muscles. Try yoga! ��‍♀️ Relax and recharge, get ready for future miracles.",period_period_notify_6
+46,Period & cycle,period,Period,Phase notification (rotating),,7,phase notification,"Take care of yourself, your body needs extra care during this period. Stay with love! ❤️ Your body is reborn with every cycle.",period_period_notify_7
+47,Period & cycle,period,Period,Phase notification (rotating),,8,phase notification,It is important to relax and rest during your period. Let your body rest! ��‍♀️ Every cycle means a new beginning.,period_period_notify_8
+48,Period & cycle,period,Period,Phase notification (rotating),,9,phase notification,Pay attention to hydration by drinking plenty of water. Your body is renewing. �� It’s a great time to build healthy habits.,period_period_notify_9
+49,Period & cycle,period,Period,Phase notification (rotating),,10,phase notification,A hot bath or warm tea can relax you. Take care of yourself! �� Make a fresh start with a renewed body.,period_period_notify_10
+50,Period & cycle,period,Post-period,Daily (fixed day),,1,daily,Period just ended.,period_post_period_daily_day_1
+51,Period & cycle,period,Post-period,Daily (fixed day),,2,daily,Feeling refreshed.,period_post_period_daily_day_2
+52,Period & cycle,period,Post-period,Daily (fixed day),,3,daily,Back to normal.,period_post_period_daily_day_3
+53,Period & cycle,period,Post-period,Daily (fixed day),,1,note,Track post-period.,period_post_period_note_day_1
+54,Period & cycle,period,Post-period,Daily (fixed day),,2,note,Monitor energy levels.,period_post_period_note_day_2
+55,Period & cycle,period,Post-period,Daily (fixed day),,3,note,Record any changes.,period_post_period_note_day_3
+56,Period & cycle,period,Post-period,Daily (fixed day),,1,tips,Rehydrate and replenish nutrients.,period_post_period_tips_day_1
+57,Period & cycle,period,Post-period,Daily (fixed day),,2,tips,Resume regular exercise.,period_post_period_tips_day_2
+58,Period & cycle,period,Post-period,Daily (fixed day),,3,tips,Focus on self-care.,period_post_period_tips_day_3
+59,Period & cycle,period,Follicular,Daily (fixed day),,1,daily,New cycle begins.,period_follicular_daily_day_1
+60,Period & cycle,period,Follicular,Daily (fixed day),,2,daily,Energy increasing.,period_follicular_daily_day_2
+61,Period & cycle,period,Follicular,Daily (fixed day),,3,daily,Feel productive.,period_follicular_daily_day_3
+62,Period & cycle,period,Follicular,Daily (fixed day),,4,daily,Hormones are still rising-fertility days are approaching.,period_follicular_daily_day_4
+63,Period & cycle,period,Follicular,Daily (fixed day),,5,daily,Fertility is slowly increasing-stay mindful of protection.,period_follicular_daily_day_5
+64,Period & cycle,period,Follicular,Daily (fixed day),,6,daily,Ovulation could be coming soon; plan for protection.,period_follicular_daily_day_6
+65,Period & cycle,period,Follicular,Daily (fixed day),,1,note,Maintain a healthy lifestyle.,period_follicular_note_day_1
+66,Period & cycle,period,Follicular,Daily (fixed day),,2,note,You might feel mentally sharp.,period_follicular_note_day_2
+67,Period & cycle,period,Follicular,Daily (fixed day),,3,note,Keep a balanced diet.,period_follicular_note_day_3
+68,Period & cycle,period,Follicular,Daily (fixed day),,4,note,Follicular phase builds up to ovulation; stay mindful.,period_follicular_note_day_4
+69,Period & cycle,period,Follicular,Daily (fixed day),,5,note,Hormonal shifts are bringing you closer to your fertile window.,period_follicular_note_day_5
+70,Period & cycle,period,Follicular,Daily (fixed day),,6,note,You’re entering a fertile time as ovulation nears.,period_follicular_note_day_6
+71,Period & cycle,period,Follicular,Daily (fixed day),,1,tips,Balance your meals.,period_follicular_tips_day_1
+72,Period & cycle,period,Follicular,Daily (fixed day),,2,tips,Plan ahead for the week.,period_follicular_tips_day_2
+73,Period & cycle,period,Follicular,Daily (fixed day),,3,tips,Drink plenty of water.,period_follicular_tips_day_3
+74,Period & cycle,period,Follicular,Daily (fixed day),,4,tips,Daily tracking now can help you predict peak days.,period_follicular_tips_day_4
+75,Period & cycle,period,Follicular,Daily (fixed day),,5,tips,Consistent tracking now helps avoid unexpected fertile days.,period_follicular_tips_day_5
+76,Period & cycle,period,Follicular,Daily (fixed day),,6,tips,Observe any changes in symptoms for extra accuracy.,period_follicular_tips_day_6
+77,Period & cycle,period,Pre-ovulation,Daily (fixed day),,1,daily,"You’re approaching your fertile window, so use protection if you’re not planning to get pregnant.",period_pre_ovulation_daily_day_1
+78,Period & cycle,period,Pre-ovulation,Daily (fixed day),,2,daily,"As ovulation nears, be cautious-your chances of getting pregnant are increasing.",period_pre_ovulation_daily_day_2
+79,Period & cycle,period,Pre-ovulation,Daily (fixed day),,3,daily,Your body is preparing to ovulate; make sure to stay protected to avoid pregnancy.,period_pre_ovulation_daily_day_3
+80,Period & cycle,period,Pre-ovulation,Daily (fixed day),,1,note,Track ovulation signs.,period_pre_ovulation_note_day_1
+81,Period & cycle,period,Pre-ovulation,Daily (fixed day),,2,note,Monitor your cycle.,period_pre_ovulation_note_day_2
+82,Period & cycle,period,Pre-ovulation,Daily (fixed day),,3,note,Track cervical mucus.,period_pre_ovulation_note_day_3
+83,Period & cycle,period,Pre-ovulation,Daily (fixed day),,1,tips,Stay active and healthy.,period_pre_ovulation_tips_day_1
+84,Period & cycle,period,Pre-ovulation,Daily (fixed day),,2,tips,Eat balanced meals.,period_pre_ovulation_tips_day_2
+85,Period & cycle,period,Pre-ovulation,Daily (fixed day),,3,tips,Practice stress relief.,period_pre_ovulation_tips_day_3
+86,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,1,phase notification,Your chances of getting pregnant are moderate. Be careful to protect yourself during this period! ��,period_preovulation_notify_1
+87,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,2,phase notification,You may feel energetic. Make good use of this energy and don’t forget to be protected! ��,period_preovulation_notify_2
+88,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,3,phase notification,Continue to eat a healthy and balanced diet. It’s important to keep your body in top shape! ��,period_preovulation_notify_3
+89,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,4,phase notification,Spend time in nature and enjoy the fresh air. It’s a great time to feel peaceful. ��,period_preovulation_notify_4
+90,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,5,phase notification,Take care of yourself. Wear beautiful clothes and feel great! ��,period_preovulation_notify_5
+91,Period & cycle,period,Pre-ovulation,Phase notification (rotating),,6,phase notification,Have a pleasant time with your partner. Be careful to protect yourself during this period! ��️,period_preovulation_notify_6
+92,Period & cycle,period,Pre-period,Phase notification (rotating),,1,phase notification,"Hello, your menstrual period is approaching. Don’t forget to plan activities that will relax you during this period! ��‍♀️",period_preperiod_notify_1
+93,Period & cycle,period,Pre-period,Phase notification (rotating),,2,phase notification,"By paying attention to your nutrition, you can prepare your body for this period as your menstrual period approaches. ��",period_preperiod_notify_2
+94,Period & cycle,period,Pre-period,Phase notification (rotating),,3,phase notification,Your period may start soon. You can prepare now with relaxing herbal teas. ☕,period_preperiod_notify_3
+95,Period & cycle,period,Pre-ovulation (early),Phase notification (rotating),,1,phase notification,Your chances of getting pregnant are moderate. Be careful to protect yourself during this period! ��,period_prepreovulation_notify_1
+96,Period & cycle,period,Pre-ovulation (early),Phase notification (rotating),,2,phase notification,You may feel energetic. Make good use of this energy and don’t forget to be protected! ��,period_prepreovulation_notify_2
+97,Period & cycle,period,Pre-ovulation (early),Phase notification (rotating),,3,phase notification,Continue to eat a healthy and balanced diet. It’s important to keep your body in top shape! ��,period_prepreovulation_notify_3
+98,Period & cycle,period,Ovulation day,Single message,,,daily,"Today is ovulation day, the peak of your fertility, so use extra caution to avoid pregnancy.",period_top_ovulation_daily
+99,Period & cycle,period,Ovulation day,Single message,,,note,Use protection if needed.,period_top_ovulation_note
+100,Period & cycle,period,Ovulation day,Single message,,,tips,Record any symptoms.,period_top_ovulation_tips
+101,Period & cycle,period,Ovulation day,Phase notification (rotating),,1,phase notification,There’s a high chance you’ll get pregnant. Be careful to protect yourself during this period! ��,period_top_ovulation_notify_1
+102,Period & cycle,period,Day before ovulation,Phase notification (rotating),,1,phase notification,"Your high ovulation period is approaching, it may be good to remember additional protection methods. ��️",period_top_ovulation_before_notify_1
+103,Period & cycle,period,Post-ovulation,Daily (fixed day),,1,daily,"You’re now in the post-ovulation phase, but pregnancy is still possible, so continue using protection.",period_post_ovulation_daily_day_1
+104,Period & cycle,period,Post-ovulation,Daily (fixed day),,2,daily,"Although ovulation has passed, sperm can survive for a few days-stay cautious to avoid pregnancy.",period_post_ovulation_daily_day_2
+105,Period & cycle,period,Post-ovulation,Daily (fixed day),,3,daily,"You’re nearing the end of your fertile window, but there’s still a small risk of pregnancy, so keep up your precautions.",period_post_ovulation_daily_day_3
+106,Period & cycle,period,Post-ovulation,Daily (fixed day),,1,note,Transition into the luteal phase.,period_post_ovulation_note_day_1
+107,Period & cycle,period,Post-ovulation,Daily (fixed day),,2,note,Energy may fluctuate.,period_post_ovulation_note_day_2
+108,Period & cycle,period,Post-ovulation,Daily (fixed day),,3,note,Keep a journal to track any changes.,period_post_ovulation_note_day_3
+109,Period & cycle,period,Post-ovulation,Daily (fixed day),,1,tips,Prioritize rest and relaxation.,period_post_ovulation_tips_day_1
+110,Period & cycle,period,Post-ovulation,Daily (fixed day),,2,tips,Pamper yourself with a spa day at home.,period_post_ovulation_tips_day_2
+111,Period & cycle,period,Post-ovulation,Daily (fixed day),,3,tips,Reflect on your emotional well-being.,period_post_ovulation_tips_day_3
+112,Period & cycle,period,Luteal,Daily (fixed day),,1,daily,Start of luteal phase. You might feel more emotional.,period_luteal_daily_day_1
+113,Period & cycle,period,Luteal,Daily (fixed day),,2,daily,Day %1$d of luteal phase. Focus on relaxation.,period_luteal_daily_day_2
+114,Period & cycle,period,Luteal,Daily (fixed day),,3,daily,Day %1$d of luteal phase. Engage in positive affirmations.,period_luteal_daily_day_3
+115,Period & cycle,period,Luteal,Daily (fixed day),,4,daily,Day %1$d of luteal phase. Maintain a healthy diet.,period_luteal_daily_day_4
+116,Period & cycle,period,Luteal,Daily (fixed day),,5,daily,Day %1$d of luteal phase. Engage in light exercises.,period_luteal_daily_day_5
+117,Period & cycle,period,Luteal,Daily (fixed day),,6,daily,Day %1$d of luteal phase. Start tracking PMS symptoms.,period_luteal_daily_day_6
+118,Period & cycle,period,Luteal,Daily (fixed day),,7,daily,Day %1$d of luteal phase. Continue tracking symptoms.,period_luteal_daily_day_7
+119,Period & cycle,period,Luteal,Daily (fixed day),,8,daily,Day %1$d of luteal phase. Be gentle with yourself.,period_luteal_daily_day_8
+120,Period & cycle,period,Luteal,Daily (fixed day),,9,daily,Day %1$d of luteal phase. Prioritize self-care.,period_luteal_daily_day_9
+121,Period & cycle,period,Luteal,Daily (fixed day),,1,note,Hormone levels are changing.,period_luteal_note_day_1
+122,Period & cycle,period,Luteal,Daily (fixed day),,2,note,Emotions might be heightened.,period_luteal_note_day_2
+123,Period & cycle,period,Luteal,Daily (fixed day),,3,note,Mood changes may occur.,period_luteal_note_day_3
+124,Period & cycle,period,Luteal,Daily (fixed day),,4,note,Cravings might increase.,period_luteal_note_day_4
+125,Period & cycle,period,Luteal,Daily (fixed day),,5,note,You might feel more sluggish.,period_luteal_note_day_5
+126,Period & cycle,period,Luteal,Daily (fixed day),,6,note,PMS symptoms might start to appear.,period_luteal_note_day_6
+127,Period & cycle,period,Luteal,Daily (fixed day),,7,note,Stay aware of mood changes.,period_luteal_note_day_7
+128,Period & cycle,period,Luteal,Daily (fixed day),,8,note,Hormones are still fluctuating.,period_luteal_note_day_8
+129,Period & cycle,period,Luteal,Daily (fixed day),,9,note,You might feel more tired.,period_luteal_note_day_9
+130,Period & cycle,period,Luteal,Daily (fixed day),,1,tips,Practice relaxation techniques like meditation.,period_luteal_tips_day_1
+131,Period & cycle,period,Luteal,Daily (fixed day),,2,tips,Spend time in nature to calm your mind.,period_luteal_tips_day_2
+132,Period & cycle,period,Luteal,Daily (fixed day),,3,tips,Repeat affirmations to boost your mood.,period_luteal_tips_day_3
+133,Period & cycle,period,Luteal,Daily (fixed day),,4,tips,Avoid caffeine and high-sugar foods.,period_luteal_tips_day_4
+134,Period & cycle,period,Luteal,Daily (fixed day),,5,tips,Try gentle yoga or stretching.,period_luteal_tips_day_5
+135,Period & cycle,period,Luteal,Daily (fixed day),,6,tips,Use a period tracking app for accuracy.,period_luteal_tips_day_6
+136,Period & cycle,period,Luteal,Daily (fixed day),,7,tips,Write down any notable symptoms.,period_luteal_tips_day_7
+137,Period & cycle,period,Luteal,Daily (fixed day),,8,tips,Practice self-compassion.,period_luteal_tips_day_8
+138,Period & cycle,period,Luteal,Daily (fixed day),,9,tips,Get enough sleep.,period_luteal_tips_day_9
+139,Period & cycle,period,Luteal,Random (any day in phase),,1,daily,Luteal phase nearing its end-your period may start soon.,period_luteal_daily_random_1
+140,Period & cycle,period,Luteal,Random (any day in phase),,2,daily,Period may be close; fertility remains low in this phase.,period_luteal_daily_random_2
+141,Period & cycle,period,Luteal,Random (any day in phase),,3,daily,Cycle end is near-stay mindful of any signs of your period.,period_luteal_daily_random_3
+142,Period & cycle,period,Luteal,Random (any day in phase),,1,note,"Hormones are stabilizing, and fertility is low.",period_luteal_note_random_1
+143,Period & cycle,period,Luteal,Random (any day in phase),,2,note,"The luteal phase is a safe window, but tracking helps with accuracy.",period_luteal_note_random_2
+144,Period & cycle,period,Luteal,Random (any day in phase),,3,note,"Low fertility continues, with menstruation likely soon.",period_luteal_note_random_3
+145,Period & cycle,period,Luteal,Random (any day in phase),,1,tips,Keep tracking to stay in sync with cycle changes.,period_luteal_tips_random_1
+146,Period & cycle,period,Luteal,Random (any day in phase),,2,tips,Review your tracking data to prepare for the next cycle.,period_luteal_tips_random_2
+147,Period & cycle,period,Luteal,Random (any day in phase),,3,tips,Continue logging symptoms for a clear cycle overview.,period_luteal_tips_random_3
+148,Period & cycle,period,PMS,Daily (fixed day),,1,daily,PMS is here. Take it easy.,period_pms_daily_day_1
+149,Period & cycle,period,PMS,Daily (fixed day),,2,daily,Stay active today.,period_pms_daily_day_2
+150,Period & cycle,period,PMS,Daily (fixed day),,3,daily,Rest and relax.,period_pms_daily_day_3
+151,Period & cycle,period,PMS,Daily (fixed day),,1,note,Track your symptoms.,period_pms_note_day_1
+152,Period & cycle,period,PMS,Daily (fixed day),,2,note,Journal your feelings.,period_pms_note_day_2
+153,Period & cycle,period,PMS,Daily (fixed day),,3,note,Try herbal tea.,period_pms_note_day_3
+154,Period & cycle,period,PMS,Daily (fixed day),,1,tips,Eat magnesium-rich foods.,period_pms_tips_day_1
+155,Period & cycle,period,PMS,Daily (fixed day),,2,tips,Drink more water.,period_pms_tips_day_2
+156,Period & cycle,period,PMS,Daily (fixed day),,3,tips,Prepare your products.,period_pms_tips_day_3
+157,Period & cycle,period,Overdue,Single message,,,daily,Period overdue-consider a test if you’re concerned.,period_overdue_daily
+158,Period & cycle,period,Overdue,Single message,,,note,Periods can be late due to stress or lifestyle changes.,period_overdue_note
+159,Period & cycle,period,Overdue,Single message,,,tips,Consistent tracking helps you stay prepared.,period_overdue_tips
+160,Period & cycle,period,Low-fertility days,Phase notification (rotating),,1,phase notification,Don’t forget to take care of yourself at different times of each month. You are precious! ��,period_infertile_notify_1
+161,Period & cycle,period,Low-fertility days,Phase notification (rotating),,2,phase notification,"Your body is talking to you, listen to it and meet its needs. ��",period_infertile_notify_2
+162,Period & cycle,period,Low-fertility days,Phase notification (rotating),,3,phase notification,Take care of yourself by adopting a healthy lifestyle. Your body deserves it! ��,period_infertile_notify_3
+163,Period & cycle,period,Low-fertility days,Phase notification (rotating),,4,phase notification,Meditate to reduce stress. Rest your mind and body. ��‍♀️,period_infertile_notify_4
+164,Period & cycle,period,Low-fertility days,Phase notification (rotating),,5,phase notification,"You are in a period of low fertility, you can take a bath that will relax you during this time. ��",period_infertile_notify_5
+165,Period & cycle,period,Low-fertility days,Phase notification (rotating),,6,phase notification,Feel good by exercising regularly. Movement is healthy! ��️‍♀️,period_infertile_notify_6
+166,Period & cycle,period,Low-fertility days,Phase notification (rotating),,7,phase notification,Show yourself love at all times. Your body is beautiful in every form. ��,period_infertile_notify_7
+167,Period & cycle,period,Low-fertility days,Phase notification (rotating),,8,phase notification,Listening to your body and meeting its needs is the key to a healthy cycle. Take care of yourself! ��,period_infertile_notify_8
+168,Period & cycle,period,Low-fertility days,Phase notification (rotating),,9,phase notification,Establishing healthy habits at different times of each month will make it easier to achieve your future goals. ��,period_infertile_notify_9
+169,Period & cycle,period,Low-fertility days,Phase notification (rotating),,10,phase notification,Regular exercise strengthens both your body and soul. Don’t forget to move! ��️‍♀️,period_infertile_notify_10
+170,Period & cycle,period,Low-fertility days,Phase notification (rotating),,11,phase notification,Try meditation to reduce stress and restore mind-body balance. Be at peace! ��‍♀️,period_infertile_notify_11
+171,Period & cycle,period,Low-fertility days,Phase notification (rotating),,12,phase notification,Adopting a healthy lifestyle allows you to spend every day more energetic and happier. ��,period_infertile_notify_12
+172,Period & cycle,period,Low-fertility days,Phase notification (rotating),,13,phase notification,Don’t forget to eat and rest according to your body’s needs in different periods. You are important! ��,period_infertile_notify_13
+173,Period & cycle,period,Low-fertility days,Phase notification (rotating),,14,phase notification,Always show yourself love. Your body is beautiful and valuable in every form! ��,period_infertile_notify_14
+174,Period & cycle,period,Low-fertility days,Phase notification (rotating),,15,phase notification,"Your probability of getting pregnant during this period is low, you can try to relax by reading a book. ��",period_infertile_notify_15
+175,Trying to conceive,get_pregnant,Period,Daily (fixed day),,1,daily,Your period starts today. Rest and take care of yourself.,get_pregnant_period_daily_day_1
+176,Trying to conceive,get_pregnant,Period,Daily (fixed day),,2,daily,Day %1$d of your period. Listen to your body and rest.,get_pregnant_period_daily_day_2
+177,Trying to conceive,get_pregnant,Period,Daily (fixed day),,3,daily,Day %1$d of your period. Relax and manage stress levels.,get_pregnant_period_daily_day_3
+178,Trying to conceive,get_pregnant,Period,Daily (fixed day),,4,daily,Day %1$d of your period. Take it easy today.,get_pregnant_period_daily_day_4
+179,Trying to conceive,get_pregnant,Period,Daily (fixed day),,5,daily,Day %1$d of your period. Track your flow and stay comfortable.,get_pregnant_period_daily_day_5
+180,Trying to conceive,get_pregnant,Period,Daily (fixed day),,6,daily,Day %1$d of your period. Begin tracking your basal body temperature.,get_pregnant_period_daily_day_6
+181,Trying to conceive,get_pregnant,Period,Daily (fixed day),,7,daily,Day %1$d of your period. Your body is getting ready for ovulation.,get_pregnant_period_daily_day_7
+182,Trying to conceive,get_pregnant,Period,Daily (fixed day),,8,daily,Day %1$d of your period. Prepare for ovulation.,get_pregnant_period_daily_day_8
+183,Trying to conceive,get_pregnant,Period,Daily (fixed day),,9,daily,Day %1$d of your period. Ovulation approaching.,get_pregnant_period_daily_day_9
+184,Trying to conceive,get_pregnant,Period,Daily (fixed day),,10,daily,Day %1$d of your period. Fertile window near.,get_pregnant_period_daily_day_10
+185,Trying to conceive,get_pregnant,Period,Daily (fixed day),,1,note,Keep hydrated and use comfortable sanitary products.,get_pregnant_period_note_day_1
+186,Trying to conceive,get_pregnant,Period,Daily (fixed day),,2,note,Light exercise can help reduce cramps.,get_pregnant_period_note_day_2
+187,Trying to conceive,get_pregnant,Period,Daily (fixed day),,3,note,Rest well and manage stress.,get_pregnant_period_note_day_3
+188,Trying to conceive,get_pregnant,Period,Daily (fixed day),,4,note,Warm baths can ease muscle tension.,get_pregnant_period_note_day_4
+189,Trying to conceive,get_pregnant,Period,Daily (fixed day),,5,note,Track your flow intensity.,get_pregnant_period_note_day_5
+190,Trying to conceive,get_pregnant,Period,Daily (fixed day),,6,note,Note any lingering cramps or discomfort.,get_pregnant_period_note_day_6
+191,Trying to conceive,get_pregnant,Period,Daily (fixed day),,7,note,Note energy levels.,get_pregnant_period_note_day_7
+192,Trying to conceive,get_pregnant,Period,Daily (fixed day),,8,note,Track basal temperature.,get_pregnant_period_note_day_8
+193,Trying to conceive,get_pregnant,Period,Daily (fixed day),,9,note,Use ovulation kits.,get_pregnant_period_note_day_9
+194,Trying to conceive,get_pregnant,Period,Daily (fixed day),,10,note,Monitor body signals.,get_pregnant_period_note_day_10
+195,Trying to conceive,get_pregnant,Period,Daily (fixed day),,1,tips,Avoid caffeine and high-sugar foods.,get_pregnant_period_tips_day_1
+196,Trying to conceive,get_pregnant,Period,Daily (fixed day),,2,tips,Try gentle yoga or stretching.,get_pregnant_period_tips_day_2
+197,Trying to conceive,get_pregnant,Period,Daily (fixed day),,3,tips,Practice deep breathing exercises.,get_pregnant_period_tips_day_3
+198,Trying to conceive,get_pregnant,Period,Daily (fixed day),,4,tips,Add Epsom salts to your bath.,get_pregnant_period_tips_day_4
+199,Trying to conceive,get_pregnant,Period,Daily (fixed day),,5,tips,Engage in gentle stretching.,get_pregnant_period_tips_day_5
+200,Trying to conceive,get_pregnant,Period,Daily (fixed day),,6,tips,Get plenty of sleep.,get_pregnant_period_tips_day_6
+201,Trying to conceive,get_pregnant,Period,Daily (fixed day),,7,tips,Keep a positive mindset.,get_pregnant_period_tips_day_7
+202,Trying to conceive,get_pregnant,Period,Daily (fixed day),,8,tips,Maintain healthy lifestyle.,get_pregnant_period_tips_day_8
+203,Trying to conceive,get_pregnant,Period,Daily (fixed day),,9,tips,Stay active and relaxed.,get_pregnant_period_tips_day_9
+204,Trying to conceive,get_pregnant,Period,Daily (fixed day),,10,tips,Eat nutrient-rich foods.,get_pregnant_period_tips_day_10
+205,Trying to conceive,get_pregnant,Period,Random (any day in phase),,1,daily,"Your period is lasting longer, but ovulation could still be near!",get_pregnant_period_daily_random_1
+206,Trying to conceive,get_pregnant,Period,Random (any day in phase),,2,daily,Longer periods are normal for some; ovulation may still be on the way.,get_pregnant_period_daily_random_2
+207,Trying to conceive,get_pregnant,Period,Random (any day in phase),,3,daily,Your body is unique; ovulation might still come soon after bleeding.,get_pregnant_period_daily_random_3
+208,Trying to conceive,get_pregnant,Period,Random (any day in phase),,1,note,Extended bleeding can happen; keep track of your symptoms.,get_pregnant_period_note_random_1
+209,Trying to conceive,get_pregnant,Period,Random (any day in phase),,2,note,Tracking each day will help identify your ovulation timing.,get_pregnant_period_note_random_2
+210,Trying to conceive,get_pregnant,Period,Random (any day in phase),,3,note,A longer period doesn’t rule out conception opportunities.,get_pregnant_period_note_random_3
+211,Trying to conceive,get_pregnant,Period,Random (any day in phase),,1,tips,Stay consistent with tracking to catch your fertile window.,get_pregnant_period_tips_random_1
+212,Trying to conceive,get_pregnant,Period,Random (any day in phase),,2,tips,Check for ovulation signs even if your period is ongoing.,get_pregnant_period_tips_random_2
+213,Trying to conceive,get_pregnant,Period,Random (any day in phase),,3,tips,Use ovulation tests or track cervical changes to stay informed.,get_pregnant_period_tips_random_3
+214,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,1,phase notification,"Hello, take care of yourself during this period. Your body deserves rest! ��‍♀️ A new cycle, new hopes!",get_pregnant_period_notify_1
+215,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,2,phase notification,Don’t forget to drink plenty of water during your menstrual period. Hydration is important! �� Your body is preparing for the future.,get_pregnant_period_notify_2
+216,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,3,phase notification,A hot tea may be good for pain. Relax and rest. ☕ Make a fresh start with a renewed body!,get_pregnant_period_notify_3
+217,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,4,phase notification,Your body is renewing itself this week. Take time for yourself and relax. �� Every month brings you one step closer to your dream.,get_pregnant_period_notify_4
+218,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,5,phase notification,Be careful about eating healthy. It is important that the body gets the nutrients it needs. �� A healthy body is the harbinger of a healthy future.,get_pregnant_period_notify_5
+219,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,6,phase notification,"Light exercises can relax your muscles. Try yoga! ��‍♀️ Relax and recharge, get ready for future miracles.",get_pregnant_period_notify_6
+220,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,7,phase notification,"Take care of yourself, your body needs extra care during this period. Stay with love! ❤️ Your body is reborn with every cycle.",get_pregnant_period_notify_7
+221,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,8,phase notification,It is important to relax and rest during your period. Let your body rest! ��‍♀️ Every cycle means a new beginning.,get_pregnant_period_notify_8
+222,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,9,phase notification,Pay attention to hydration by drinking plenty of water. Your body is renewing. �� It’s a great time to build healthy habits.,get_pregnant_period_notify_9
+223,Trying to conceive,get_pregnant,Period,Phase notification (rotating),,10,phase notification,A hot bath or warm tea can relax you. Take care of yourself! �� Make a fresh start with a renewed body.,get_pregnant_period_notify_10
+224,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,1,daily,Period ended.,get_pregnant_post_period_daily_day_1
+225,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,2,daily,Feeling energized.,get_pregnant_post_period_daily_day_2
+226,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,3,daily,Ready for ovulation.,get_pregnant_post_period_daily_day_3
+227,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,1,note,Record your symptoms.,get_pregnant_post_period_note_day_1
+228,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,2,note,Monitor your body.,get_pregnant_post_period_note_day_2
+229,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,3,note,Track basal temperature.,get_pregnant_post_period_note_day_3
+230,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,1,tips,Rehydrate and eat well.,get_pregnant_post_period_tips_day_1
+231,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,2,tips,Exercise regularly.,get_pregnant_post_period_tips_day_2
+232,Trying to conceive,get_pregnant,Post-period,Daily (fixed day),,3,tips,Focus on nutrition.,get_pregnant_post_period_tips_day_3
+233,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,1,daily,Focus on your goals with clarity and enthusiasm.,get_pregnant_follicular_daily_day_1
+234,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,2,daily,Continue to enjoy high energy levels.,get_pregnant_follicular_daily_day_2
+235,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,3,daily,Keep track of your body’s signals as you approach ovulation.,get_pregnant_follicular_daily_day_3
+236,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,4,daily,You’re in the follicular phase-your body is preparing for ovulation!,get_pregnant_follicular_daily_day_4
+237,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,5,daily,Follicular phase is progressing; your fertile window is coming soon.,get_pregnant_follicular_daily_day_5
+238,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,6,daily,Ovulation is approaching; it’s a great time to stay proactive.,get_pregnant_follicular_daily_day_6
+239,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,1,note,You might feel mentally sharp.,get_pregnant_follicular_note_day_1
+240,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,2,note,Keep a balanced diet.,get_pregnant_follicular_note_day_2
+241,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,3,note,Prepare for ovulation.,get_pregnant_follicular_note_day_3
+242,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,4,note,Hormones are building up to support a healthy ovulation.,get_pregnant_follicular_note_day_4
+243,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,5,note,Your body is nurturing follicles for a strong ovulation.,get_pregnant_follicular_note_day_5
+244,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,6,note,Each day in this phase brings you closer to peak fertility.,get_pregnant_follicular_note_day_6
+245,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,1,tips,Plan ahead for the week.,get_pregnant_follicular_tips_day_1
+246,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,2,tips,Drink plenty of water.,get_pregnant_follicular_tips_day_2
+247,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,3,tips,Ensure adequate rest.,get_pregnant_follicular_tips_day_3
+248,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,4,tips,Track daily symptoms to identify subtle cycle changes.,get_pregnant_follicular_tips_day_4
+249,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,5,tips,Record any signs like cervical mucus to catch early fertility clues.,get_pregnant_follicular_tips_day_5
+250,Trying to conceive,get_pregnant,Follicular,Daily (fixed day),,6,tips,Consider ovulation tracking methods to optimize timing.,get_pregnant_follicular_tips_day_6
+251,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,1,daily,Ovulation nearing.,get_pregnant_pre_ovulation_daily_day_1
+252,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,2,daily,Fertility peak soon.,get_pregnant_pre_ovulation_daily_day_2
+253,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,3,daily,Peak fertility tomorrow.,get_pregnant_pre_ovulation_daily_day_3
+254,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,1,note,Use ovulation predictor.,get_pregnant_pre_ovulation_note_day_1
+255,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,2,note,Track cervical mucus.,get_pregnant_pre_ovulation_note_day_2
+256,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,3,note,Monitor body signals.,get_pregnant_pre_ovulation_note_day_3
+257,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,1,tips,Stay healthy and active.,get_pregnant_pre_ovulation_tips_day_1
+258,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,2,tips,Eat nutrient-rich foods.,get_pregnant_pre_ovulation_tips_day_2
+259,Trying to conceive,get_pregnant,Pre-ovulation,Daily (fixed day),,3,tips,Stay relaxed.,get_pregnant_pre_ovulation_tips_day_3
+260,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,1,phase notification,Your chances of getting pregnant increase. Take care of yourself during this period! ��,get_pregnant_preovulation_notify_1
+261,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,2,phase notification,You may feel attractive and energetic. Make good use of this energy! ��,get_pregnant_preovulation_notify_2
+262,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,3,phase notification,Take care of a healthy and balanced diet. Let your body be in its best shape! ��,get_pregnant_preovulation_notify_3
+263,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,4,phase notification,Spend time in nature to feel happy. Fresh air and sun will be good. ��,get_pregnant_preovulation_notify_4
+264,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,5,phase notification,Take care of yourself during this period. Wear nice clothes and feel good! ��,get_pregnant_preovulation_notify_5
+265,Trying to conceive,get_pregnant,Pre-ovulation,Phase notification (rotating),,6,phase notification,Plan a romantic dinner. Have a fun time with your partner! ��️,get_pregnant_preovulation_notify_6
+266,Trying to conceive,get_pregnant,Pre-period,Phase notification (rotating),,1,phase notification,"Hello, your menstrual period is approaching. Don’t forget to plan activities that will relax you during this period! ��‍♀️",get_pregnant_preperiod_notify_1
+267,Trying to conceive,get_pregnant,Pre-period,Phase notification (rotating),,2,phase notification,"By paying attention to your nutrition, you can prepare your body for this period as your menstrual period approaches. ��",get_pregnant_preperiod_notify_2
+268,Trying to conceive,get_pregnant,Pre-period,Phase notification (rotating),,3,phase notification,Your period may start soon. You can prepare now with relaxing herbal teas. ☕,get_pregnant_preperiod_notify_3
+269,Trying to conceive,get_pregnant,Pre-ovulation (early),Phase notification (rotating),,1,phase notification,"You’re in the pre-ovulation period, don’t forget to support your body with healthy snacks! ��",get_pregnant_prepreovulation_notify_1
+270,Trying to conceive,get_pregnant,Pre-ovulation (early),Phase notification (rotating),,2,phase notification,You can activate your body with light exercises before ovulation. ��‍♀️,get_pregnant_prepreovulation_notify_2
+271,Trying to conceive,get_pregnant,Pre-ovulation (early),Phase notification (rotating),,3,phase notification,It is important to maintain hydration by drinking plenty of water before ovulation. ��,get_pregnant_prepreovulation_notify_3
+272,Trying to conceive,get_pregnant,Ovulation day,Single message,,,daily,"Ovulation is happening now, giving you the best chance to get pregnant-stay positive and keep trying!",get_pregnant_top_ovulation_daily
+273,Trying to conceive,get_pregnant,Ovulation day,Single message,,,note,You might feel more energetic and attractive.,get_pregnant_top_ovulation_note
+274,Trying to conceive,get_pregnant,Ovulation day,Single message,,,tips,Engage in light exercise and eat healthy.,get_pregnant_top_ovulation_tips
+275,Trying to conceive,get_pregnant,Ovulation day,Phase notification (rotating),,1,phase notification,You are in your ovulation period. This is the time when your fertility is at its highest! �� Your chances of getting pregnant are at their highest.,get_pregnant_top_ovulation_notify_1
+276,Trying to conceive,get_pregnant,Day before ovulation,Phase notification (rotating),,1,phase notification,Tomorrow is the day when ovulation is highest! You can increase your chances by spending quality time with your partner. ❤️,get_pregnant_top_ovulation_before_notify_1
+277,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,1,daily,"You’ve just ovulated, and now’s the time for your body to prepare for potential fertilization-be patient and take care of yourself.",get_pregnant_post_ovulation_daily_day_1
+278,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,2,daily,"Post-ovulation, the chances of conception are still good, so continue to rest, stay healthy, and trust the process.",get_pregnant_post_ovulation_daily_day_2
+279,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,3,daily,"You’re in the hopeful waiting period; keep nourishing your body, and remember it may take a little time for fertilization to occur.",get_pregnant_post_ovulation_daily_day_3
+280,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,1,note,Transition into the luteal phase.,get_pregnant_post_ovulation_note_day_1
+281,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,2,note,Energy may fluctuate.,get_pregnant_post_ovulation_note_day_2
+282,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,3,note,Nutritional needs might change.,get_pregnant_post_ovulation_note_day_3
+283,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,1,tips,Prioritize rest and relaxation.,get_pregnant_post_ovulation_tips_day_1
+284,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,2,tips,Pamper yourself with a spa day at home.,get_pregnant_post_ovulation_tips_day_2
+285,Trying to conceive,get_pregnant,Post-ovulation,Daily (fixed day),,3,tips,Avoid processed foods and eat whole grains.,get_pregnant_post_ovulation_tips_day_3
+286,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,1,daily,Start of luteal phase. Stay calm and optimistic.,get_pregnant_luteal_daily_day_1
+287,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,2,daily,Day %1$d of luteal phase. Focus on relaxation.,get_pregnant_luteal_daily_day_2
+288,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,3,daily,Day %1$d of luteal phase. Engage in positive affirmations.,get_pregnant_luteal_daily_day_3
+289,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,4,daily,Day %1$d of luteal phase. Maintain a healthy diet.,get_pregnant_luteal_daily_day_4
+290,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,5,daily,Day %1$d of luteal phase. Engage in light exercises.,get_pregnant_luteal_daily_day_5
+291,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,6,daily,Day %1$d of luteal phase. Track any early pregnancy symptoms.,get_pregnant_luteal_daily_day_6
+292,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,7,daily,Day %1$d of luteal phase. Continue tracking symptoms.,get_pregnant_luteal_daily_day_7
+293,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,8,daily,Day %1$d of luteal phase. Be gentle with yourself.,get_pregnant_luteal_daily_day_8
+294,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,9,daily,Day %1$d of luteal phase. Prioritize self-care.,get_pregnant_luteal_daily_day_9
+295,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,1,note,Hormone levels are changing.,get_pregnant_luteal_note_day_1
+296,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,2,note,Emotions might be heightened.,get_pregnant_luteal_note_day_2
+297,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,3,note,Mood changes may occur.,get_pregnant_luteal_note_day_3
+298,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,4,note,Cravings might increase.,get_pregnant_luteal_note_day_4
+299,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,5,note,You might feel more sluggish.,get_pregnant_luteal_note_day_5
+300,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,6,note,PMS symptoms might start to appear.,get_pregnant_luteal_note_day_6
+301,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,7,note,Stay aware of mood changes.,get_pregnant_luteal_note_day_7
+302,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,8,note,Hormones are still fluctuating.,get_pregnant_luteal_note_day_8
+303,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,9,note,You might feel more tired.,get_pregnant_luteal_note_day_9
+304,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,1,tips,Practice relaxation techniques like meditation.,get_pregnant_luteal_tips_day_1
+305,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,2,tips,Spend time in nature to calm your mind.,get_pregnant_luteal_tips_day_2
+306,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,3,tips,Repeat affirmations to boost your mood.,get_pregnant_luteal_tips_day_3
+307,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,4,tips,Avoid caffeine and high-sugar foods.,get_pregnant_luteal_tips_day_4
+308,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,5,tips,Try gentle yoga or stretching.,get_pregnant_luteal_tips_day_5
+309,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,6,tips,Drink herbal teas.,get_pregnant_luteal_tips_day_6
+310,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,7,tips,Write down any notable symptoms.,get_pregnant_luteal_tips_day_7
+311,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,8,tips,Practice self-compassion.,get_pregnant_luteal_tips_day_8
+312,Trying to conceive,get_pregnant,Luteal,Daily (fixed day),,9,tips,Get enough sleep.,get_pregnant_luteal_tips_day_9
+313,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,1,daily,You’re in the late luteal phase-implantation might be happening soon!,get_pregnant_luteal_daily_random_1
+314,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,2,daily,The end of your luteal phase is near-watch for subtle early signs.,get_pregnant_luteal_daily_random_2
+315,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,3,daily,Your cycle is nearing its end; keep hopeful and watchful.,get_pregnant_luteal_daily_random_3
+316,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,1,note,This is a time when early signs of pregnancy could begin.,get_pregnant_luteal_note_random_1
+317,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,2,note,It’s common to feel both excitement and uncertainty in this phase.,get_pregnant_luteal_note_random_2
+318,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,3,note,Pregnancy symptoms can overlap with premenstrual signs.,get_pregnant_luteal_note_random_3
+319,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,1,tips,Keep tracking any changes in symptoms for early indicators.,get_pregnant_luteal_tips_random_1
+320,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,2,tips,Continue tracking and take note of any new or unusual symptoms.,get_pregnant_luteal_tips_random_2
+321,Trying to conceive,get_pregnant,Luteal,Random (any day in phase),,3,tips,Stay patient-consider testing if your period doesn’t arrive soon.,get_pregnant_luteal_tips_random_3
+322,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,1,daily,PMS is normal. Focus on self-care.,get_pregnant_pms_daily_day_1
+323,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,2,daily,Gentle exercise helps.,get_pregnant_pms_daily_day_2
+324,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,3,daily,Rest is key.,get_pregnant_pms_daily_day_3
+325,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,1,note,Note your symptoms.,get_pregnant_pms_note_day_1
+326,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,2,note,Practice deep breathing.,get_pregnant_pms_note_day_2
+327,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,3,note,Prepare for period.,get_pregnant_pms_note_day_3
+328,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,1,tips,Eat whole grains.,get_pregnant_pms_tips_day_1
+329,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,2,tips,"Avoid caffeine, sugar.",get_pregnant_pms_tips_day_2
+330,Trying to conceive,get_pregnant,PMS,Daily (fixed day),,3,tips,Stay hydrated.,get_pregnant_pms_tips_day_3
+331,Trying to conceive,get_pregnant,Overdue,Single message,,,daily,Your period is late-this could be a beautiful beginning!,get_pregnant_overdue_daily
+332,Trying to conceive,get_pregnant,Overdue,Single message,,,note,A late period might mean exciting news-stay hopeful!,get_pregnant_overdue_note
+333,Trying to conceive,get_pregnant,Overdue,Single message,,,tips,Try testing first thing in the morning.,get_pregnant_overdue_tips
+334,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,1,phase notification,Don’t forget to take care of yourself at different times of each month. You are precious! ��,get_pregnant_infertile_notify_1
+335,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,2,phase notification,"Your body is talking to you, listen to it and meet its needs. ��",get_pregnant_infertile_notify_2
+336,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,3,phase notification,Take care of yourself by adopting a healthy lifestyle. Your body deserves it! ��,get_pregnant_infertile_notify_3
+337,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,4,phase notification,Meditate to reduce stress. Rest your mind and body. ��‍♀️,get_pregnant_infertile_notify_4
+338,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,5,phase notification,Practice healthy habits to increase your chances of getting pregnant. ��,get_pregnant_infertile_notify_5
+339,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,6,phase notification,Feel good by exercising regularly. Movement is healthy! ��️‍♀️,get_pregnant_infertile_notify_6
+340,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,7,phase notification,Show yourself love at all times. Your body is beautiful in every form. ��,get_pregnant_infertile_notify_7
+341,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,8,phase notification,Listening to your body and meeting its needs is the key to a healthy cycle. Take care of yourself! ��,get_pregnant_infertile_notify_8
+342,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,9,phase notification,Establishing healthy habits at different times of each month will make it easier to achieve your future goals. ��,get_pregnant_infertile_notify_9
+343,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,10,phase notification,Regular exercise strengthens both your body and soul. Don’t forget to move! ��️‍♀️,get_pregnant_infertile_notify_10
+344,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,11,phase notification,Try meditation to reduce stress and restore mind-body balance. Be at peace! ��‍♀️,get_pregnant_infertile_notify_11
+345,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,12,phase notification,Adopting a healthy lifestyle allows you to spend every day more energetic and happier. ��,get_pregnant_infertile_notify_12
+346,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,13,phase notification,Don’t forget to eat and rest according to your body’s needs in different periods. You are important! ��,get_pregnant_infertile_notify_13
+347,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,14,phase notification,Always show yourself love. Your body is beautiful and valuable in every form! ��,get_pregnant_infertile_notify_14
+348,Trying to conceive,get_pregnant,Low-fertility days,Phase notification (rotating),,15,phase notification,Each new cycle brings new hopes and opportunities. Every start brings you closer to your goals. ��,get_pregnant_infertile_notify_15
+349,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,0,baby message,"Mommy, we are on this journey together. I’m so excited to meet you! ��",pregnancy_notify_week_0_day_0
+350,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,1,baby message,"I’m still little, but I will grow up with your love. ❤️",pregnancy_notify_week_0_day_1
+351,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,2,baby message,I will be a little closer to you every day. ��,pregnancy_notify_week_0_day_2
+352,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,3,baby message,We will move forward on this journey together. I can’t wait to take my first steps! ��‍♂️,pregnancy_notify_week_0_day_3
+353,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,4,baby message,"Mommy, even though I’m still little, I can’t wait to be with you! ��",pregnancy_notify_week_0_day_4
+354,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,5,baby message,I’m excited to share our first moments with you. Here we go! ��,pregnancy_notify_week_0_day_5
+355,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),0,6,baby message,I can feel your love for me. I grow more and more with you every day. ��,pregnancy_notify_week_0_day_6
+356,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,0,baby message,"Mommy, my little cells are multiplying rapidly. Big adventures await us in the future! ��",pregnancy_notify_week_1_day_0
+357,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,1,baby message,I am slowly growing in your belly. A beautiful journey is beginning for both of us! ��,pregnancy_notify_week_1_day_1
+358,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,2,baby message,"Mommy, I’m getting bigger every day. I can’t wait! ��",pregnancy_notify_week_1_day_2
+359,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,3,baby message,I’m in your belly that embraces me with love. It’s so nice to be with you every moment. ��,pregnancy_notify_week_1_day_3
+360,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,4,baby message,"Mommy, I can’t wait to grow up with you. I’m a little miracle! ��",pregnancy_notify_week_1_day_4
+361,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,5,baby message,Every day we spend together is very valuable to me. It’s great to be with you! ��,pregnancy_notify_week_1_day_5
+362,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),1,6,baby message,"Mommy, I am now a zygote and I am settling in your womb. I can’t wait to grow with you! ��",pregnancy_notify_week_1_day_6
+363,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,0,baby message,"Mommy, I am now a little embryo. I can’t wait to grow up with you! ��",pregnancy_notify_week_2_day_0
+364,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,1,baby message,My little cells are growing rapidly. I can’t wait to share every moment with you! ��,pregnancy_notify_week_2_day_1
+365,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,2,baby message,"Mommy, I’m growing up little by little. I can’t wait to share every moment with you! ��",pregnancy_notify_week_2_day_2
+366,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,3,baby message,I feel safe and happy in your belly. It’s great to be with you! ��,pregnancy_notify_week_2_day_3
+367,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,4,baby message,My little heart is slowly forming. I am forming a strong bond with you. ❤️,pregnancy_notify_week_2_day_4
+368,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,5,baby message,"Mommy, I’m growing bigger every day with you. I can’t wait! ��",pregnancy_notify_week_2_day_5
+369,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),2,6,baby message,I grow a little more every day with your love. I can’t wait for you to give me a big hug! ��,pregnancy_notify_week_2_day_6
+370,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,0,baby message,"Mommy, it’s been a month now. It’s so nice to be with you on this journey! ��",pregnancy_notify_week_3_day_0
+371,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,1,baby message,"We started a new journey, mom. I’m still very little, but I’m growing up fast! ��",pregnancy_notify_week_3_day_1
+372,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,2,baby message,"Mommy, I grew a little more in your belly this week. It’s great to be with you! ��",pregnancy_notify_week_3_day_2
+373,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,3,baby message,"Even though I am a small dot, I dream of the days when I will grow with you. ��",pregnancy_notify_week_3_day_3
+374,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,4,baby message,My little heart is making its first beats. I am establishing a strong bond with you. ❤️,pregnancy_notify_week_3_day_4
+375,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,5,baby message,"Mommy, I can’t wait to go to the doctor’s check-up with you this week! ��‍⚕️",pregnancy_notify_week_3_day_5
+376,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),3,6,baby message,I’m getting stronger every day with you. I’m waiting for you impatiently! ��,pregnancy_notify_week_3_day_6
+377,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,0,baby message,"Mommy, I am more than a tiny dot now. I am growing bigger and bigger with you every day! ��",pregnancy_notify_week_4_day_0
+378,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,1,baby message,My little heart is beating! Can you feel my first beat? ❤️,pregnancy_notify_week_4_day_1
+379,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,2,baby message,"Mommy, you may feel a little nauseous this week. Please be patient with me. ��",pregnancy_notify_week_4_day_2
+380,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,3,baby message,I’m the size of a tiny sesame seed now. It’s so nice to grow up with you! ��,pregnancy_notify_week_4_day_3
+381,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,4,baby message,"Mommy, you may feel little fluctuations in your belly this week. It’s nice to feel me, right? ��",pregnancy_notify_week_4_day_4
+382,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,5,baby message,My little organs are slowly forming. It’s great to grow with you! ��,pregnancy_notify_week_4_day_5
+383,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),4,6,baby message,"Mommy, your need for sleep may increase this week. Rest will be good for both of us. ��",pregnancy_notify_week_4_day_6
+384,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,0,baby message,"Mommy, you can see my little heart beating during the ultrasound this week! ��",pregnancy_notify_week_5_day_0
+385,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,1,baby message,My little fingers are starting to form. I can’t wait to meet you! ��,pregnancy_notify_week_5_day_1
+386,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,2,baby message,"I’ve grown a little more this week, I’m now the size of a small lentil. It’s great to grow up with you! ��",pregnancy_notify_week_5_day_2
+387,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,3,baby message,"Mommy, you may feel nauseous this Week. Thank you for your patience and love. ❤️",pregnancy_notify_week_5_day_3
+388,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,4,baby message,My little ears are forming. I can’t wait to hear your voice! ��,pregnancy_notify_week_5_day_4
+389,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,5,baby message,"I’m safe here with you, mom. Thank you for protecting me. ❤️",pregnancy_notify_week_5_day_5
+390,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),5,6,baby message,My little eyes are starting to form. I can’t wait to meet you! ��,pregnancy_notify_week_5_day_6
+391,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,0,baby message,"Mommy, I’m the size of a little blueberry now! ��",pregnancy_notify_week_6_day_0
+392,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,1,baby message,My little legs and arms are starting to form. I can’t wait to walk with you! ��‍♂️,pregnancy_notify_week_6_day_1
+393,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,2,baby message,"Mommy, you may feel a little more nauseous this week. I will be patient with you. ��",pregnancy_notify_week_6_day_2
+394,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,3,baby message,"I’m no longer a little embryo, I’ve become a fetus! It’s so nice to grow up with you! ��",pregnancy_notify_week_6_day_3
+395,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,4,baby message,"Mommy, you may need some more rest this week. It will be good for both of us. ��",pregnancy_notify_week_6_day_4
+396,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,5,baby message,My little face is starting to take shape. I can’t wait to meet you! ��,pregnancy_notify_week_6_day_5
+397,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),6,6,baby message,"Mommy, we can see you more clearly in the ultrasound this week! I can’t wait! ��",pregnancy_notify_week_6_day_6
+398,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,0,baby message,"Mommy, I’m the size of a little raspberry now! ��",pregnancy_notify_week_7_day_0
+399,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,1,baby message,My little hands and feet have become a little more visible. I can’t wait to play with you! ��,pregnancy_notify_week_7_day_1
+400,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,2,baby message,"Mommy, you may feel nauseous this Week. I will be patient with you. ❤️",pregnancy_notify_week_7_day_2
+401,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,3,baby message,My little organs are slowly starting to work. It’s great to grow up with you! ��,pregnancy_notify_week_7_day_3
+402,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,4,baby message,Can you feel my little hands and feet? ��️��,pregnancy_notify_week_7_day_4
+403,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,5,baby message,My little eyelids are forming. I can’t wait to meet you! ��,pregnancy_notify_week_7_day_5
+404,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),7,6,baby message,"Mommy, we can see you a little more clearly in the ultrasound this week! I can’t wait! ��",pregnancy_notify_week_7_day_6
+405,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,0,baby message,My little fingers started to form. I can’t wait to touch it with you! ��️,pregnancy_notify_week_8_day_0
+406,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,1,baby message,Now I can make small movements. Can you feel it? ��,pregnancy_notify_week_8_day_1
+407,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,2,baby message,My little eyes are developing. I can’t wait to make eye contact with you! ��️,pregnancy_notify_week_8_day_2
+408,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,3,baby message,My heart gets stronger. You can listen to it during doctor’s visits. ��,pregnancy_notify_week_8_day_3
+409,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,4,baby message,I’m developing tiny ears. I can’t wait to hear your voice better! ��,pregnancy_notify_week_8_day_4
+410,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,5,baby message,"Dad, I’m here! I can’t wait to meet you! ��",pregnancy_notify_week_8_day_5
+411,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),8,6,baby message,My face is taking shape. I can’t wait to smile with you! ��,pregnancy_notify_week_8_day_6
+412,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,0,baby message,"Mommy, my bones are getting stronger. You can see it with ultrasound during doctor’s visits. ��",pregnancy_notify_week_9_day_0
+413,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,1,baby message,I even have tiny nails. I’m growing! ��,pregnancy_notify_week_9_day_1
+414,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,2,baby message,My muscles are developing. I will move more! ��,pregnancy_notify_week_9_day_2
+415,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,3,baby message,My little heart is beating fast. I love you very much! ��,pregnancy_notify_week_9_day_3
+416,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,4,baby message,My feet and hands are mobile. I can’t wait to touch it with you! ��,pregnancy_notify_week_9_day_4
+417,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,5,baby message,My skin is more defined. You can see me at doctor’s check-ups. ��,pregnancy_notify_week_9_day_5
+418,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),9,6,baby message,I even have tiny fingerprints! I’m original! ��️,pregnancy_notify_week_9_day_6
+419,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,0,baby message,My sense of taste is improving. I can’t wait to try sweet things with you! ��,pregnancy_notify_week_10_day_0
+420,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,1,baby message,My eyelids are forming. I can’t wait to wink with you! ��,pregnancy_notify_week_10_day_1
+421,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,2,baby message,"Mommy, my little heart is stronger every day. You can listen to it under doctor’s supervision. ��",pregnancy_notify_week_10_day_2
+422,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,3,baby message,My muscles are getting stronger. I can’t wait to move with you! ��,pregnancy_notify_week_10_day_3
+423,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,4,baby message,My tooth buds are forming. I can’t wait to smile with you! ��,pregnancy_notify_week_10_day_4
+424,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,5,baby message,"Dad, I have tiny vocal cords. I hear your voice and learn to imitate it! ��",pregnancy_notify_week_10_day_5
+425,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),10,6,baby message,My bones are getting hard. I will be stronger! ��,pregnancy_notify_week_10_day_6
+426,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,0,baby message,I can feel the light now. I can’t wait to come to your sparkling world! ��,pregnancy_notify_week_11_day_0
+427,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,1,baby message,My nostrils open. I can’t wait to smell you! ��,pregnancy_notify_week_11_day_1
+428,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,2,baby message,"Mom, my muscles continue to develop. I will build a strong bond with you! ��",pregnancy_notify_week_11_day_2
+429,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,3,baby message,My feet and hands are more mobile. I can’t wait to play games with you! ��,pregnancy_notify_week_11_day_3
+430,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,4,baby message,My sense of taste is improving. I can’t wait to try sweet things with you! ��,pregnancy_notify_week_11_day_4
+431,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,5,baby message,Now I’m the size of a melon! ��,pregnancy_notify_week_11_day_5
+432,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),11,6,baby message,My hands and feet are stronger. I can’t wait to meet you! ��,pregnancy_notify_week_11_day_6
+433,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,0,baby message,My tiny vocal cords are developing. I can’t wait to talk to you! ��️,pregnancy_notify_week_12_day_0
+434,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,1,baby message,I can swallow now. I can’t wait to dine with you! ��️,pregnancy_notify_week_12_day_1
+435,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,2,baby message,"Mommy, the nose and chin have become more prominent on my little face. I can’t wait to smile with you! ��",pregnancy_notify_week_12_day_2
+436,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,3,baby message,My little heart is beating fast. You can listen to it under doctor’s supervision. ��,pregnancy_notify_week_12_day_3
+437,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,4,baby message,My little fingers are moving. I can’t wait to play games with you! ��️,pregnancy_notify_week_12_day_4
+438,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,5,baby message,"Dad, my little muscles are getting stronger. I can’t wait to play games with you! ��",pregnancy_notify_week_12_day_5
+439,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),12,6,baby message,My sense of taste is improving. I can’t wait to try sweet things with you! ��,pregnancy_notify_week_12_day_6
+440,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,0,baby message,"Mommy, I’m growing little hairs now. I can’t wait to touch it with you! ��",pregnancy_notify_week_13_day_0
+441,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,1,baby message,My little eyes feel the light better. I can’t wait to see your sparkling world! ��,pregnancy_notify_week_13_day_1
+442,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,2,baby message,My little heart beats stronger every day. You can listen to it under doctor’s supervision. ��,pregnancy_notify_week_13_day_2
+443,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,3,baby message,My little fingers are more sensitive. I can’t wait to touch it with you! ��️,pregnancy_notify_week_13_day_3
+444,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,4,baby message,"Dad, my little feet are growing fast. I can’t wait to walk with you! ��",pregnancy_notify_week_13_day_4
+445,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,5,baby message,"Mommy, my little ears can hear your voice better. I can’t wait to talk to you! ��",pregnancy_notify_week_13_day_5
+446,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),13,6,baby message,My little nostrils flared. I can’t wait to smell you! ��,pregnancy_notify_week_13_day_6
+447,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,0,baby message,I can move more now. I can’t wait to dance with you! ��,pregnancy_notify_week_14_day_0
+448,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,1,baby message,My little fingers and nails are more visible. I can’t wait to play games with you! ��️,pregnancy_notify_week_14_day_1
+449,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,2,baby message,"Mommy, my little eyes feel the light. I can’t wait to make eye contact with you! ��️",pregnancy_notify_week_14_day_2
+450,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,3,baby message,My little feet are getting stronger. I can’t wait to walk with you! ��,pregnancy_notify_week_14_day_3
+451,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,4,baby message,"I started as a cell, but I will grow a lot. I’m getting you excited, aren’t I? ��",pregnancy_notify_week_14_day_4
+452,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,5,baby message,I’m getting a little stronger every day. It’s great to be with you! ��,pregnancy_notify_week_14_day_5
+453,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),14,6,baby message,I’m growing a little more every day. It feels great to feel you! ��,pregnancy_notify_week_14_day_6
+454,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,0,baby message,"Mommy, my little hair is starting to grow now. I can’t wait to spend good days with you! ��",pregnancy_notify_week_15_day_0
+455,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,1,baby message,My little fingers are even more mobile. I can’t wait to play games with you! ��️,pregnancy_notify_week_15_day_1
+456,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,2,baby message,"Everything is just beginning, mom. We are going on a wonderful journey together! ��",pregnancy_notify_week_15_day_2
+457,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,3,baby message,My little ears can hear your voice better. I can’t wait to talk to you! ��,pregnancy_notify_week_15_day_3
+458,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,4,baby message,"Mommy, my little nostrils are opened. I can’t wait to smell you! ��",pregnancy_notify_week_15_day_4
+459,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,5,baby message,"I’m growing a little more every day. I love you very much, mom. ��",pregnancy_notify_week_15_day_5
+460,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),15,6,baby message,I started to feel the flavors. I love sweet things! ��,pregnancy_notify_week_15_day_6
+461,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,0,baby message,My tiny cells are multiplying rapidly. It’s nice to grow up with you. ��,pregnancy_notify_week_16_day_0
+462,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,1,baby message,Good days are waiting for us. I love you so much already! ��,pregnancy_notify_week_16_day_1
+463,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,2,baby message,I grow a little more every day with your love. ��,pregnancy_notify_week_16_day_2
+464,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,3,baby message,"We are on this journey together, mommy. It’s great to be with you! ��",pregnancy_notify_week_16_day_3
+465,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,4,baby message,My mother and father are waiting for me impatiently. I’m very curious about you too! ��‍��‍��,pregnancy_notify_week_16_day_4
+466,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,5,baby message,Thank you for protecting me. My little heart started beating! ��️,pregnancy_notify_week_16_day_5
+467,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),16,6,baby message,My little hairs started to grow. I can’t wait to touch it with you! ��,pregnancy_notify_week_16_day_6
+468,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,0,baby message,"Mom, my sense of taste is improving. I can’t wait to try sweet things with you! ��",pregnancy_notify_week_17_day_0
+469,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,1,baby message,I’m growing a little more every day. I’m getting stronger with you. ��,pregnancy_notify_week_17_day_1
+470,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,2,baby message,"It’s so nice to grow up with you, mom. I can’t wait to hear your voice. ��",pregnancy_notify_week_17_day_2
+471,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,3,baby message,My little hands and feet are forming. I can’t wait to give you a big hug! ��️��,pregnancy_notify_week_17_day_3
+472,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,4,baby message,I’m growing every day. It feels great to feel you! ��,pregnancy_notify_week_17_day_4
+473,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,5,baby message,We are moving towards a beautiful future. Thank you for waiting for me. ��,pregnancy_notify_week_17_day_5
+474,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),17,6,baby message,I’m safe here with you. I’m getting a little stronger every day. ��,pregnancy_notify_week_17_day_6
+475,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,0,baby message,My little muscles are getting stronger. I can’t wait to move with you! ��,pregnancy_notify_week_18_day_0
+476,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,1,baby message,"Mommy, even my little teeth are starting to come out now. I can’t wait to smile with you! ��",pregnancy_notify_week_18_day_1
+477,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,2,baby message,"My mother and father are waiting for me impatiently. I love you very much too, mom! ��",pregnancy_notify_week_18_day_2
+478,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,3,baby message,I grow stronger with your love. My little hands and feet are forming. ��,pregnancy_notify_week_18_day_3
+479,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,4,baby message,Thank you for protecting me. I’m growing a little more every day. ��,pregnancy_notify_week_18_day_4
+480,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,5,baby message,"Dad, my little feet are getting stronger. I can’t wait to walk with you! ��",pregnancy_notify_week_18_day_5
+481,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),18,6,baby message,"Mom, my sense of taste is improving now. I can’t wait to try sweet things with you! ��",pregnancy_notify_week_18_day_6
+482,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,0,baby message,"My little feet are getting stronger. Dad, shall we play football with you? ��",pregnancy_notify_week_19_day_0
+483,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,1,baby message,Is that bird sound? My little ears hear better. I can’t wait to talk to you! ��,pregnancy_notify_week_19_day_1
+484,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,2,baby message,My movements are more distinct now. I can’t wait to dance with you! ��,pregnancy_notify_week_19_day_2
+485,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,3,baby message,My mother and father are waiting for me impatiently. We are on this journey together! ��‍��‍��,pregnancy_notify_week_19_day_3
+486,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,4,baby message,Thank you for protecting me. Good days are waiting for us! ��,pregnancy_notify_week_19_day_4
+487,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,5,baby message,My little hands and feet are forming. I can’t wait to give you a big hug! ��️��,pregnancy_notify_week_19_day_5
+488,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),19,6,baby message,My little hands and feet are very active. I can’t wait to give you a big hug! ��️��,pregnancy_notify_week_19_day_6
+489,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,0,baby message,My little teeth came out. I can’t wait to smile with you! ��,pregnancy_notify_week_20_day_0
+490,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,1,baby message,My heart beats stronger every day. You can hear it under doctor’s supervision. ��,pregnancy_notify_week_20_day_1
+491,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,2,baby message,I can hear music now. I can’t wait to sing with you! ��,pregnancy_notify_week_20_day_2
+492,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,3,baby message,"Dad, my feet are growing fast. I can’t wait to hike with you! ��",pregnancy_notify_week_20_day_3
+493,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,4,baby message,My sense of taste is improving. I can’t wait to eat sweet treats with you! ��,pregnancy_notify_week_20_day_4
+494,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,5,baby message,My eyelids open. I can’t wait to wink with you! ��,pregnancy_notify_week_20_day_5
+495,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),20,6,baby message,My fingers are more sensitive. I can’t wait to touch it! ��️,pregnancy_notify_week_20_day_6
+496,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,0,baby message,My ears hear your voice better. I can’t wait to talk! ��,pregnancy_notify_week_21_day_0
+497,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,1,baby message,I dream of taking my first breath through my nose. I can’t wait to smell you! ��,pregnancy_notify_week_21_day_1
+498,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,2,baby message,"Dad, my muscles are getting stronger. I can’t wait to play! ��",pregnancy_notify_week_21_day_2
+499,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,3,baby message,"I’m growing every day. I love you very much, mom. ��",pregnancy_notify_week_21_day_3
+500,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,4,baby message,My eyes feel the light better. I can’t wait to see your sparkling world! ��,pregnancy_notify_week_21_day_4
+501,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,5,baby message,My feathers are growing. I can’t wait to touch it! ��,pregnancy_notify_week_21_day_5
+502,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),21,6,baby message,My heart is beating fast. You can listen to it under doctor’s supervision. ��,pregnancy_notify_week_21_day_6
+503,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,0,baby message,My tooth buds are coming out. I can’t wait to smile! ��,pregnancy_notify_week_22_day_0
+504,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,1,baby message,My fingers are more mobile. I can’t wait to play games! ��️,pregnancy_notify_week_22_day_1
+505,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,2,baby message,My vocal cords are developing. I can’t wait to talk! ��️,pregnancy_notify_week_22_day_2
+506,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,3,baby message,"Dad, my feet are getting stronger. Shall we play football? ��",pregnancy_notify_week_22_day_3
+507,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,4,baby message,"It’s so nice to be with you, mom. ��",pregnancy_notify_week_22_day_4
+508,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,5,baby message,I can hear your voice better. I can’t wait to talk! ��,pregnancy_notify_week_22_day_5
+509,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),22,6,baby message,I’m getting stronger every day. I can’t wait to meet you! ��,pregnancy_notify_week_22_day_6
+510,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,0,baby message,My hands and feet are more mobile. I can’t wait for a big hug! ��,pregnancy_notify_week_23_day_0
+511,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,1,baby message,I can feel the light. I can’t wait to see your world! ��,pregnancy_notify_week_23_day_1
+512,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,2,baby message,My sense of taste is improving. I can’t wait to discover new flavors! ��,pregnancy_notify_week_23_day_2
+513,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,3,baby message,"Dad, my muscles are getting stronger. I can’t wait to run together! ��",pregnancy_notify_week_23_day_3
+514,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,4,baby message,I can’t wait to smell you through my nose! ��,pregnancy_notify_week_23_day_4
+515,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,5,baby message,My fingerprints were formed. I can’t wait to meet you! ��️,pregnancy_notify_week_23_day_5
+516,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),23,6,baby message,"I’m growing every day. I love you very much, mom. ��",pregnancy_notify_week_23_day_6
+517,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,0,baby message,My teeth continue to grow. I can’t wait to smile! ��,pregnancy_notify_week_24_day_0
+518,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,1,baby message,My eyes perceive more light. I can’t wait to see you! ��️,pregnancy_notify_week_24_day_1
+519,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,2,baby message,My sense of taste has improved. I can’t wait to dine with you! ��️,pregnancy_notify_week_24_day_2
+520,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,3,baby message,"Dad, my feet are getting stronger. I can’t wait to go hiking! ��",pregnancy_notify_week_24_day_3
+521,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,4,baby message,"I’m growing every day. It’s so nice to be with you, mom. ��",pregnancy_notify_week_24_day_4
+522,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,5,baby message,My ears hear your voice better. I can’t wait to chat! ��,pregnancy_notify_week_24_day_5
+523,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),24,6,baby message,My hands and feet are stronger. I can’t wait to meet you! ��,pregnancy_notify_week_24_day_6
+524,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,0,baby message,My fingers and nails are more visible. I can’t wait to play! ��️,pregnancy_notify_week_25_day_0
+525,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,1,baby message,My feet are getting stronger. I can’t wait to walk! ��,pregnancy_notify_week_25_day_1
+526,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,2,baby message,My vocal cords are developing. I can’t wait to imitate your voice! ��,pregnancy_notify_week_25_day_2
+527,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,3,baby message,"I’m growing every day. I love you very much, mom. ��",pregnancy_notify_week_25_day_3
+528,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,4,baby message,My eyelids opened. I can’t wait to wink! ��,pregnancy_notify_week_25_day_4
+529,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,5,baby message,I perceive sounds better. I can’t wait to talk! ��,pregnancy_notify_week_25_day_5
+530,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),25,6,baby message,My little hairs are growing. I can’t wait to touch it! ��,pregnancy_notify_week_25_day_6
+531,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,0,baby message,My sense of taste is improving. I can’t wait to try sweet things! ��,pregnancy_notify_week_26_day_0
+532,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,1,baby message,My fingers are more sensitive. I can’t wait to get naughty! ��️,pregnancy_notify_week_26_day_1
+533,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,2,baby message,The holes in my nose were opened. I can’t wait to smell it! ��,pregnancy_notify_week_26_day_2
+534,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,3,baby message,I have vocal cords. I can’t wait to talk! ��️,pregnancy_notify_week_26_day_3
+535,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,4,baby message,"Dad, my feet are getting stronger. I can’t wait to walk! ��",pregnancy_notify_week_26_day_4
+536,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,5,baby message,"I can hear your voice better. You have a beautiful voice, mom. ��",pregnancy_notify_week_26_day_5
+537,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),26,6,baby message,"I’m growing every day. Can you make room for me, mom? ��",pregnancy_notify_week_26_day_6
+538,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,0,baby message,My fingers and nails are more visible. Do you want to kiss? ��️,pregnancy_notify_week_27_day_0
+539,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,1,baby message,My eyes feel the light. I can’t wait to see you! ��️,pregnancy_notify_week_27_day_1
+540,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,2,baby message,My movements are more distinct. I can’t wait to dance! ��,pregnancy_notify_week_27_day_2
+541,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,3,baby message,"Mom, my muscles are getting stronger. I can’t wait to play! ��",pregnancy_notify_week_27_day_3
+542,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,4,baby message,"I’m getting stronger every day. It’s great to grow up with you, mom. ��",pregnancy_notify_week_27_day_4
+543,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,5,baby message,My little hands and feet are very active. I can’t wait to give you a big hug! ��,pregnancy_notify_week_27_day_5
+544,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),27,6,baby message,"I can hear your voice, mom. I can’t wait to talk to you! ��",pregnancy_notify_week_27_day_6
+545,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,0,baby message,"Mom, I’ve started sobbing now. Can you feel it? ��",pregnancy_notify_week_28_day_0
+546,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,1,baby message,My little hands and feet are getting stronger. I can’t wait to give you a big hug! ��,pregnancy_notify_week_28_day_1
+547,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,2,baby message,My eyes can now open and close. I can’t wait to make eye contact with you! ��️,pregnancy_notify_week_28_day_2
+548,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,3,baby message,My sense of taste has improved greatly. I can’t wait to try new flavors with you! ��,pregnancy_notify_week_28_day_3
+549,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,4,baby message,"Dad, my feet are getting stronger. I can’t wait to run together! ��‍♂️",pregnancy_notify_week_28_day_4
+550,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,5,baby message,I can hear voices more clearly. I can’t wait to talk to you! ��,pregnancy_notify_week_28_day_5
+551,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),28,6,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_28_day_6
+552,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,0,baby message,"Mommy, my little nails have grown longer now. I can’t wait to see them! ��",pregnancy_notify_week_29_day_0
+553,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,1,baby message,My fingers are even more sensitive. I can’t wait to touch it with you! ��️,pregnancy_notify_week_29_day_1
+554,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,2,baby message,"Dad, my little muscles are getting stronger. I can’t wait to play football with you! ⚽",pregnancy_notify_week_29_day_2
+555,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,3,baby message,I feel the light better. I can’t wait to see your world! ��,pregnancy_notify_week_29_day_3
+556,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,4,baby message,I’m growing a little more every day. I love you so much mommy! ��,pregnancy_notify_week_29_day_4
+557,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,5,baby message,"Thanks to my tiny nostrils, I can now breathe better. I can’t wait to smell you! ��",pregnancy_notify_week_29_day_5
+558,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),29,6,baby message,My tiny tooth buds became more visible. I can’t wait to smile with you! ��,pregnancy_notify_week_29_day_6
+559,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,0,baby message,My little hair has grown longer now. I can’t wait to spend good days with you! ��,pregnancy_notify_week_30_day_0
+560,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,1,baby message,My movements are stronger and more distinct. I can’t wait to dance with you! ��,pregnancy_notify_week_30_day_1
+561,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,2,baby message,"Dad, my little feet are growing fast. I can’t wait to hike with you! ��",pregnancy_notify_week_30_day_2
+562,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,3,baby message,My sense of taste has improved greatly. I can’t wait to discover new tastes with you! ��,pregnancy_notify_week_30_day_3
+563,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,4,baby message,My vocal cords continue to develop. I can’t wait to talk to you! ��️,pregnancy_notify_week_30_day_4
+564,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,5,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_30_day_5
+565,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),30,6,baby message,My little hands and feet are stronger. I can’t wait to give you a big hug! ��,pregnancy_notify_week_30_day_6
+566,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,0,baby message,My eyes see more clearly. I can’t wait to make eye contact with you! ��,pregnancy_notify_week_31_day_0
+567,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,1,baby message,"Thanks to my tiny nostrils, I can now breathe better. I can’t wait to smell Daddy! ��",pregnancy_notify_week_31_day_1
+568,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,2,baby message,My sense of taste has improved greatly. I can’t wait to dine with you! ��️,pregnancy_notify_week_31_day_2
+569,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,3,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_31_day_3
+570,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,4,baby message,"Mommy, I have little hiccups now. Can you feel it? ��",pregnancy_notify_week_31_day_4
+571,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,5,baby message,My little hairs are growing. I can’t wait to touch it with you! ��,pregnancy_notify_week_31_day_5
+572,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),31,6,baby message,My eyelids open and close. I can’t wait to wink with you! ��,pregnancy_notify_week_31_day_6
+573,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,0,baby message,My little hands and feet are very active. I can’t wait to play games with you! ��,pregnancy_notify_week_32_day_0
+574,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,1,baby message,"Dad, my feet are getting stronger. I can’t wait to go to the forest together! ��‍♂️",pregnancy_notify_week_32_day_1
+575,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,2,baby message,I can hear voices more clearly. I can’t wait to chat with you! ��,pregnancy_notify_week_32_day_2
+576,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,3,baby message,I’m growing a little more every day. I love you so much my family! ��,pregnancy_notify_week_32_day_3
+577,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,4,baby message,My fingers and nails are more visible. Who wants to kiss? ��️,pregnancy_notify_week_32_day_4
+578,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,5,baby message,My movements are more distinct. Do you notice! ��,pregnancy_notify_week_32_day_5
+579,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),32,6,baby message,Are you having trouble returning to your mother? My place is very comfortable! ��,pregnancy_notify_week_32_day_6
+580,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,0,baby message,My eyes perceive light better. I can’t wait to make eye contact with you! ��,pregnancy_notify_week_33_day_0
+581,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,1,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_33_day_1
+582,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,2,baby message,My sense of taste has improved greatly. I can’t wait to try sweet things with you! ��,pregnancy_notify_week_33_day_2
+583,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,3,baby message,My tiny teeth became more visible. I can’t wait to smile with you! ��,pregnancy_notify_week_33_day_3
+584,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,4,baby message,My fingerprints were formed. I can’t wait to meet you! ��️,pregnancy_notify_week_33_day_4
+585,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,5,baby message,"I’m growing a little more every day. It’s so nice to be with you, mom! ��",pregnancy_notify_week_33_day_5
+586,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),33,6,baby message,My little ears can hear your voice better. I can’t wait to talk! ��,pregnancy_notify_week_33_day_6
+587,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,0,baby message,My eyelids open and close. I can’t wait to wink with you! ��️,pregnancy_notify_week_34_day_0
+588,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,1,baby message,"Mom, my sense of taste is improving. I can’t wait to discover new tastes with you! ��",pregnancy_notify_week_34_day_1
+589,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,2,baby message,My movements are more distinct. I can’t wait to dance with you! ��,pregnancy_notify_week_34_day_2
+590,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,3,baby message,"Dad, my little muscles are getting stronger. I can’t wait to play! ��",pregnancy_notify_week_34_day_3
+591,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,4,baby message,I can feel the flavors even better. Should we eat something sour?��,pregnancy_notify_week_34_day_4
+592,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,5,baby message,My little hands and feet are very active. I can’t wait for a big hug! ��,pregnancy_notify_week_34_day_5
+593,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),34,6,baby message,My heart beats fast when I hear your voice. I can’t wait to talk to you! ����,pregnancy_notify_week_34_day_6
+594,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,0,baby message,My little tooth buds are coming out. I can’t wait to smile with you! ��,pregnancy_notify_week_35_day_0
+595,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,1,baby message,"Mommy, I have hiccups now. Can you feel it? ��",pregnancy_notify_week_35_day_1
+596,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,2,baby message,"Dad, my little feet are getting stronger. I can’t wait to run together! ��‍♂️",pregnancy_notify_week_35_day_2
+597,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,3,baby message,I can hear voices more clearly. I can’t wait to talk! ��,pregnancy_notify_week_35_day_3
+598,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,4,baby message,My little hands and feet are very active. I can’t wait to play! ��,pregnancy_notify_week_35_day_4
+599,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,5,baby message,"Mommy, my little hair has grown longer. Looking forward to seeing you! ��",pregnancy_notify_week_35_day_5
+600,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),35,6,baby message,My fingers are even more sensitive. I can’t wait to touch it! ��️,pregnancy_notify_week_35_day_6
+601,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,0,baby message,My little tooth buds are coming out. Think about my teeth ��,pregnancy_notify_week_36_day_0
+602,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,1,baby message,I have hiccups again. Can you feel it? ��,pregnancy_notify_week_36_day_1
+603,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,2,baby message,"Dad, my little feet are getting stronger. I can’t wait to walk in the woods! ��‍♂️",pregnancy_notify_week_36_day_2
+604,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,3,baby message,"I can hear voices more clearly. Can you play a nice song, mom? ��",pregnancy_notify_week_36_day_3
+605,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,4,baby message,I’m growing a little more every day. Did I tire you? ��,pregnancy_notify_week_36_day_4
+606,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,5,baby message,Do you feel my kicks? ��,pregnancy_notify_week_36_day_5
+607,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),36,6,baby message,"My movements are more distinct. You don’t feel uncomfortable, do you? ��",pregnancy_notify_week_36_day_6
+608,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,0,baby message,"Mommy, I can hear your voice more clearly now. I love your voice so much! ����",pregnancy_notify_week_37_day_0
+609,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,1,baby message,My little hands and feet are very active. I want to give you a big hug already! ��️��,pregnancy_notify_week_37_day_1
+610,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,2,baby message,Did you count my little fingers and toes? ��️��,pregnancy_notify_week_37_day_2
+611,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,3,baby message,"Mommy, I can hear voices more clearly now. I love your voice so much! ����",pregnancy_notify_week_37_day_3
+612,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,4,baby message,"Dad, touch me a little, I mean my mother’s belly! ��️",pregnancy_notify_week_37_day_4
+613,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,5,baby message,I have vocal cords. Shall we sing a song! ��️,pregnancy_notify_week_37_day_5
+614,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),37,6,baby message,It smelled like something sweet. My little nostrils flared. I can’t wait to smell you! ��,pregnancy_notify_week_37_day_6
+615,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,0,baby message,I push her belly with my fingers. I can’t wait to touch you! ��️,pregnancy_notify_week_38_day_0
+616,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,1,baby message,"What color do you think my eyes are, mommy? ��️",pregnancy_notify_week_38_day_1
+617,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,2,baby message,My little heart loves you so much. I’ll be in your arms soon! ��,pregnancy_notify_week_38_day_2
+618,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,3,baby message,Everything is ready now. Last days to meet you! ��,pregnancy_notify_week_38_day_3
+619,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,4,baby message,"Mommy, be patient. Soon I will be in your arms and I will love you very much! ����",pregnancy_notify_week_38_day_4
+620,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,5,baby message,My heart beats stronger every day. You can hear it under doctor’s supervision. ����,pregnancy_notify_week_38_day_5
+621,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),38,6,baby message,Are mom and dad excited? We are on this journey together! ��‍��‍��,pregnancy_notify_week_38_day_6
+622,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,0,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_39_day_0
+623,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,1,baby message,"Mom, everything seems ready now. I’m excited to meet you! ����",pregnancy_notify_week_39_day_1
+624,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,2,baby message,My little hands and feet are so strong. I can’t wait to meet you! ����,pregnancy_notify_week_39_day_2
+625,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,3,baby message,I feel happy when I hear your voice. I can’t wait to talk to you! ����,pregnancy_notify_week_39_day_3
+626,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,4,baby message,My little heart is beating fast. It’s very close to meeting you! ��,pregnancy_notify_week_39_day_4
+627,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,5,baby message,I feel ready for the outside world now. We will discover a huge world with you! ����,pregnancy_notify_week_39_day_5
+628,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),39,6,baby message,Everything is fine inside. I’m getting ready to see you! ��,pregnancy_notify_week_39_day_6
+629,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,0,baby message,"I’m always with you, mom. I’m counting the days to meet you! ��",pregnancy_notify_week_40_day_0
+630,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,1,baby message,"Mommy, I started sobbing. Can you feel it? ��",pregnancy_notify_week_40_day_1
+631,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,2,baby message,I’m growing every day. I love you so much mommy! ��,pregnancy_notify_week_40_day_2
+632,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,3,baby message,My little hands and feet are forming. I can’t wait to give you a big hug! ��️��,pregnancy_notify_week_40_day_3
+633,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,4,baby message,"Mom, I’m making my final preparations. The moment when I will meet you is very close! ����",pregnancy_notify_week_40_day_4
+634,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,5,baby message,Can you feel it? I say hello to you with my little kicks! ����,pregnancy_notify_week_40_day_5
+635,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),40,6,baby message,My little hands and feet can’t wait to meet you. I wonder about your touch! ��️��,pregnancy_notify_week_40_day_6
+636,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,0,baby message,I’m excited for you to kiss me. ����,pregnancy_notify_week_41_day_0
+637,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,1,baby message,I’m starting to move now! My little hands and feet are moving. ��‍♂️,pregnancy_notify_week_41_day_1
+638,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,2,baby message,My little heart is beating fast. I love you so much already. ��,pregnancy_notify_week_41_day_2
+639,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,3,baby message,"We are on this journey together. I’m a little miracle, aren’t I? ��",pregnancy_notify_week_41_day_3
+640,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,4,baby message,I’m safe here with you. My mother and father are waiting for me impatiently. ��,pregnancy_notify_week_41_day_4
+641,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,5,baby message,I grow stronger with your love. My little heart started beating. ��,pregnancy_notify_week_41_day_5
+642,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),41,6,baby message,"Mommy, I can change my facial expressions. ��",pregnancy_notify_week_41_day_6
+643,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,0,baby message,Can you feel it? I say hello to you with my little kicks! ����,pregnancy_notify_week_42_day_0
+644,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,1,baby message,My little hands and feet can’t wait to meet you. I wonder about your touch! ��️��,pregnancy_notify_week_42_day_1
+645,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,2,baby message,My heart beats fast when I hear your voice. I can’t wait to talk to you! ����,pregnancy_notify_week_42_day_2
+646,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,3,baby message,My little heart loves you so much. I’ll be in your arms soon! ��,pregnancy_notify_week_42_day_3
+647,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,4,baby message,Everything is ready now. Last days to meet you! ��,pregnancy_notify_week_42_day_4
+648,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,5,baby message,"Mommy, be patient. Soon I will be in your arms and I will love you very much! ����",pregnancy_notify_week_42_day_5
+649,Pregnancy — baby's daily message,pregnancy,Pregnancy,Daily (fixed day),42,6,baby message,I’m excited for you to kiss me. ����,pregnancy_notify_week_42_day_6
+650,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,1,daily message,Your body is in recovery mode—rest well.,post_pregnancy_message_daily_day_1
+651,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,2,daily message,"Hormones are shifting, mood swings are normal.",post_pregnancy_message_daily_day_2
+652,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,3,daily message,Your uterus is shrinking.,post_pregnancy_message_daily_day_3
+653,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,4,daily message,Bleeding may last weeks.,post_pregnancy_message_daily_day_4
+654,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,5,daily message,Breasts may swell or feel tender.,post_pregnancy_message_daily_day_5
+655,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,6,daily message,Stitches or C-section need time to heal.,post_pregnancy_message_daily_day_6
+656,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,7,daily message,Fatigue is normal—save energy.,post_pregnancy_message_daily_day_7
+657,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,8,daily message,Bleeding should slow down.,post_pregnancy_message_daily_day_8
+658,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,9,daily message,Hormones still adjusting.,post_pregnancy_message_daily_day_9
+659,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,10,daily message,Body flushing out fluids.,post_pregnancy_message_daily_day_10
+660,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,11,daily message,Milk production stabilizing.,post_pregnancy_message_daily_day_11
+661,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,12,daily message,C-section/perineal healing ongoing.,post_pregnancy_message_daily_day_12
+662,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,13,daily message,Pelvic floor still weak.,post_pregnancy_message_daily_day_13
+663,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,14,daily message,Energy slightly improving.,post_pregnancy_message_daily_day_14
+664,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,15,daily message,Bleeding is lighter or gone.,post_pregnancy_message_daily_day_15
+665,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,16,daily message,Body shape slowly changing.,post_pregnancy_message_daily_day_16
+666,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,17,daily message,Pelvic muscles still weak.,post_pregnancy_message_daily_day_17
+667,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,18,daily message,C-section scar may feel tight.,post_pregnancy_message_daily_day_18
+668,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,19,daily message,Night sweats possible.,post_pregnancy_message_daily_day_19
+669,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,20,daily message,Joint/back pain may persist.,post_pregnancy_message_daily_day_20
+670,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,21,daily message,Digestion still adjusting.,post_pregnancy_message_daily_day_21
+671,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,22,daily message,Uterus nearly back to normal.,post_pregnancy_message_daily_day_22
+672,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,23,daily message,Energy improving.,post_pregnancy_message_daily_day_23
+673,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,24,daily message,Weight may fluctuate.,post_pregnancy_message_daily_day_24
+674,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,25,daily message,Skin/hair may change.,post_pregnancy_message_daily_day_25
+675,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,26,daily message,Pelvic muscles still healing.,post_pregnancy_message_daily_day_26
+676,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,27,daily message,C-section scar may be sensitive.,post_pregnancy_message_daily_day_27
+677,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,28,daily message,Recovery pace varies.,post_pregnancy_message_daily_day_28
+678,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,29,daily message,Most healing done.,post_pregnancy_message_daily_day_29
+679,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,30,daily message,Stitches should be healed.,post_pregnancy_message_daily_day_30
+680,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,31,daily message,Pelvic discomfort may linger.,post_pregnancy_message_daily_day_31
+681,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,32,daily message,Light exercise may feel okay.,post_pregnancy_message_daily_day_32
+682,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,33,daily message,Sleep still irregular.,post_pregnancy_message_daily_day_33
+683,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,34,daily message,Breastfeeding feels easier.,post_pregnancy_message_daily_day_34
+684,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,35,daily message,Metabolism adjusting.,post_pregnancy_message_daily_day_35
+685,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,36,daily message,Body mostly healed.,post_pregnancy_message_daily_day_36
+686,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,37,daily message,Light activity feels better.,post_pregnancy_message_daily_day_37
+687,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,38,daily message,Period may return.,post_pregnancy_message_daily_day_38
+688,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,39,daily message,Hormones still settling.,post_pregnancy_message_daily_day_39
+689,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,40,daily message,Energy levels up.,post_pregnancy_message_daily_day_40
+690,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,41,daily message,Body may look different.,post_pregnancy_message_daily_day_41
+691,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,1,note,Your body is recovering; take all the rest you need.,post_pregnancy_note_day_1
+692,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,2,note,Hormonal shifts may cause unexpected emotions.,post_pregnancy_note_day_2
+693,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,3,note,"Your uterus is shrinking, which can cause mild cramps.",post_pregnancy_note_day_3
+694,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,4,note,Bleeding may vary in flow and color.,post_pregnancy_note_day_4
+695,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,5,note,Breast tenderness is common.,post_pregnancy_note_day_5
+696,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,6,note,"If you had stitches, keep the area clean.",post_pregnancy_note_day_6
+697,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,7,note,Fatigue is intense—prioritize rest.,post_pregnancy_note_day_7
+698,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,8,note,Bleeding may still continue but should gradually decrease.,post_pregnancy_note_day_8
+699,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,9,note,Mood swings can still be intense—be kind to yourself.,post_pregnancy_note_day_9
+700,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,10,note,Your body is still eliminating extra fluids.,post_pregnancy_note_day_10
+701,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,11,note,"If breastfeeding, your milk supply may stabilize.",post_pregnancy_note_day_11
+702,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,12,note,C-section or vaginal stitches may still feel sensitive.,post_pregnancy_note_day_12
+703,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,13,note,Pelvic muscles are weak—avoid sudden movements.,post_pregnancy_note_day_13
+704,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,14,note,"Your energy may improve slightly, but don’t rush recovery.",post_pregnancy_note_day_14
+705,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,15,note,Bleeding should be minimal or almost gone.,post_pregnancy_note_day_15
+706,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,16,note,Your body shape is adjusting slowly.,post_pregnancy_note_day_16
+707,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,17,note,Pelvic floor muscles still need time to regain strength.,post_pregnancy_note_day_17
+708,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,18,note,"If you had a C-section, the scar may feel numb or tight.",post_pregnancy_note_day_18
+709,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,19,note,Night sweats and temperature fluctuations may persist.,post_pregnancy_note_day_19
+710,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,20,note,Some women still feel joint or back pain.,post_pregnancy_note_day_20
+711,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,21,note,Digestion and appetite may feel different.,post_pregnancy_note_day_21
+712,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,22,note,Your uterus is back to its normal size.,post_pregnancy_note_day_22
+713,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,23,note,Energy levels may feel more stable.,post_pregnancy_note_day_23
+714,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,24,note,You may notice weight fluctuations.,post_pregnancy_note_day_24
+715,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,25,note,Hormonal changes can affect your skin and hair.,post_pregnancy_note_day_25
+716,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,26,note,Pelvic muscles may still feel weak—exercises can help.,post_pregnancy_note_day_26
+717,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,27,note,"If you had a C-section, the scar may still feel tight.",post_pregnancy_note_day_27
+718,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,28,note,"Some women feel fine, others still need time.",post_pregnancy_note_day_28
+719,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,29,note,"Most healing is complete, but your body may still feel different.",post_pregnancy_note_day_29
+720,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,30,note,"If you had stitches, they should be fully healed.",post_pregnancy_note_day_30
+721,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,31,note,Some women still experience occasional pelvic discomfort.,post_pregnancy_note_day_31
+722,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,32,note,"Gentle exercise can help, but avoid overdoing it.",post_pregnancy_note_day_32
+723,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,33,note,Sleep patterns may still be adjusting.,post_pregnancy_note_day_33
+724,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,34,note,Breastfeeding should feel more natural by now.,post_pregnancy_note_day_34
+725,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,35,note,Your metabolism is changing—listen to your body.,post_pregnancy_note_day_35
+726,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,36,note,"Your body has mostly healed, but full recovery varies.",post_pregnancy_note_day_36
+727,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,37,note,Light activity and stretching may feel easier now.,post_pregnancy_note_day_37
+728,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,38,note,"Your period may return, especially if not breastfeeding.",post_pregnancy_note_day_38
+729,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,39,note,Hormones may still be settling.,post_pregnancy_note_day_39
+730,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,40,note,You may feel more like yourself again.,post_pregnancy_note_day_40
+731,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,41,note,"Even if your body looks different, it’s still strong.",post_pregnancy_note_day_41
+732,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,1,tips,Rest as much as possible.,post_pregnancy_tips_day_1
+733,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,2,tips,Drink plenty of water.,post_pregnancy_tips_day_2
+734,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,3,tips,Eat nourishing foods.,post_pregnancy_tips_day_3
+735,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,4,tips,Avoid heavy lifting.,post_pregnancy_tips_day_4
+736,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,5,tips,Use a pillow for sitting if sore.,post_pregnancy_tips_day_5
+737,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,6,tips,Track bleeding and pain.,post_pregnancy_tips_day_6
+738,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,7,tips,"Move gently, no rush.",post_pregnancy_tips_day_7
+739,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,8,tips,Walk short distances.,post_pregnancy_tips_day_8
+740,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,9,tips,Sleep when you can.,post_pregnancy_tips_day_9
+741,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,10,tips,Support your back while sitting.,post_pregnancy_tips_day_10
+742,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,11,tips,Avoid tight clothing.,post_pregnancy_tips_day_11
+743,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,12,tips,Breathe deeply to relax.,post_pregnancy_tips_day_12
+744,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,13,tips,Use warm compress for pain.,post_pregnancy_tips_day_13
+745,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,14,tips,Don’t ignore emotional shifts.,post_pregnancy_tips_day_14
+746,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,15,tips,Stretch lightly if comfortable.,post_pregnancy_tips_day_15
+747,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,16,tips,Stay hydrated for healing.,post_pregnancy_tips_day_16
+748,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,17,tips,Maintain a balanced diet.,post_pregnancy_tips_day_17
+749,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,18,tips,Listen to your body’s signals.,post_pregnancy_tips_day_18
+750,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,19,tips,Avoid overexertion.,post_pregnancy_tips_day_19
+751,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,20,tips,Talk about your feelings.,post_pregnancy_tips_day_20
+752,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,21,tips,Keep posture in check.,post_pregnancy_tips_day_21
+753,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,22,tips,Try pelvic floor exercises.,post_pregnancy_tips_day_22
+754,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,23,tips,Track mood and energy levels.,post_pregnancy_tips_day_23
+755,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,24,tips,Continue light movement.,post_pregnancy_tips_day_24
+756,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,25,tips,Wear comfortable clothes.,post_pregnancy_tips_day_25
+757,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,26,tips,Ask for help when needed.,post_pregnancy_tips_day_26
+758,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,27,tips,Eat iron-rich foods.,post_pregnancy_tips_day_27
+759,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,28,tips,Focus on deep breathing.,post_pregnancy_tips_day_28
+760,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,29,tips,Start gentle core exercises.,post_pregnancy_tips_day_29
+761,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,30,tips,Prioritize self-care moments.,post_pregnancy_tips_day_30
+762,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,31,tips,Adjust sleep habits if needed.,post_pregnancy_tips_day_31
+763,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,32,tips,Avoid processed foods.,post_pregnancy_tips_day_32
+764,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,33,tips,Don’t compare your recovery.,post_pregnancy_tips_day_33
+765,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,34,tips,Stay mindful of emotions.,post_pregnancy_tips_day_34
+766,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,35,tips,Follow up on medical care.,post_pregnancy_tips_day_35
+767,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,36,tips,Increase activity gradually.,post_pregnancy_tips_day_36
+768,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,37,tips,Consider a check-up.,post_pregnancy_tips_day_37
+769,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,38,tips,Celebrate your progress.,post_pregnancy_tips_day_38
+770,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,39,tips,Stay patient with your body.,post_pregnancy_tips_day_39
+771,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,40,tips,Strengthen core and back.,post_pregnancy_tips_day_40
+772,Postpartum recovery,post_pregnancy,Postpartum,Daily (fixed day),,41,tips,Keep mental health in check.,post_pregnancy_tips_day_41

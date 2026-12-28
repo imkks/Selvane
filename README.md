@@ -9,6 +9,8 @@ that content must be settled before any public release.
 Name + design picked by Keshav 26 Dec 2026 from the Stitch directions in
 `~/workspace/femin-offline-design/` (project 418814856470205613).
 
+> **Content writers & editors:** See **[CONTENT.md](CONTENT.md)** for the full map of live app content vs the organized reference library in `Femin Content Library/`, editorial backlog, style/safety guidelines, and publishing workflow.
+
 **Offline means nothing of yours leaves the phone** (Keshav's definition):
 health data, predictions and PIN never leave the device. Inbound downloads
 are fine and automatic: on launch (after unlock + onboarding, toggle in

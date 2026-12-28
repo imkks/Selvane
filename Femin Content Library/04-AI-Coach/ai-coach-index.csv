@@ -1,0 +1,35 @@
+﻿session_id,companion,session_no,topic,message_count,choice_message_count,answer_option_count,image_message_count,opening_message,languages,source_file
+Hazel_1,Hazel,1,Getting pregnant: step-by-step,54,19,26,2,It made me so happy to meet you! 🌸 I'm here to guide you through to getting pregnancy journey. 🍼✨ I will explain step-by-step how to boost your chances of getting pregnant fast.,"English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Hazel_2,Hazel,2,Pregnancy journey & egg quality tips,100,36,41,0,"Hello! 🌸 I'm here to guide you through your pregnancy journey. Today, I'll share some tips on how to improve egg quality. 
+Ready to begin? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Hazel_3,Hazel,3,Getting pregnant: fertility window,50,19,19,1,"Hello! 🌸 Today we are starting a wonderful trip with you. 😊
+ I will give you some advice on how to get pregnant.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Hazel_4,Hazel,4,Period symptoms & support,46,19,23,0,"Hello! 🌸 I know your period can be tough, but you're not alone. I'm here to support you. 
+Let’s start with a few questions to understand your symptoms.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lauren_1,Lauren,1,Sex toys during pregnancy,40,15,15,0,"Sexual health is an important part of both our physical and emotional well-being. Let's talk about some commonly asked questions regarding sex toys. 
+Are you ready to dive in? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lauren_2,Lauren,2,Pleasure & orgasm during periods,37,15,15,0,"Talking about sexual health and pleasure, these steps can help you get to know yourself better and enjoy a more satisfying experience. 
+If you're ready, let's start this enjoyable conversation. 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lauren_3,Lauren,3,Libido & sexual desire,36,16,16,0,"Libido is key to a healthy life, impacting both body and mind. It can fluctuate naturally, but don’t worry—today we’ll explore why and share tips to boost it. Ready to dive in? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lauren_4,Lauren,4,Pleasure & orgasm during pregnancy,38,15,15,0,"Talking about sexual health and pleasure, these steps can help you get to know yourself better and enjoy a more satisfying experience. 
+If you're ready, let's start this enjoyable conversation. 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lauren_5,Lauren,5,Sex toys during periods,40,15,15,0,"Sexual health is an important part of both our physical and emotional well-being. Let's talk about some commonly asked questions regarding sex toys. 
+Are you ready to dive in? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Livia_1,Livia,1,Cycle-synced nutrition,42,20,21,0,"The female body’s needs change throughout the menstrual cycle. Proper nutrition supports physical health, boosts mood, and helps with cravings, cramps, and energy dips, especially during your period.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Livia_2,Livia,2,Healthy eating & hormonal balance,62,28,28,0,"We're kicking off a fantastic session! 🌿 With healthy eating habits, you can boost your energy levels and maintain a balanced diet even with a busy schedule. 
+Shall we begin this journey? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Livia_3,Livia,3,Hydration,43,19,19,0,"Water is essential for life! 💧 Drinking enough water is crucial for both our physical and mental health. Hydration boosts your energy, enhances your skin, and improves your focus.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Livia_4,Livia,4,Pregnancy nutrition,54,24,24,0,"Proper nutrition is very important for a healthy pregnancy. 
+Shall we start with some recommendations to support both your health and your baby’s health? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lumia_1,Lumia,1,Relationships & emotional connection,52,22,22,0,"A relationship is a journey built together. Understanding emotional needs, improving communication, and deepening connection strengthen the bond. 
+Let’s explore how to make it even stronger! 🌟","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lumia_2,Lumia,2,Healthy conflict resolution,47,20,20,0,"Conflicts are natural in relationships. The key is understanding why they happen and how to handle them. 
+Let’s explore their sources first, then dive into healthy conflict management and solutions! 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lumia_3,Lumia,3,Period wellbeing & affirmations,83,34,42,0,"Hello! 🌸 I know that during your period, you might experience both physical and emotional challenges. Mood swings can affect you, but I want you to know you're not alone and it's completely normal.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Lumia_4,Lumia,4,Pregnancy emotional journey,45,25,26,0,"Pregnancy is a special period that brings many changes. You may experience changes both physically and emotionally. 
+I’m here to guide you through this process. 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Sienna_1,Sienna,1,Skin care,112,42,53,0,"Hello! 🌸 Skin health affects both how we look and how we feel. The first step to a healthy, glowing complexion is understanding your skin type. 
+Let's get started. 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Sienna_2,Sienna,2,Hair care,70,23,31,0,"Hello! 🌟Your hair is a part of your identity, and having healthy, strong hair boosts your confidence. To achieve stronger and healthier hair, we need to first understand your hair's needs.","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json
+Sienna_3,Sienna,3,"Natural home care: face, hair, hands & feet",57,27,27,0,"We’re starting a fantastic home care session 🌸 We’ll support face, hair, and hand-foot care with natural ingredients. I’ll give you recipes every step of the way. 
+Ready to begin with facial care? 😊","English + 7 translations (ar, es, fr, pt, ru, tr, uz)",res/raw/ai_chat_json.json

@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Femin Content Library</title>
+<meta name="description" content="Offline catalog of the Femin app's articles, pregnancy weeks, wellbeing affirmations, AI Coach sessions, audio, videos, images, URLs and in-app guides.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23AE2259'/%3E%3Cpath d='M16 6c2.6 3 2.9 6.8 0 10-2.9-3.2-2.6-7 0-10Zm10 10c-3 2.6-6.8 2.9-10 0 3.2-2.9 7-2.6 10 0Zm-10 10c-2.6-3-2.9-6.8 0-10 2.9 3.2 2.6 7 0 10Zm-10-10c3-2.6 6.8-2.9 10 0-3.2 2.9-7 2.6-10 0Z' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23AE2259'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('femin-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+/* ------------------------------------------------------------------
+   Femin Content Library — design tokens
+   Palette: rose-tinted paper, plum ink, raspberry accent; status hues
+   reserved for bundled / remote / gap pills. Type: Iowan/Palatino
+   display serif + system sans body + system mono for IDs and paths.
+   ------------------------------------------------------------------ */
+:root{
+  --bg:#FAF5F5; --bg-2:#F3E8EB; --surface:#FFFFFF; --surface-2:#F8EFF1; --ink:#2B1A21; --muted:#6B5560; --faint:#806A75;
+  --line:#E8D9DE; --line-2:#D5C0C8; --accent:#AE2259; --accent-hover:#8C1A47; --accent-soft:#F7E2E9; --accent-ink:#FFFFFF;
+  --good:#175E4B; --good-soft:#E1F1EA; --good-line:#B9DCCD;
+  --warn:#7E4C00; --warn-soft:#FBEFD9; --warn-line:#EDD3A3;
+  --danger:#9C2222; --danger-soft:#FBE7E5; --danger-line:#EBC0BC;
+  --focus:#1D57A5;
+  --bar-bg:rgba(250,245,245,.93);
+  --backdrop:rgba(30,14,22,.55);
+  --shadow:0 1px 2px rgba(43,26,33,.06),0 18px 44px rgba(43,26,33,.16);
+  --font-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151013; --bg-2:#1B1418; --surface:#20181C; --surface-2:#271D22; --ink:#F5EBEF; --muted:#C4B0B9; --faint:#A8959E;
+    --line:#382B32; --line-2:#4B3A43; --accent:#FF8CB1; --accent-hover:#FFA6C3; --accent-soft:#3E1F2C; --accent-ink:#2A0915;
+    --good:#7BD9B8; --good-soft:#17342B; --good-line:#275244;
+    --warn:#F4C576; --warn-soft:#3A2A12; --warn-line:#5A4420;
+    --danger:#FFA29B; --danger-soft:#3D1C1A; --danger-line:#5E2D29;
+    --focus:#9CC4FF;
+    --bar-bg:rgba(21,16,19,.92);
+    --backdrop:rgba(0,0,0,.66);
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 44px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151013; --bg-2:#1B1418; --surface:#20181C; --surface-2:#271D22; --ink:#F5EBEF; --muted:#C4B0B9; --faint:#A8959E;
+  --line:#382B32; --line-2:#4B3A43; --accent:#FF8CB1; --accent-hover:#FFA6C3; --accent-soft:#3E1F2C; --accent-ink:#2A0915;
+  --good:#7BD9B8; --good-soft:#17342B; --good-line:#275244;
+  --warn:#F4C576; --warn-soft:#3A2A12; --warn-line:#5A4420;
+  --danger:#FFA29B; --danger-soft:#3D1C1A; --danger-line:#5E2D29;
+  --focus:#9CC4FF;
+  --bar-bg:rgba(21,16,19,.92);
+  --backdrop:rgba(0,0,0,.66);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 44px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+img,video,audio{max-width:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent);text-underline-offset:2px;text-decoration-thickness:1px}
+a:hover{color:var(--accent-hover)}
+:focus-visible{outline:2.5px solid var(--focus);outline-offset:2px;border-radius:4px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:600;line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0}
+.pad{padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1200px;margin:0 auto}
+
+/* focus + utility */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip-link{position:absolute;left:-9999px;top:8px;background:var(--surface);color:var(--ink);padding:8px 12px;border-radius:8px;z-index:100;border:1px solid var(--line-2)}
+.skip-link:focus{left:12px}
+.mono{font-family:var(--font-mono);font-size:.78rem;overflow-wrap:anywhere}
+.muted{color:var(--muted)}
+
+/* masthead */
+.masthead{position:sticky;top:0;z-index:40;background:var(--bar-bg);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);border-bottom:1px solid var(--line)}
+.mast-row{display:flex;align-items:center;gap:18px;padding-top:11px;padding-bottom:9px;max-width:1240px;margin:0 auto}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex-shrink:0;border-radius:8px}
+.brand:hover{color:var(--ink)}
+.brand-mark{width:30px;height:30px;color:var(--accent);flex-shrink:0}
+.brand-text{display:grid;line-height:1.1}
+.brand-name{font-family:var(--font-display);font-size:1.24rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand-sub{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.search{position:relative;flex:1 1 260px;max-width:540px;margin-left:auto}
+.search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+.search input{width:100%;padding:9px 38px 9px 38px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-size:.93rem;line-height:1.3;appearance:none;-webkit-appearance:none}
+.search input::-webkit-search-cancel-button{display:none}
+.search input::placeholder{color:var(--faint)}
+.search input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.search-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:var(--surface-2);color:var(--muted);display:none;align-items:center;justify-content:center;font-size:1.05rem;line-height:1;padding:0}
+.search-clear:hover{color:var(--ink)}
+.search-clear.show{display:inline-flex}
+.tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.theme-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0}
+.theme-btn:hover{background:var(--surface-2)}
+.theme-btn svg{width:17px;height:17px}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:1240px;margin:0 auto;padding-bottom:0}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:0;background:transparent;padding:8px 11px 10px;font-size:.85rem;font-weight:650;color:var(--muted);border-bottom:2.5px solid transparent;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:.01em}
+.tab:hover{color:var(--ink)}
+.tab[aria-current="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .n{font-size:.7rem;font-weight:650;color:var(--faint);font-variant-numeric:tabular-nums}
+.tab[aria-current="true"] .n{color:var(--accent)}
+@media (max-width:840px){
+  .mast-row{flex-wrap:wrap;gap:8px 10px;padding-top:10px}
+  .brand{order:1}
+  .tools{order:2;margin-left:auto}
+  .search{order:3;flex-basis:100%;max-width:none;margin-left:0;padding-bottom:4px}
+  .brand-sub{display:none}
+}
+
+/* main */
+.main{padding-top:30px;padding-bottom:56px;min-height:62vh;max-width:1240px;margin:0 auto}
+.main:focus{outline:none}
+
+/* hero */
+.hero{display:grid;gap:14px;padding:6px 0 26px;max-width:900px}
+.eyebrow{font-size:.72rem;font-weight:750;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)}
+.hero h1{font-size:clamp(2.15rem,5.3vw,3.85rem);max-width:17ch;letter-spacing:-.022em}
+.lede{font-size:clamp(1.02rem,1.5vw,1.16rem);color:var(--muted);max-width:64ch;line-height:1.55}
+.hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-size:.88rem;font-weight:650;text-decoration:none;line-height:1.2;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:var(--surface-2);color:var(--ink)}
+.btn svg{width:14px;height:14px;flex-shrink:0}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:var(--accent-ink)}
+.btn-sm{padding:5px 11px;font-size:.79rem}
+.btn-quiet{background:transparent;border-color:transparent;color:var(--accent)}
+.btn-quiet:hover{background:var(--accent-soft);color:var(--accent)}
+
+/* stat band */
+.stat-band{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 16px}
+.stat{padding:20px 20px 20px 22px;display:grid;gap:3px;align-content:start;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat-num{font-family:var(--font-display);font-size:clamp(2.15rem,4.2vw,3.15rem);line-height:1;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.stat-label{font-weight:750;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
+.stat-desc{font-size:.85rem;color:var(--muted);line-height:1.4}
+.also{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--muted);font-size:.86rem;margin:0 0 34px}
+.also strong{color:var(--ink);font-weight:700}
+.also .sep{color:var(--line-2)}
+
+/* overview layout */
+.ov-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.9fr);gap:22px;align-items:start;margin-bottom:22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:22px 22px 20px;min-width:0}
+.panel h2{font-size:1.34rem;margin-bottom:3px}
+.panel-sub{color:var(--muted);font-size:.88rem;margin-bottom:16px}
+.panel + .panel{margin-top:0}
+.ov-side{display:grid;gap:22px;align-content:start;min-width:0}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick-link{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:var(--surface);min-width:0}
+.quick-link:hover{border-color:var(--accent);background:var(--surface-2);color:var(--ink)}
+.quick-link strong{font-size:.86rem;font-weight:700
+}
+.quick-link span{font-size:.76rem;color:var(--muted);line-height:1.35}
+@media (max-width:420px){.quick-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* bar chart */
+.bars{display:grid;gap:2px}
+.bar-row{display:grid;grid-template-columns:minmax(118px,172px) minmax(0,1fr) 34px;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:5px 6px;border-radius:6px;text-align:left;font-size:.85rem;color:var(--ink)}
+.bar-row:hover{background:var(--surface-2)}
+.bar-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:550}
+.bar-track{height:10px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;background:var(--accent);border-radius:0 4px 4px 0;min-width:3px;display:block}
+.bar-val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:650;font-size:.8rem}
+.chart-foot{font-size:.78rem;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+@media (max-width:480px){
+  .bar-row{grid-template-columns:104px minmax(0,1fr) 30px;gap:8px;font-size:.8rem;padding:5px 2px}
+}
+
+/* notes panel */
+.notes{display:grid;gap:12px}
+.note-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:.89rem;line-height:1.5}
+.note-item p{color:var(--muted)}
+.note-item p strong{color:var(--ink);font-weight:650}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:.7rem;font-weight:750;letter-spacing:.03em;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap;line-height:1.45}
+.pill-good{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.pill-warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
+.pill-danger{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-line)}
+.pill-accent{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+
+/* directory */
+.dir-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:30px}
+.dir-item{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;padding:12px 4px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;width:100%;border-radius:0}
+.dir-grid .dir-item:nth-child(-n+2){border-top:0}
+.dir-item:hover{background:var(--surface-2)}
+.dir-item:hover .dir-name{color:var(--accent)}
+.dir-no{font-family:var(--font-mono);font-size:.72rem;color:var(--faint);padding-top:3px}
+.dir-name{font-weight:700;font-size:.95rem;line-height:1.3}
+.dir-desc{font-size:.82rem;color:var(--muted);line-height:1.4;margin-top:1px}
+.dir-count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.8rem;font-weight:650;white-space:nowrap;padding-top:2px}
+
+/* section head */
+.sec-head{display:grid;gap:8px;padding:2px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.sec-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sec-no{font-family:var(--font-mono);font-size:.76rem;color:var(--accent);font-weight:650;letter-spacing:.05em}
+.sec-head h1{font-size:clamp(1.95rem,4.2vw,2.75rem);letter-spacing:-.02em}
+.sec-count{font-size:.78rem;font-weight:750;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}
+.sec-blurb{color:var(--muted);max-width:74ch;font-size:.98rem}
+.sec-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:14px}
+.field{display:inline-flex;align-items:center;gap:8px;font-size:.84rem;color:var(--muted)}
+select{appearance:none;-webkit-appearance:none;background-color:var(--surface);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%237A6870' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:10px;border:1px solid var(--line-2);border-radius:9px;padding:7px 30px 7px 11px;font-size:.85rem;line-height:1.3;color:var(--ink);max-width:100%}
+select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;color:var(--ink);cursor:pointer;user-select:none}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:.81rem;font-weight:650;white-space:nowrap;line-height:1.35}
+.chip:hover{background:var(--surface-2)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip .c{opacity:.72;font-weight:550;margin-left:4px;font-variant-numeric:tabular-nums}
+.result-note{font-size:.84rem;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 13px;border-radius:999px;font-size:.83rem;font-weight:650;color:var(--muted);white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(43,26,33,.12)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{box-shadow:0 1px 2px rgba(0,0,0,.4)}}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{box-shadow:0 1px 2px rgba(0,0,0,.4)}
+
+/* rows */
+.list{display:grid;border-top:1px solid var(--line)}
+.row{border-bottom:1px solid var(--line);min-width:0}
+.row-btn{display:grid;gap:5px;width:100%;background:transparent;border:0;text-align:left;padding:14px 8px 14px 2px;border-radius:0;min-width:0}
+.row-btn:hover{background:var(--surface-2)}
+.row-btn:hover .row-title{color:var(--accent)}
+.row-kicker{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:.72rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.row-kicker .cat{color:var(--accent)}
+.row-title{font-size:1.17rem;line-height:1.26;transition:color .12s;overflow-wrap:anywhere}
+.row-desc{color:var(--muted);font-size:.91rem;line-height:1.45;max-width:82ch;overflow-wrap:anywhere}
+.row-meta{display:flex;flex-wrap:wrap;gap:5px 13px;align-items:center;font-size:.79rem;color:var(--muted);margin-top:2px}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:1.12rem;font-weight:600;flex-shrink:0}
+.ai-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px;align-items:start}
+.more-wrap{display:flex;justify-content:center;padding:22px 0 0}
+
+/* empty */
+.empty{padding:38px 12px;text-align:center;color:var(--muted);display:grid;gap:6px;justify-items:center;border-top:1px solid var(--line)}
+.empty strong{font-family:var(--font-display);font-size:1.3rem;color:var(--ink);font-weight:600}
+.empty p{max-width:48ch;font-size:.92rem}
+
+/* weeks */
+.week-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:10px}
+.week-btn{display:grid;gap:4px;text-align:left;padding:14px 14px 12px;background:var(--surface);border:1px solid var(--line);border-radius:13px;transition:border-color .15s,background .15s;align-content:start}
+.week-btn:hover{border-color:var(--accent);background:var(--surface-2)}
+.week-btn:hover .week-num{color:var(--accent)}
+.week-num{font-family:var(--font-display);font-size:1.95rem;line-height:1;letter-spacing:-.02em}
+.week-num small{font-size:.72rem;font-family:var(--font-body);color:var(--muted);font-weight:650;letter-spacing:.06em;text-transform:uppercase;margin-left:4px}
+.week-tri{font-size:.76rem;color:var(--muted);font-weight:600}
+.week-meta{font-size:.73rem;color:var(--faint);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
+
+/* todo */
+.todo-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.todo-progress{font-size:.88rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.todo-progress strong{color:var(--ink)}
+.todo-cat{margin-bottom:24px}
+.todo-cat h3{font-size:1.16rem;margin-bottom:8px;display:flex;align-items:baseline;gap:8px}
+.todo-cat h3 .c{font-family:var(--font-body);font-size:.76rem;font-weight:650;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.todo-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.todo-item{display:flex;gap:11px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);font-size:.93rem;line-height:1.45}
+.todo-item input{margin:3px 0 0;width:17px;height:17px;accent-color:var(--accent);flex-shrink:0}
+.todo-item.done .todo-text{text-decoration:line-through;color:var(--muted)}
+
+/* wellbeing */
+.wb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px}
+.wb-card{display:grid;gap:5px;text-align:left;padding:15px 15px 14px;background:var(--surface);border:1px solid var(--line);border-radius:13px;align-content:start}
+.wb-card:hover{border-color:var(--accent);background:var(--surface-2)}
+.wb-card .cnt{font-size:.71rem;font-weight:750;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+.wb-card .name{font-family:var(--font-display);font-size:1.14rem;line-height:1.2}
+.wb-card .first{font-size:.84rem;color:var(--muted);line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.aff-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.aff-head h2{font-size:1.5rem}
+.aff-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.aff-item{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.aff-no{font-family:var(--font-mono);font-size:.75rem;color:var(--faint);padding-top:5px}
+.aff-body{display:grid;gap:6px;min-width:0}
+.aff-text{font-family:var(--font-display);font-size:1.1rem;line-height:1.36;overflow-wrap:anywhere}
+.aff-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.link-btn{border:0;background:none;padding:0;color:var(--accent);font-size:.72rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.link-btn:hover{text-decoration:underline}
+.copy-btn{border:1px solid var(--line-2);background:var(--surface);color:var(--muted);border-radius:7px;font-size:.73rem;font-weight:650;padding:3px 9px;white-space:nowrap;line-height:1.4}
+.copy-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.promo-strip{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--line);border-radius:13px;padding:14px 16px;margin-top:20px}
+.promo-strip p{font-size:.9rem;color:var(--muted);max-width:64ch}
+.promo-strip strong{color:var(--ink)}
+
+/* audio + video */
+.audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.audio-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 15px;display:grid;gap:7px;align-content:start;min-width:0}
+.audio-card h3{font-size:1.2rem}
+.audio-card audio{width:100%;height:38px;margin-top:4px;display:block}
+.audio-meta{font-size:.77rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:3px 11px;align-items:center}
+.audio-meta .dot{color:var(--line-2)}
+.video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:14px;margin-bottom:26px}
+.video-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;align-content:start}
+.video-card video{width:100%;aspect-ratio:1/1;display:block;background:#1a1014;object-fit:cover}
+.video-info{padding:12px 14px 13px;display:grid;gap:3px}
+.video-info h3{font-size:1.12rem}
+.video-info p{font-size:.8rem;color:var(--muted)}
+.sub-title{font-size:1.3rem;margin:4px 0 12px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:var(--surface);-webkit-overflow-scrolling:touch;max-width:100%}
+table{border-collapse:collapse;width:100%;min-width:780px;font-size:.86rem}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:var(--surface-2);font-weight:750;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* images */
+.img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:12px}
+.img-tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-rows:auto 1fr;text-align:left;padding:0;align-content:start;min-width:0}
+.img-tile:hover{border-color:var(--accent)}
+.img-tile:hover .img-cap strong{color:var(--accent)}
+.img-frame{aspect-ratio:4/3;background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid var(--line)}
+.img-frame img{width:100%;height:100%;object-fit:contain;padding:6px;display:block}
+.img-tile.bg .img-frame{aspect-ratio:3/4}
+.img-tile.bg .img-frame img{object-fit:cover;object-position:top center;padding:0}
+.img-cap{padding:9px 11px 10px;display:grid;gap:2px;min-width:0}
+.img-cap strong{font-size:.84rem;font-weight:650;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.img-cap span{font-size:.73rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* urls */
+.dom-chips{margin-bottom:14px}
+.url-row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.url-no{font-family:var(--font-mono);font-size:.75rem;color:var(--faint);padding-top:3px}
+.url-link{font-size:.9rem;font-weight:650;overflow-wrap:anywhere;line-height:1.42}
+.url-meta{font-size:.79rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:3px;align-items:center}
+details.url-src{margin-top:6px;font-size:.82rem;color:var(--muted)}
+details.url-src summary{cursor:pointer;color:var(--accent);font-weight:650;width:fit-content}
+details.url-src ul{margin:6px 0 0;padding-left:18px;display:grid;gap:2px}
+
+/* in-app */
+.mod{background:var(--surface);border:1px solid var(--line);border-radius:13px;margin-bottom:10px;overflow:hidden}
+.mod-head{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;background:none;border:0;text-align:left}
+.mod-head:hover{background:var(--surface-2)}
+.mod-head h3{font-size:1.16rem;flex:1;min-width:0}
+.mod-head .cnt{font-size:.77rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.mod-head .chev{width:18px;height:18px;color:var(--muted);transition:transform .18s;flex-shrink:0}
+.mod.open .chev{transform:rotate(180deg)}
+.mod-body{border-top:1px solid var(--line);padding:16px 18px 18px;display:grid;gap:14px}
+.qa{display:grid;gap:4px;padding-bottom:13px;border-bottom:1px dashed var(--line)}
+.qa:last-child{border-bottom:0;padding-bottom:0}
+.qa-q{font-weight:700;font-size:.96rem;line-height:1.4}
+.qa-a{color:var(--ink);font-size:.93rem;line-height:1.56;max-width:78ch}
+.mod-notes{font-size:.85rem;color:var(--muted);display:grid;gap:3px}
+.mod-notes strong{color:var(--ink);font-weight:650}
+.card-row{display:grid;gap:3px;padding:13px 2px;border-bottom:1px solid var(--line)}
+.card-row strong{font-size:.96rem;font-weight:700}
+.card-row p{font-size:.9rem;color:var(--muted);line-height:1.5;max-width:82ch}
+.daily-row{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.daily-meta{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center;font-size:.72rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.daily-meta .prog{color:var(--accent)}
+.daily-text{font-size:.95rem;line-height:1.5;overflow-wrap:anywhere;max-width:84ch}
+
+/* dialog / sheet */
+dialog.dlg{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;color:var(--ink);overflow:hidden}
+dialog.dlg::backdrop{background:var(--backdrop);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.dlg-card{position:fixed;inset:0;margin:auto;width:min(880px,calc(100% - 28px));max-height:min(88vh,920px);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.dlg-head{display:flex;align-items:flex-start;gap:14px;padding:20px 22px 14px;border-bottom:1px solid var(--line);background:var(--surface);flex-shrink:0}
+.dlg-head-main{flex:1;min-width:0;display:grid;gap:5px}
+.dlg-head h2{font-size:clamp(1.35rem,3vw,1.85rem);overflow-wrap:anywhere}
+.dlg-close{flex-shrink:0;width:36px;height:36px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-size:1.25rem;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.dlg-close:hover{background:var(--surface-2)}
+.dlg-body{padding:18px 22px 24px;overflow-y:auto;display:grid;gap:18px;-webkit-overflow-scrolling:touch}
+@media (max-width:620px){
+  .dlg-card{width:100%;max-height:92vh;border-radius:18px 18px 0 0;inset:auto 0 0 0;margin:0;border-left:0;border-right:0;border-bottom:0}
+  .dlg-head,.dlg-body{padding-left:max(18px, env(safe-area-inset-left, 0px));padding-right:max(18px, env(safe-area-inset-right, 0px))}
+}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 18px;margin:0}
+.detail-grid div{min-width:0}
+.detail-grid dt{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:750;margin-bottom:2px}
+.detail-grid dd{margin:0;font-size:.9rem;overflow-wrap:anywhere}
+.detail-sec{display:grid;gap:8px;min-width:0}
+.detail-sec > h3{font-size:1.12rem;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.detail-text{font-size:.97rem;line-height:1.62;max-width:76ch;overflow-wrap:anywhere;display:grid;gap:9px}
+.detail-text h4{font-size:1.1rem;margin-top:8px;letter-spacing:-.005em}
+.detail-text h5{font-family:var(--font-body);font-size:.95rem;font-weight:750;margin-top:6px;line-height:1.35}
+.detail-text h6{font-family:var(--font-body);font-size:.9rem;font-weight:750;margin-top:4px;line-height:1.35}
+.detail-text ul,.detail-text ol{padding-left:22px;margin:0;display:grid;gap:4px}
+.detail-text p{margin:0}
+.detail-text code{font-family:var(--font-mono);font-size:.85em;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+.path-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.path-row > div{flex:1 1 220px;min-width:0}
+.path-lab{font-size:.68rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:750;margin-bottom:1px}
+.story{display:grid;gap:3px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+.story strong{font-size:.94rem;display:flex;align-items:center;gap:8px}
+.swatch{width:10px;height:10px;border-radius:50%;border:1px solid var(--line-2);flex-shrink:0;display:inline-block}
+.story span{color:var(--muted);font-size:.88rem;line-height:1.45}
+.refs{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.88rem;line-height:1.45;overflow-wrap:anywhere}
+.note-box{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line);border-radius:10px;padding:10px 13px;font-size:.88rem;line-height:1.5}
+.note-box.good{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.note-box.info{background:var(--surface-2);color:var(--muted);border-color:var(--line)}
+.lightbox-img{width:100%;max-height:52vh;object-fit:contain;background:var(--surface-2);border-radius:12px;border:1px solid var(--line);padding:10px;display:block}
+
+/* AI transcript */
+.msg{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.msg:last-child{border-bottom:0}
+.msg-id{font-family:var(--font-mono);font-size:.72rem;color:var(--faint);padding-top:3px}
+.msg-main{display:grid;gap:8px;min-width:0}
+.msg-text{font-size:.95rem;line-height:1.56;overflow-wrap:anywhere;display:grid;gap:7px}
+.msg-text h4{font-size:1.02rem;margin-top:4px}
+.msg-text h5,.msg-text h6{font-family:var(--font-body);font-size:.93rem;font-weight:750}
+.msg-text ul,.msg-text ol{padding-left:20px;margin:0;display:grid;gap:3px}
+.msg-text code{font-family:var(--font-mono);font-size:.85em;background:var(--surface-2);padding:1px 4px;border-radius:4px}
+.replies{display:flex;flex-wrap:wrap;gap:6px}
+.reply{font-size:.79rem;padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink);line-height:1.35}
+.reply .arrow{color:var(--faint);margin-left:5px;font-family:var(--font-mono);font-size:.71rem}
+
+/* footer + toast */
+.foot{border-top:1px solid var(--line);color:var(--muted);font-size:.83rem;padding-top:22px;padding-bottom:40px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;max-width:1240px;margin:0 auto}
+.foot p{max-width:70ch;line-height:1.5}
+.foot-links{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:9px 15px;border-radius:999px;font-size:.84rem;font-weight:650;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:90;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* responsive */
+@media (max-width:920px){
+  .ov-grid{grid-template-columns:minmax(0,1fr)}
+  .dir-grid{grid-template-columns:minmax(0,1fr)}
+  .dir-grid .dir-item:nth-child(2){border-top:1px solid var(--line)}
+  .audio-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .stat-band{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{padding:16px 14px 16px 16px;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+  .stat:nth-child(1),.stat:nth-child(2){border-top:0}
+  .stat:nth-child(odd){border-left:0;padding-left:0}
+  .stat-desc{font-size:.8rem}
+  .result-note{margin-left:0;flex-basis:100%}
+}
+@media (max-width:520px){
+  .main{padding-top:22px}
+  .hero h1{font-size:clamp(2rem,10vw,2.6rem)}
+  .week-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+  .img-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+  .wb-grid{grid-template-columns:minmax(0,1fr)}
+  .aff-item{grid-template-columns:26px minmax(0,1fr);gap:8px}
+  .url-row{grid-template-columns:32px minmax(0,1fr);gap:8px}
+  .msg{grid-template-columns:38px minmax(0,1fr);gap:8px}
+  .row-title{font-size:1.08rem}
+  .panel{padding:17px 15px 15px}
+}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="pad">
+    <div class="mast-row">
+      <a class="brand" href="#overview" data-act="go" data-tab="overview" aria-label="Femin Content Library — overview">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 4.5c3 3.4 3.4 7.7 0 11.2-3.4-3.5-3-7.8 0-11.2Z" fill="currentColor"/><path d="M27.5 16c-3.4 3-7.7 3.4-11.2 0 3.5-3.4 7.8-3 11.2 0Z" fill="currentColor" opacity=".86"/><path d="M16 27.5c-3-3.4-3.4-7.7 0-11.2 3.4 3.5 3 7.8 0 11.2Z" fill="currentColor" opacity=".86"/><path d="M4.5 16c3.4-3 7.7-3.4 11.2 0-3.5 3.4-7.8 3-11.2 0Z" fill="currentColor"/><circle cx="16" cy="16" r="2.5" fill="var(--bg)"/></svg>
+        <span class="brand-text"><span class="brand-name">Femin Content Library</span><span class="brand-sub">v1.16.8 · offline catalog</span></span>
+      </a>
+      <div class="search" role="search">
+        <svg class="search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m13.6 13.6 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search articles, weeks, affirmations, URLs…" aria-label="Search the library" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="q-clear" type="button" aria-label="Clear search">×</button>
+      </div>
+      <div class="tools">
+        <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch theme"><span id="theme-ico" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Library sections"></nav>
+  </div>
+</header>
+
+<main id="main" class="pad main" tabindex="-1">
+  <div id="view" class="wrap" aria-live="off"></div>
+</main>
+
+<footer class="pad">
+  <div class="foot wrap">
+    <p><strong>Femin Content Library</strong> — built 27 Dec 2026 from the extracted resources of Femin 1.16.8 (build 45). The original folder was left untouched. Counts, source notes and known gaps are documented in <a href="README.md" target="_blank" rel="noopener">README.md</a>.</p>
+    <div class="foot-links">
+      <a href="CONTENT_LIST.md" target="_blank" rel="noopener">CONTENT_LIST.md</a>
+      <a href="CONTENT_LIST.csv" target="_blank" rel="noopener">CONTENT_LIST.csv</a>
+      <a href="README.md" target="_blank" rel="noopener">README.md</a>
+    </div>
+  </div>
+</footer>
+
+<dialog class="dlg" id="dlg" aria-label="Detail">
+  <div class="dlg-card" id="dlg-card"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="catalog-data.js"></script>
+<script>
+(function(){
+'use strict';
+const D = window.FEMIN_DATA;
+if(!D){ document.getElementById('view').innerHTML = '<div class="empty"><strong>Data file missing</strong><p>Keep catalog-data.js next to index.html.</p></div>'; return; }
+const S = D.meta.stats;
+const $ = (s, r) => (r || document).querySelector(s);
+const view = $('#view');
+const dlg = $('#dlg');
+const dlgCard = $('#dlg-card');
+const qInput = $('#q');
+const qClear = $('#q-clear');
+const tabsEl = $('#tabs');
+
+const TABS = [
+  {id:'overview', label:'Overview'},
+  {id:'articles', label:'Articles', n:S.articles},
+  {id:'pregnancy', label:'Pregnancy', n:S.weeks},
+  {id:'wellbeing', label:'Wellbeing', n:S.affirmations},
+  {id:'ai-coach', label:'AI Coach', n:S.aiSessions},
+  {id:'audio', label:'Audio', n:S.audio},
+  {id:'videos', label:'Videos', n:S.videosLocal + S.videosRemote},
+  {id:'images', label:'Images', n:S.imagesLocal},
+  {id:'urls', label:'URLs', n:S.urls},
+  {id:'in-app', label:'In-App', n:S.daily}
+];
+const TAB_IDS = TABS.map(t => t.id);
+
+const state = {
+  tab: 'overview', query: '',
+  art: {cat:'all', pop:false, sort:'default', limit:24},
+  preg: {tri:'all', view:'weeks'},
+  wb: {cat:null, limit:60},
+  ai: {comp:'all'},
+  audio: {folder:'all'},
+  videos: {q:''},
+  img: {cat:'all'},
+  urls: {dom:'all', sort:'cites', limit:40},
+  inapp: {sub:'modules', openModule:null, dailyProg:'all', dailyType:'all', limit:40},
+  todoDone: {}
+};
+
+/* ---------- helpers ---------- */
+const ESC_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
+const norm = s => String(s == null ? '' : s).toLowerCase();
+const fmt = n => Number(n).toLocaleString('en-US');
+const plural = (n, one, many) => fmt(n) + ' ' + (n === 1 ? one : (many || one + 's'));
+const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const extLink = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+const fileLink = (href, label) => `<a class="btn btn-sm" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+const ARROW = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_SUN = '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.7"/><path d="M10 2v2.2M10 15.8V18M2 10h2.2M15.8 10H18M4.3 4.3l1.6 1.6M14.1 14.1l1.6 1.6M15.7 4.3l-1.6 1.6M5.9 14.1l-1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 20 20" fill="none"><path d="M16.5 12.2A7.2 7.2 0 0 1 7.8 3.5a7.2 7.2 0 1 0 8.7 8.7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+
+function matches(q, fields){
+  if(!q) return true;
+  const nq = norm(q);
+  for(const f of fields){ if(norm(f).includes(nq)) return true; }
+  return false;
+}
+function setHash(tab){
+  const h = '#' + tab;
+  if(location.hash !== h){ try{ history.replaceState(null, '', h); }catch(e){ location.hash = h; } }
+}
+function scrollTop(){ try{ window.scrollTo({top:0, behavior:'auto'}); }catch(e){ window.scrollTo(0,0); } }
+
+function inlineMd(s){
+  return s
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+function mdLite(src){
+  const lines = esc(src || '').replace(/\r/g,'').split('\n');
+  let html = '', list = null; const para = [];
+  const flush = () => { if(para.length){ html += '<p>' + inlineMd(para.join('<br>')).replace(/&lt;br&gt;/g,'<br>') + '</p>'; para.length = 0; } };
+  const closeList = () => { if(list){ html += '</' + list + '>'; list = null; } };
+  for(const raw of lines){
+    const line = raw.replace(/\s+$/,'');
+    if(!line.trim()){ flush(); closeList(); continue; }
+    let m = line.match(/^(#{1,6})\s+(.*)$/);
+    if(m){ flush(); closeList(); const lvl = Math.min(6, Math.max(4, m[1].length + 2)); html += `<h${lvl}>${inlineMd(m[2])}</h${lvl}>`; continue; }
+    m = line.match(/^\s*[-*•]\s+(.*)$/);
+    if(m){ flush(); if(list !== 'ul'){ closeList(); html += '<ul>'; list = 'ul'; } html += `<li>${inlineMd(m[1])}</li>`; continue; }
+    m = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if(m){ flush(); if(list !== 'ol'){ closeList(); html += '<ol>'; list = 'ol'; } html += `<li>${inlineMd(m[1])}</li>`; continue; }
+    closeList();
+    para.push(line.trim());
+  }
+  flush(); closeList();
+  return html;
+}
+function mdLiteMessage(src){
+  // AI messages: treat every line break as a paragraph break when lines are short headings, otherwise keep line breaks
+  return '<div class="msg-text">' + mdLite(src) + '</div>';
+}
+
+/* ---------- toast + clipboard ---------- */
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function copyText(text){
+  let ok = false;
+  try{ await navigator.clipboard.writeText(text); ok = true; }catch(e){}
+  if(!ok){
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly',''); ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.top = '0';
+    document.body.appendChild(ta); ta.select();
+    try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
+    ta.remove();
+  }
+  toast(ok ? 'Copied to clipboard' : 'Copy blocked by the browser — select the text to copy it');
+}
+
+/* ---------- theme ---------- */
+const themeBtn = $('#theme-btn');
+const themeIco = $('#theme-ico');
+const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function effTheme(){ const t = document.documentElement.dataset.theme; if(t === 'light' || t === 'dark') return t; return mqDark && mqDark.matches ? 'dark' : 'light'; }
+function updateThemeBtn(){
+  const t = effTheme();
+  themeIco.innerHTML = t === 'dark' ? ICON_SUN : ICON_MOON;
+  themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  themeBtn.setAttribute('title', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+}
+themeBtn.addEventListener('click', () => {
+  const next = effTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try{ localStorage.setItem('femin-theme', next); }catch(e){}
+  updateThemeBtn();
+});
+if(mqDark && mqDark.addEventListener){ mqDark.addEventListener('change', updateThemeBtn); }
+updateThemeBtn();
+
+/* ---------- dialog ---------- */
+function openDialog(kicker, title, bodyHtml){
+  dlgCard.innerHTML = `<div class="dlg-head"><div class="dlg-head-main"><div class="eyebrow">${esc(kicker)}</div><h2>${esc(title)}</h2></div><button class="dlg-close" type="button" data-act="close-dlg" aria-label="Close">×</button></div><div class="dlg-body">${bodyHtml}</div>`;
+  dlg.setAttribute('aria-label', title);
+  const body = $('.dlg-body', dlgCard); if(body) body.scrollTop = 0;
+  if(!dlg.open) dlg.showModal();
+}
+if(typeof dlg.showModal !== 'function'){
+  // very old browser fallback: basic modal via open attribute won't be modal — show inline message
+  dlg.showModal = function(){ dlg.setAttribute('open',''); };
+}
+dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
+dlg.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  if(el.dataset.act === 'close-dlg') dlg.close();
+  else if(el.dataset.act === 'copy') copyText(el.dataset.copy || '');
+});
+dlg.addEventListener('close', () => { dlgCard.innerHTML = ''; });
+function pathRow(label, path){
+  return `<div class="path-row"><div><div class="path-lab">${esc(label)}</div><div class="mono">${esc(path)}</div></div><button class="copy-btn" type="button" data-act="copy" data-copy="${esc(path)}">Copy</button></div>`;
+}
+
+/* ---------- tabs ---------- */
+function centerActiveTab(){
+  const a = tabsEl.querySelector('[aria-current="true"]');
+  if(!a || tabsEl.scrollWidth <= tabsEl.clientWidth + 2) return;
+  const left = a.getBoundingClientRect().left - tabsEl.getBoundingClientRect().left + tabsEl.scrollLeft;
+  tabsEl.scrollLeft = Math.max(0, left - (tabsEl.clientWidth - a.offsetWidth) / 2);
+}
+function buildTabs(){
+  tabsEl.innerHTML = TABS.map(t => `<button class="tab" type="button" data-act="tab" data-tab="${t.id}" aria-current="${t.id === state.tab ? 'true' : 'false'}">${esc(t.label)}${t.n != null ? `<span class="n">${fmt(t.n)}</span>` : ''}</button>`).join('');
+  centerActiveTab();
+}
+function syncTabs(){
+  tabsEl.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === state.tab ? 'true' : 'false'));
+}
+function goTab(tab, keepQuery){
+  if(!TAB_IDS.includes(tab)) tab = 'overview';
+  state.tab = tab;
+  if(!keepQuery){ state.query = ''; qInput.value = ''; syncClear(); }
+  if(tab === 'wellbeing'){ state.wb.cat = null; }
+  buildTabs(); setHash(tab); render(); scrollTop();
+}
+function syncClear(){ qClear.classList.toggle('show', !!qInput.value); }
+
+/* =====================================================================
+   OVERVIEW
+   ===================================================================== */
+const SECTIONS = [
+  {id:'articles', no:'01', name:'Articles', count:S.articles, desc:'Titles, categories, story cards and 1,139 cited references. Full article bodies are remote.'},
+  {id:'pregnancy', no:'02', name:'Pregnancy', count:S.weeks + ' weeks', desc:'Weeks 1–46 in full, a 53-item mom checklist and a 7-pose yoga guide.'},
+  {id:'wellbeing', no:'03', name:'Wellbeing', count:fmt(S.affirmations), desc:'45 affirmation collections in 55 languages, plus 5 ambient soundscapes.'},
+  {id:'ai-coach', no:'04', name:'AI Coach', count:S.aiSessions + ' sessions', desc:'Scripted chats from Hazel, Lauren, Livia, Lumia and Sienna — 1,108 messages.'},
+  {id:'audio', no:'05', name:'Audio', count:S.audio + ' files', desc:'13 MP3 + 5 WAV: soundscapes, breathing cues, heartbeat loops, music, UI sounds.'},
+  {id:'videos', no:'06', name:'Videos', count:(S.videosLocal + S.videosRemote) + ' videos', desc:'5 bundled companion clips with poster frames, plus 7 remote yoga videos.'},
+  {id:'images', no:'07', name:'Images', count:S.imagesLocal + ' local', desc:'6 backgrounds, 89 illustrations extracted from animations, 21 brand icons.'},
+  {id:'urls', no:'08', name:'URLs', count:fmt(S.urls) + ' URLs', desc:'Source links with citation counts, plus 3,020 remote storage paths.'},
+  {id:'in-app', no:'09', name:'In-App Content', count:S.daily + ' messages', desc:'8 Q&A guide modules, 15 info cards and 772 daily or phase-based messages.'}
+];
+
+function renderOverview(){
+  const q = state.query;
+  if(q){ renderGlobalSearch(q); return; }
+  const catCounts = {};
+  D.articles.forEach(a => { catCounts[a.cat] = (catCounts[a.cat] || 0) + 1; });
+  const topWb = D.wbCats.slice().sort((a,b) => b.n - a.n).slice(0, 3).map(c => c.cat).join(', ');
+  const chartBars = Object.entries(catCounts).sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const max = chartBars[0][1];
+  const html = `
+  <section class="hero">
+    <div class="eyebrow">Femin 1.16.8 · Android resource bundle · Built 27 December 2026</div>
+    <h1>Everything inside Femin, gathered into one library.</h1>
+    <p class="lede">The app's articles, pregnancy weeks, affirmations, AI Coach chats, audio, videos, images and source links — sorted out of its 60+ resource folders into one place you can browse offline.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary" type="button" data-act="go" data-tab="articles">Browse 221 articles ${ARROW}</button>
+      <a class="btn" href="CONTENT_LIST.md" target="_blank" rel="noopener">Master content list</a>
+      <a class="btn" href="README.md" target="_blank" rel="noopener">Read me &amp; source notes</a>
+    </div>
+  </section>
+
+  <section class="stat-band" aria-label="Library at a glance">
+    <div class="stat"><div class="stat-num">${fmt(S.articles)}</div><div class="stat-label">Articles</div><div class="stat-desc">${S.categories} categories · ${S.articleCitations.toLocaleString('en-US')} source links</div></div>
+    <div class="stat"><div class="stat-num">${S.weeks}</div><div class="stat-label">Pregnancy weeks</div><div class="stat-desc">Weeks 1–46 · ${fmt(S.weekWords)} words · ${S.todo} to-dos</div></div>
+    <div class="stat"><div class="stat-num">${fmt(S.affirmations)}</div><div class="stat-label">Affirmations</div><div class="stat-desc">${S.wbCats} categories · ${S.wbLangs} languages</div></div>
+    <div class="stat"><div class="stat-num">${fmt(S.urls)}</div><div class="stat-label">Reference URLs</div><div class="stat-desc">${fmt(S.urlCitations)} citations across ${S.domains} domains</div></div>
+  </section>
+  <p class="also"><strong>Also inside</strong> <span>${S.aiSessions} AI Coach sessions</span><span class="sep">·</span> <span>${S.audio} audio files</span><span class="sep">·</span> <span>${S.videosLocal + S.videosRemote} videos</span><span class="sep">·</span> <span>${S.imagesLocal} local images</span><span class="sep">·</span> <span>${S.daily} in-app messages</span><span class="sep">·</span> <span>${fmt(D.meta.itemCount)} listed items in total</span></p>
+
+  <div class="ov-grid">
+    <section class="panel" aria-labelledby="chart-title">
+      <h2 id="chart-title">Articles by category</h2>
+      <p class="panel-sub">${S.articles} articles across ${S.categories} categories. Pick a category to open its articles.</p>
+      <div class="bars" role="list">
+        ${chartBars.map(([cat, n]) => `<button class="bar-row" type="button" role="listitem" data-act="goto-cat" data-cat="${esc(cat)}" title="${esc(cat)}: ${n} articles"><span class="bar-label">${esc(cat)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, Math.round(n / max * 100))}%"></span></span><span class="bar-val">${n}</span></button>`).join('')}
+      </div>
+      <p class="chart-foot">Largest categories: Menstrual Health (46), Pregnancy (36) and Sexlife (26). The full article index is in <a href="01-Articles/articles-by-category.md" target="_blank" rel="noopener">articles-by-category.md</a>.</p>
+    </section>
+
+    <div class="ov-side">
+    <section class="panel" aria-labelledby="notes-title">
+      <h2 id="notes-title">What is bundled — and what isn't</h2>
+      <p class="panel-sub">The app keeps some content locally and streams the rest.</p>
+      <div class="notes">
+        <div class="note-item"><span class="pill pill-good">Bundled</span><p><strong>Full text here:</strong> 46 pregnancy week cards, 2,775 affirmations, 20 AI Coach transcripts, 18 audio files, 5 companion clips, 116 local images, 49 in-app Q&amp;As, 772 daily messages and every reference link.</p></div>
+        <div class="note-item"><span class="pill pill-warn">Remote</span><p><strong>Not in the bundle:</strong> the full article bodies (221 Markdown files in 9 languages), article and pregnancy images (1,021 references), 3 AI Coach image messages and 7 yoga videos. Their storage paths are listed under <button class="link-btn" type="button" data-act="go" data-tab="urls">URLs</button>.</p></div>
+        <div class="note-item"><span class="pill pill-danger">Gap</span><p><strong>Week 26:</strong> the English <em>baby</em> and <em>useful advice</em> sections are empty in the source; translations of both exist in 7 languages. <button class="link-btn" type="button" data-act="open-week" data-week="26">Open week 26</button></p></div>
+      </div>
+      <p class="chart-foot">Source: extracted resources of Femin 1.16.8 (build 45). Method, counts and exclusions are in <a href="README.md" target="_blank" rel="noopener">README.md</a>.</p>
+    </section>
+    <section class="panel" aria-labelledby="quick-title">
+      <h2 id="quick-title">Quick links</h2>
+      <p class="panel-sub">The master list and supporting tables, as files in this folder.</p>
+      <div class="quick-grid">
+        <a class="quick-link" href="CONTENT_LIST.md" target="_blank" rel="noopener"><strong>Master content list</strong><span>Readable list of all ${fmt(D.meta.itemCount)} items · Markdown</span></a>
+        <a class="quick-link" href="CONTENT_LIST.csv" target="_blank" rel="noopener"><strong>Master spreadsheet</strong><span>One row per item · CSV for Excel or Numbers</span></a>
+        <a class="quick-link" href="CONTENT_LIST.json" target="_blank" rel="noopener"><strong>Structured master list</strong><span>Same items as JSON</span></a>
+        <a class="quick-link" href="language-codes.csv" target="_blank" rel="noopener"><strong>Language codes</strong><span>Code → language name for every translation column</span></a>
+        <a class="quick-link" href="README.md" target="_blank" rel="noopener"><strong>README &amp; method notes</strong><span>Counts, source gaps, normalisation and exclusions</span></a>
+        <a class="quick-link" href="08-URLs/remote-media-paths.csv" target="_blank" rel="noopener"><strong>Remote media paths</strong><span>${fmt(S.remotePaths)} storage paths not bundled here</span></a>
+      </div>
+    </section>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="dir-title">
+    <h2 id="dir-title">The nine sections</h2>
+    <p class="panel-sub">Same structure as the folders in this library.</p>
+    <div class="dir-grid">
+      ${SECTIONS.map(s => `<button class="dir-item" type="button" data-act="go" data-tab="${s.id}"><span class="dir-no">${s.no}</span><span><span class="dir-name">${esc(s.name)}</span><span class="dir-desc" style="display:block">${esc(s.desc)}</span></span><span class="dir-count">${esc(s.count)}</span></button>`).join('')}
+    </div>
+  </section>`;
+  view.innerHTML = html;
+}
+
+/* =====================================================================
+   GLOBAL SEARCH (from Overview)
+   ===================================================================== */
+function renderGlobalSearch(q){
+  const nq = norm(q);
+  const groups = [];
+  const add = (key, label, tab, items, renderItem) => { if(items.length) groups.push({key, label, tab, items, count: items.length, renderItem}); };
+  const arts = D.articles.filter(a => matches(q, [a.title, a.cat, a.sec, a.stories.map(s => s.t + ' ' + s.x).join(' ')]));
+  add('articles', 'Articles', 'articles', arts, a => `<button class="row-btn" type="button" data-act="open-article" data-id="${a.id}"><span class="row-kicker"><span class="cat">${esc(a.cat)}</span>${a.sec !== a.cat ? `<span>${esc(a.sec)}</span>` : ''}</span><span class="row-title">${esc(a.title)}</span><span class="row-desc">${esc((a.stories[0] || {}).x || '')}</span></button>`);
+  const wks = D.weeks.filter(w => matches(q, ['week ' + w.week, w.baby, w.mom, w.advice, w.refs.map(r => r.t).join(' ')]));
+  add('weeks', 'Pregnancy weeks', 'pregnancy', wks, w => `<button class="row-btn" type="button" data-act="open-week" data-week="${w.week}"><span class="row-kicker"><span class="cat">Week ${w.week}</span><span>${esc(w.tri)}</span></span><span class="row-title">${esc((w.baby || w.mom || '').split('\n')[0].replace(/^#+\s*/, '').slice(0, 120))}</span></button>`);
+  const affs = [];
+  for(let i = 0; i < D.wbAff.length; i++){ const [ci, text] = D.wbAff[i]; const c = D.wbCats[ci]; if(matches(q, [text, c.cat])) affs.push({ci, text}); }
+  add('affs', 'Wellbeing affirmations', 'wellbeing', affs, a => `<button class="row-btn" type="button" data-act="wb-open" data-cat="${a.ci}"><span class="row-kicker"><span class="cat">${esc(D.wbCats[a.ci].cat)}</span></span><span class="row-title" style="font-family:var(--font-display);font-weight:600">${esc(a.text)}</span></button>`);
+  const ais = D.ai.filter(s => matches(q, [s.topic, s.comp, s.id, s.msgs.map(m => m.text).join(' ')]));
+  add('ai', 'AI Coach sessions', 'ai-coach', ais, s => `<button class="row-btn ai-row" type="button" data-act="open-ai" data-id="${esc(s.id)}"><span class="avatar" aria-hidden="true">${esc(s.comp[0])}</span><span><span class="row-kicker"><span class="cat">${esc(s.comp)}</span><span>Session ${s.no}</span></span><span class="row-title" style="display:block">${esc(s.topic)}</span><span class="row-desc">${plural(s.msgs.length, 'message')}</span></span></button>`);
+  const aud = D.audio.filter(a => matches(q, [a.title, a.desc, a.category, a.folder, a.file]));
+  add('audio', 'Audio', 'audio', aud, a => `<button class="row-btn" type="button" data-act="goto-audio" data-folder="${esc(a.folder)}"><span class="row-kicker"><span class="cat">${esc(a.category)}</span><span>${esc(a.format)} · ${esc(a.duration)}</span></span><span class="row-title">${esc(a.title)}</span><span class="row-desc">${esc(a.desc)}</span></button>`);
+  const vids = D.videos.filter(v => matches(q, [v.title, v.desc, v.collection, v.companion]));
+  add('videos', 'Videos', 'videos', vids, v => `<button class="row-btn" type="button" data-act="go" data-tab="videos"><span class="row-kicker"><span class="cat">${esc(v.collection)}</span></span><span class="row-title">${esc(v.title)}</span><span class="row-desc">${esc(v.desc)}</span></button>`);
+  const imgs = D.images.map((im, i) => ({im, i})).filter(x => matches(q, [x.im.title, x.im.coll, x.im.cat, x.im.src]));
+  add('images', 'Images', 'images', imgs, x => `<button class="row-btn" type="button" data-act="open-img" data-idx="${x.i}"><span class="row-kicker"><span class="cat">${esc(x.im.cat)}</span><span>${x.im.w}×${x.im.h}</span></span><span class="row-title">${esc(x.im.title)}</span><span class="row-desc">${esc(x.im.coll)}</span></button>`);
+  const urls = D.urls.filter(u => matches(q, [u.url, u.dom, u.sources, u.ex]));
+  add('urls', 'Reference URLs', 'urls', urls, u => `<a class="row-btn" href="${esc(u.url)}" target="_blank" rel="noopener"><span class="row-kicker"><span class="cat">${esc(u.dom)}</span><span>${plural(u.total, 'citation')}</span></span><span class="row-title" style="font-size:.95rem;font-weight:650;overflow-wrap:anywhere">${esc(u.url)}</span></a>`);
+  const mods = D.modules.filter(m => matches(q, [m.title, m.id, m.qa.map(x => x.q + ' ' + x.a).join(' ')]));
+  const cards = D.cards.filter(c => matches(q, [c.id.replace(/_/g,' '), c.desc]));
+  const daily = D.daily.filter(d => matches(q, [d.text, d.prog, d.phase, d.type]));
+  const inapp = [...mods.map(m => ({t:'module', m})), ...cards.map(c => ({t:'card', c})), ...daily.slice(0, 200).map(d => ({t:'daily', d}))];
+  add('inapp', 'In-App Content', 'in-app', inapp, x => {
+    if(x.t === 'module') return `<button class="row-btn" type="button" data-act="goto-module" data-id="${esc(x.m.id)}"><span class="row-kicker"><span class="cat">Guide module</span></span><span class="row-title">${esc(x.m.title)}</span></button>`;
+    if(x.t === 'card') return `<button class="row-btn" type="button" data-act="goto-inapp" data-sub="cards"><span class="row-kicker"><span class="cat">Info card</span></span><span class="row-desc">${esc(x.c.desc)}</span></button>`;
+    return `<button class="row-btn" type="button" data-act="goto-inapp" data-sub="daily"><span class="row-kicker"><span class="cat">${esc(x.d.prog)}</span><span>${esc(x.d.type)}</span></span><span class="row-title" style="font-size:.98rem;font-family:var(--font-body);font-weight:500">${esc(x.d.text)}</span></button>`;
+  });
+
+  const total = groups.reduce((n, g) => n + g.count, 0);
+  let html = `<section class="sec-head"><div class="eyebrow">Search</div><h1>Results for “${esc(q)}”</h1><p class="sec-blurb">${total ? `${fmt(total)} matching items across ${groups.length} sections. Showing the first few of each — open a section to see them all.` : 'Nothing matched. Try a shorter word or check a different spelling.'}</p></section>`;
+  if(!total){
+    view.innerHTML = html + `<div class="empty"><strong>No matches</strong><p>Search titles, topics, affirmation text, storage paths, URLs and daily messages. Clear the search to return to the overview.</p><button class="btn btn-sm" type="button" data-act="clear-search">Clear search</button></div>`;
+    return;
+  }
+  html += groups.map(g => {
+    const items = g.items.slice(0, 6);
+    const more = g.count > 6 ? `<div class="more-wrap"><button class="btn btn-sm" type="button" data-act="goto-keep" data-tab="${g.tab}">View all ${fmt(g.count)} in ${esc(g.label)} ${ARROW}</button></div>` : '';
+    return `<section style="margin-bottom:26px"><div class="sec-top" style="margin-bottom:6px"><h2 style="font-size:1.32rem">${esc(g.label)}</h2><span class="sec-count">${fmt(g.count)}</span></div><div class="list">${items.map(g.renderItem).join('')}</div>${more}</section>`;
+  }).join('');
+  view.innerHTML = html;
+}
+
+/* =====================================================================
+   ARTICLES
+   ===================================================================== */
+function filteredArticles(){
+  const q = state.query, f = state.art;
+  let arr = D.articles.filter(a => (f.cat === 'all' || a.cat === f.cat) && (!f.pop || a.pop) && matches(q, [a.title, a.cat, a.sec, a.id, a.stories.map(s => s.t + ' ' + s.x).join(' ')]));
+  if(f.sort === 'read') arr = arr.slice().sort((x, y) => y.secs - x.secs || x.title.localeCompare(y.title));
+  else if(f.sort === 'new') arr = arr.slice().sort((x, y) => y.pub.localeCompare(x.pub) || x.title.localeCompare(y.title));
+  else if(f.sort === 'az') arr = arr.slice().sort((x, y) => x.title.localeCompare(y.title));
+  return arr;
+}
+function renderArticles(){
+  const f = state.art, q = state.query;
+  const cats = {}; D.articles.forEach(a => { cats[a.cat] = (cats[a.cat] || 0) + 1; });
+  const catNames = Object.keys(cats).sort();
+  if(f.cat !== 'all' && !cats[f.cat]) f.cat = 'all';
+  const list = filteredArticles();
+  const active = f.cat !== 'all' || f.pop || f.sort !== 'default' || !!q;
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">01</span><h1>Articles</h1><span class="sec-count">${S.articles} articles</span></div>
+    <p class="sec-blurb">Titles, categories, story cards, blurbs and ${fmt(S.articleCitations)} reference citations. Full article bodies are remote Markdown (English plus 8 translations); every entry lists its storage path.</p>
+    <div class="sec-links">${fileLink('01-Articles/articles-by-category.md','articles-by-category.md')}${fileLink('01-Articles/articles-index.csv','articles-index.csv')}${fileLink('01-Articles/article-references.csv','article-references.csv')}${fileLink('01-Articles/articles.json','articles.json')}</div>
+  </section>
+  <div class="filters">
+    <label class="field">Category <select data-sel="art-cat" aria-label="Filter by category"><option value="all">All categories (${D.articles.length})</option>${catNames.map(c => `<option value="${esc(c)}" ${f.cat === c ? 'selected' : ''}>${esc(c)} (${cats[c]})</option>`).join('')}</select></label>
+    <label class="field">Sort <select data-sel="art-sort" aria-label="Sort articles"><option value="default" ${f.sort === 'default' ? 'selected' : ''}>Category order</option><option value="read" ${f.sort === 'read' ? 'selected' : ''}>Longest read first</option><option value="new" ${f.sort === 'new' ? 'selected' : ''}>Newest first</option><option value="az" ${f.sort === 'az' ? 'selected' : ''}>Title A–Z</option></select></label>
+    <label class="check"><input type="checkbox" data-chk="art-pop" ${f.pop ? 'checked' : ''}> Popular only (${S.popular || 58})</label>
+    ${active ? '<button class="btn btn-sm btn-quiet" type="button" data-act="reset-articles">Reset filters</button>' : ''}
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'article' : 'articles'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="list">${list.slice(0, f.limit).map(articleRow).join('')}</div>` : `<div class="empty"><strong>No articles match</strong><p>${q ? 'Try a shorter search term or clear the category filter.' : 'Try clearing the filters.'}</p><button class="btn btn-sm" type="button" data-act="reset-articles">Reset filters</button></div>`}
+  ${list.length > f.limit ? `<div class="more-wrap"><button class="btn" type="button" data-act="more" data-target="art">Show ${Math.min(24, list.length - f.limit)} more of ${fmt(list.length)}</button></div>` : ''}`;
+  view.innerHTML = html;
+}
+function articleRow(a){
+  const first = a.stories[0] || {};
+  return `<article class="row"><button class="row-btn" type="button" data-act="open-article" data-id="${a.id}">
+    <span class="row-kicker"><span class="cat">${esc(a.cat)}</span>${a.sec !== a.cat ? `<span>${esc(a.sec)}</span>` : ''}</span>
+    <span class="row-title">${esc(a.title)}</span>
+    ${first.x ? `<span class="row-desc">${esc(first.x)}</span>` : ''}
+    <span class="row-meta"><span class="pill">${a.read} min read</span>${a.pop ? '<span class="pill pill-accent">Popular</span>' : ''}<span>${plural(a.stories.length, 'story card')}</span><span>${plural(a.refs.length, 'reference')}</span><span>${a.bodyLangs.length} body languages</span></span>
+  </button></article>`;
+}
+function openArticle(id){
+  const a = D.articles.find(x => String(x.id) === String(id)); if(!a) return;
+  const sc = encodeURIComponent(slug(a.title));
+  const body = `
+    <dl class="detail-grid">
+      <div><dt>Read time</dt><dd>${a.read} min <span class="muted">(${a.secs} s)</span></dd></div>
+      <div><dt>Published</dt><dd>${esc(a.pub)}</dd></div>
+      <div><dt>Last reviewed</dt><dd>${esc(a.rev)}</dd></div>
+      <div><dt>Cycle tags</dt><dd>${a.cycle.length ? a.cycle.map(esc).join(', ') : '<span class="muted">none in source</span>'}</dd></div>
+      <div><dt>Marked popular</dt><dd>${a.pop ? 'Yes' : 'No'}</dd></div>
+      <div><dt>Article ID</dt><dd class="mono">${a.id}</dd></div>
+    </dl>
+    <div class="detail-sec"><h3>Story cards (${a.stories.length})</h3>${a.stories.map(s => `<div class="story"><strong><span class="swatch" style="background:${/^#[0-9a-fA-F]{3,8}$/.test(s.bg || '') ? s.bg : 'var(--surface-2)'}"></span>${esc(s.t)}</strong><span>${esc(s.x)}</span></div>`).join('')}</div>
+    <div class="detail-sec"><h3>Full article (remote — not in bundle)</h3>
+      ${pathRow('English Markdown', a.text)}
+      <p class="muted" style="font-size:.86rem">Also available in ${a.bodyLangs.length - 1} translations: ${esc(a.bodyLangs.filter(l => l !== 'en').join(', '))}. All paths are in articles.json.</p>
+      ${pathRow('Thumbnail image', a.thumb)}
+      ${pathRow('Main image', a.img)}
+    </div>
+    <div class="detail-sec"><h3>References (${a.refs.length})</h3>${a.refs.length ? `<ol class="refs">${a.refs.map(r => `<li>${extLink(r.u, esc(r.t))}</li>`).join('')}</ol>` : '<p class="muted" style="font-size:.9rem">No references are attached to this article in the source data.</p>'}</div>
+    <div class="sec-links">${fileLink('01-Articles/articles-by-category.md#' + sc, 'Open in articles-by-category.md')}${fileLink('01-Articles/article-references.csv', 'All article references')}</div>`;
+  openDialog(a.sec !== a.cat ? a.cat + ' · ' + a.sec : a.cat, a.title, body);
+}
+
+/* =====================================================================
+   PREGNANCY
+   ===================================================================== */
+const TRIS = ['First Trimester', 'Second Trimester', 'Third Trimester', 'Post-term (43+ weeks)'];
+function renderPregnancy(){
+  const p = state.preg, q = state.query;
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">02</span><h1>Pregnancy</h1><span class="sec-count">${S.weeks} week cards · ${S.todo} to-dos</span></div>
+    <p class="sec-blurb">Weeks 1–46 of the app's pregnancy guide in full English text (${fmt(S.weekWords)} words), with each card's references and remote image paths. Also here: the 53-item mom to-do checklist. Yoga videos live under Videos; the yoga guide is in <code>02-Pregnancy/yoga-guide.md</code>.</p>
+    <div class="sec-links">${fileLink('02-Pregnancy/pregnancy-guide.md','pregnancy-guide.md')}${fileLink('02-Pregnancy/pregnancy-weeks.csv','pregnancy-weeks.csv')}${fileLink('02-Pregnancy/pregnancy-weeks-all-languages.csv','pregnancy-weeks-all-languages.csv')}${fileLink('02-Pregnancy/mom-to-do-list.md','mom-to-do-list.md')}${fileLink('02-Pregnancy/yoga-guide.md','yoga-guide.md')}</div>
+  </section>
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Pregnancy view">
+      <button type="button" data-act="preg-view" data-view="weeks" aria-pressed="${p.view === 'weeks'}">Week cards (${S.weeks})</button>
+      <button type="button" data-act="preg-view" data-view="todo" aria-pressed="${p.view === 'todo'}">Mom to-do list (${S.todo})</button>
+    </div>
+  </div>
+  ${p.view === 'weeks' ? renderWeeks() : renderTodo()}`;
+  view.innerHTML = html;
+}
+function renderWeeks(){
+  const p = state.preg, q = state.query;
+  const counts = {}; TRIS.forEach(t => counts[t] = D.weeks.filter(w => w.tri === t).length);
+  if(p.tri !== 'all' && !counts[p.tri]) p.tri = 'all';
+  const list = D.weeks.filter(w => (p.tri === 'all' || w.tri === p.tri) && matches(q, ['week ' + w.week, w.tri, w.baby, w.mom, w.advice, w.refs.map(r => r.t).join(' ')]));
+  return `
+  <div class="filters">
+    <div class="chips" role="group" aria-label="Filter by trimester">
+      <button class="chip" type="button" data-act="set-tri" data-val="all" aria-pressed="${p.tri === 'all'}">All weeks<span class="c">${D.weeks.length}</span></button>
+      ${TRIS.map(t => `<button class="chip" type="button" data-act="set-tri" data-val="${esc(t)}" aria-pressed="${p.tri === t}">${esc(t.replace(' (43+ weeks)',''))}<span class="c">${counts[t]}</span></button>`).join('')}
+    </div>
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'week' : 'weeks'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="week-grid">${list.map(w => `<button class="week-btn" type="button" data-act="open-week" data-week="${w.week}">
+      <span class="week-num">${w.week}<small>week</small></span>
+      <span class="week-tri">${esc(w.tri.replace(' (43+ weeks)',''))}</span>
+      <span class="week-meta">${fmt(w.wc.baby + w.wc.mom + w.wc.advice)} words${w.gap ? ' · <span class="pill pill-danger">English gap</span>' : ''}</span>
+    </button>`).join('')}</div>` : `<div class="empty"><strong>No weeks match</strong><p>Try a different trimester or clear the search.</p></div>`}
+  <p class="chart-foot" style="margin-top:18px">Trimester labels are editorial groupings (weeks 1–13, 14–27, 28–42, 43+); the app itself does not label week cards by trimester. Each card exists in 7 more languages — see <a href="02-Pregnancy/pregnancy-weeks-all-languages.csv" target="_blank" rel="noopener">pregnancy-weeks-all-languages.csv</a>.</p>`;
+}
+function todoDoneList(){
+  try{ const raw = localStorage.getItem('femin-todo-v1'); if(raw){ const arr = JSON.parse(raw); if(Array.isArray(arr)) arr.forEach(id => { state.todoDone[id] = true; }); } }catch(e){}
+}
+function saveTodo(){
+  try{ localStorage.setItem('femin-todo-v1', JSON.stringify(Object.keys(state.todoDone).filter(k => state.todoDone[k]).map(Number))); }catch(e){}
+}
+function renderTodo(){
+  const q = state.query;
+  const cats = []; D.todo.forEach(t => { if(!cats.includes(t.cat)) cats.push(t.cat); });
+  const totalDone = D.todo.filter(t => state.todoDone[t.id]).length;
+  let visible = 0;
+  const groups = cats.map(c => {
+    const items = D.todo.filter(t => t.cat === c && matches(q, [t.todo, c]));
+    visible += items.length;
+    if(!items.length) return '';
+    return `<div class="todo-cat"><h3>${esc(c)} <span class="c">${items.length} ${items.length === 1 ? 'item' : 'items'}</span></h3><ul class="todo-list">${items.map(t => `<li class="todo-item ${state.todoDone[t.id] ? 'done' : ''}"><input type="checkbox" id="todo-${t.id}" data-chk="todo" data-id="${t.id}" ${state.todoDone[t.id] ? 'checked' : ''}><label class="todo-text" for="todo-${t.id}">${esc(t.todo)}</label></li>`).join('')}</ul></div>`;
+  }).join('');
+  return `
+  <div class="todo-head">
+    <p class="todo-progress" id="todo-count"><strong>${totalDone}</strong> of ${S.todo} ticked${q ? ` · showing ${visible} matching` : ''} <span class="muted">— ticks are saved in this browser only.</span></p>
+    <div class="sec-links">${fileLink('02-Pregnancy/mom-to-do-list.md','mom-to-do-list.md')}${fileLink('02-Pregnancy/mom-to-do-list-all-languages.csv','54 translations (CSV)')}${totalDone ? '<button class="btn btn-sm btn-quiet" type="button" data-act="todo-reset">Reset ticks</button>' : ''}</div>
+  </div>
+  ${groups || `<div class="empty"><strong>No checklist items match</strong><p>Clear the search to see all 53 items.</p></div>`}
+  <p class="chart-foot">Wording is kept exactly as it appears in the app data, including typos such as “DecserverIde”, “Recieve” and “bosy wash”.</p>`;
+}
+function openWeek(n){
+  const w = D.weeks.find(x => x.week === Number(n)); if(!w) return;
+  const sec = (title, text, kind) => {
+    let inner;
+    if(text){ inner = `<div class="detail-text">${mdLite(text)}</div>`; }
+    else { inner = `<div class="note-box">Not available in English in the source bundle. Translations of this section exist in: Arabic, Spanish, French, Portuguese, Russian, Turkish and Uzbek (see pregnancy-weeks-all-languages.csv).</div>`; }
+    return `<div class="detail-sec"><h3>${title}</h3>${inner}</div>`;
+  };
+  const body = `
+    <dl class="detail-grid">
+      <div><dt>Week</dt><dd>${w.week} of 46</dd></div>
+      <div><dt>Trimester label</dt><dd>${esc(w.tri)}</dd></div>
+      <div><dt>Words</dt><dd>${fmt(w.wc.baby + w.wc.mom + w.wc.advice)} <span class="muted">(baby ${w.wc.baby} · mom ${w.wc.mom} · advice ${w.wc.advice})</span></dd></div>
+      <div><dt>Languages</dt><dd>English + 7 translations</dd></div>
+    </dl>
+    ${sec("Baby's development", w.baby, 'baby')}
+    ${sec("Mom's body", w.mom, 'mom')}
+    ${sec('Useful advice', w.advice, 'advice')}
+    <div class="detail-sec"><h3>Referenced images (remote — not bundled)</h3>${pathRow('Mom image', w.imgs[0])}${pathRow('Baby image', w.imgs[1])}${pathRow('Advice image', w.imgs[2])}</div>
+    <div class="detail-sec"><h3>References (${w.refs.length})</h3><ol class="refs">${w.refs.map(r => `<li>${extLink(r.u, esc(r.t))}</li>`).join('')}</ol></div>
+    <div class="sec-links">${fileLink('02-Pregnancy/weeks/week-' + String(w.week).padStart(2,'0') + '.md', 'Open week-' + String(w.week).padStart(2,'0') + '.md')}${fileLink('02-Pregnancy/pregnancy-weeks-all-languages.csv', 'All languages (CSV)')}</div>`;
+  openDialog('Pregnancy · ' + w.tri, 'Week ' + w.week, body);
+}
+
+/* =====================================================================
+   WELLBEING
+   ===================================================================== */
+function affRow(text, num, ci){
+  return `<li class="aff-item"><span class="aff-no">${num}</span><div class="aff-body"><span class="aff-text">${esc(text)}</span><div class="aff-foot">${ci != null ? `<button class="link-btn" type="button" data-act="wb-open" data-cat="${ci}">${esc(D.wbCats[ci].cat)}</button>` : ''}<button class="copy-btn" type="button" data-act="copy" data-copy="${esc(text)}">Copy</button></div></div></li>`;
+}
+function renderWellbeing(){
+  const q = state.query;
+  const head = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">03</span><h1>Wellbeing</h1><span class="sec-count">${S.wbCats} categories · ${fmt(S.affirmations)} affirmations</span></div>
+    <p class="sec-blurb">Positive affirmations for daily routines, pregnancy, self-care, confidence and more. English text is shown here; each affirmation is also translated into 54 other languages (${S.wbLangs} languages in total).</p>
+    <div class="sec-links">${fileLink('03-Wellbeing/affirmations-english.md','affirmations-english.md')}${fileLink('03-Wellbeing/affirmations-english.csv','affirmations-english.csv')}${fileLink('03-Wellbeing/affirmations-all-languages.csv','all 55 languages (CSV)')}${fileLink('03-Wellbeing/affirmations-all-languages.json','all languages (JSON)')}</div>
+  </section>`;
+  let body = '';
+  if(state.wb.cat != null){
+    const c = D.wbCats[state.wb.cat];
+    const all = []; D.wbAff.forEach(([ci, t]) => { if(ci === state.wb.cat) all.push(t); });
+    const list = all.filter(t => matches(q, [t]));
+    body = `
+    <div class="aff-head">
+      <button class="btn btn-sm" type="button" data-act="wb-back">← All categories</button>
+      <h2>${esc(c.cat)}</h2><span class="sec-count">${plural(all.length, 'affirmation')}</span>
+      ${q ? `<span class="result-note" style="margin-left:0">${fmt(list.length)} matching “${esc(q)}”</span>` : ''}
+    </div>
+    ${list.length ? `<ol class="aff-list" style="list-style:none">${list.slice(0, state.wb.limit).map((t, i) => affRow(t, i + 1, null)).join('')}</ol>` : `<div class="empty"><strong>No affirmations match</strong><p>This category has ${all.length} affirmations; none include “${esc(q)}”.</p></div>`}
+    ${list.length > state.wb.limit ? `<div class="more-wrap"><button class="btn" type="button" data-act="more" data-target="wb">Show ${Math.min(80, list.length - state.wb.limit)} more of ${fmt(list.length)}</button></div>` : ''}`;
+  } else {
+    const nq = norm(q);
+    let searchBlock = '';
+    if(q){
+      const hits = [];
+      for(let i = 0; i < D.wbAff.length; i++){ const [ci, t] = D.wbAff[i]; if(norm(t).includes(nq) || norm(D.wbCats[ci].cat).includes(nq)) hits.push([ci, t]); }
+      searchBlock = `<section style="margin-bottom:26px"><div class="sec-top" style="margin-bottom:8px"><h2 style="font-size:1.32rem">Matching affirmations</h2><span class="sec-count">${fmt(hits.length)}</span></div>
+      ${hits.length ? `<ol class="aff-list" style="list-style:none">${hits.slice(0, state.wb.limit).map(([ci, t], i) => affRow(t, i + 1, ci)).join('')}</ol>` : `<div class="empty"><strong>No affirmations match “${esc(q)}”</strong><p>Try a single word such as “calm”, “strong” or “sleep”.</p></div>`}
+      ${hits.length > state.wb.limit ? `<div class="more-wrap"><button class="btn" type="button" data-act="more" data-target="wb">Show more of ${fmt(hits.length)}</button></div>` : ''}</section>`;
+    }
+    const catsFiltered = D.wbCats.map((c, i) => ({c, i})).filter(x => !q || matches(q, [x.c.cat, x.c.id]));
+    body = `${searchBlock}
+    <div class="sec-top" style="margin-bottom:10px"><h2 style="font-size:1.32rem">${q ? 'Matching categories' : 'All 45 categories'}</h2><span class="sec-count">${catsFiltered.length}</span></div>
+    ${catsFiltered.length ? `<div class="wb-grid">${catsFiltered.map(({c, i}) => { const first = D.wbAff.find(a => a[0] === i); return `<button class="wb-card" type="button" data-act="wb-open" data-cat="${i}"><span class="cnt">${plural(c.n, 'affirmation')}</span><span class="name">${esc(c.cat)}</span><span class="first">“${esc(first ? first[1] : '')}”</span></button>`; }).join('')}</div>` : `<div class="empty"><strong>No categories match</strong><p>Clear the search to see all 45 categories.</p></div>`}
+    <div class="promo-strip"><p><strong>Wellbeing soundscapes:</strong> Rain, Fire, Waterfall, Wind and Nature Birds are bundled as audio files and playable in the Audio tab.</p><button class="btn btn-sm" type="button" data-act="wb-sound">Open soundscapes ${ARROW}</button></div>`;
+  }
+  view.innerHTML = head + body;
+}
+
+/* =====================================================================
+   AI COACH
+   ===================================================================== */
+function renderAI(){
+  const q = state.query, f = state.ai;
+  const comps = ['Hazel','Lauren','Livia','Lumia','Sienna'];
+  if(f.comp !== 'all' && !comps.includes(f.comp)) f.comp = 'all';
+  const list = D.ai.filter(s => (f.comp === 'all' || s.comp === f.comp) && matches(q, [s.topic, s.comp, s.id, s.msgs.map(m => m.text).join(' ')]));
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">04</span><h1>AI Coach</h1><span class="sec-count">${S.aiSessions} sessions · ${fmt(S.aiMessages)} messages</span></div>
+    <p class="sec-blurb">Scripted chat sessions from five companions: Hazel, Lauren, Livia, Lumia and Sienna. Each session walks through a topic with short messages and tappable replies. English transcripts are shown in full; the source JSON also holds 7 translations of every question and reply.</p>
+    <div class="sec-links">${fileLink('04-AI-Coach/ai-coach.md','ai-coach.md')}${fileLink('04-AI-Coach/ai-coach-index.csv','ai-coach-index.csv')}${fileLink('04-AI-Coach/ai-coach-all-languages.json','all languages (JSON)')}${fileLink('04-AI-Coach/sessions/','sessions/ folder')}</div>
+  </section>
+  <div class="filters">
+    <div class="chips" role="group" aria-label="Filter by companion">
+      <button class="chip" type="button" data-act="set-comp" data-val="all" aria-pressed="${f.comp === 'all'}">All companions<span class="c">${D.ai.length}</span></button>
+      ${comps.map(c => `<button class="chip" type="button" data-act="set-comp" data-val="${c}" aria-pressed="${f.comp === c}">${c}<span class="c">${D.ai.filter(s => s.comp === c).length}</span></button>`).join('')}
+    </div>
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'session' : 'sessions'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="list">${list.map(s => `<article class="row"><button class="row-btn ai-row" type="button" data-act="open-ai" data-id="${esc(s.id)}">
+      <span class="avatar" aria-hidden="true">${esc(s.comp[0])}</span>
+      <span style="min-width:0">
+        <span class="row-kicker"><span class="cat">${esc(s.comp)}</span><span>Session ${s.no} · ${esc(s.id)}</span></span>
+        <span class="row-title" style="display:block">${esc(s.topic)}</span>
+        <span class="row-desc">${esc((s.msgs[0] || {}).text || '')}</span>
+        <span class="row-meta"><span class="pill">${plural(s.msgs.length, 'message')}</span><span>${plural(s.msgs.filter(m => m.answers).length, 'choice point')}</span><span>${plural(s.msgs.reduce((n, m) => n + (m.answers ? m.answers.length : 0), 0), 'reply option')}</span></span>
+      </span>
+    </button></article>`).join('')}</div>` : `<div class="empty"><strong>No sessions match</strong><p>Try another companion or clear the search.</p></div>`}
+  <p class="chart-foot">The five companion clips (<code>vid_hazel.mp4</code> … <code>vid_sienna.mp4</code>) are playable in the Videos tab.</p>`;
+  view.innerHTML = html;
+}
+function openAI(id){
+  const s = D.ai.find(x => x.id === id); if(!s) return;
+  const body = `
+    <dl class="detail-grid">
+      <div><dt>Companion</dt><dd>${esc(s.comp)}</dd></div>
+      <div><dt>Session</dt><dd>${s.no} · <span class="mono">${esc(s.id)}</span></dd></div>
+      <div><dt>Messages</dt><dd>${s.msgs.length}</dd></div>
+      <div><dt>Reply options</dt><dd>${s.msgs.reduce((n, m) => n + (m.answers ? m.answers.length : 0), 0)} across ${s.msgs.filter(m => m.answers).length} choice points</dd></div>
+      <div><dt>Languages</dt><dd>English + 7 translations</dd></div>
+    </dl>
+    <div class="note-box info">English transcript in conversation order. Each reply shows the message it leads to (<span class="mono">→ #id</span>). Three entries in Hazel sessions are remote image paths rather than text.</div>
+    <div>${s.msgs.map(m => `<div class="msg"><div class="msg-id">#${esc(m.id)}</div><div class="msg-main">${m.kind === 'image' ? `<div class="msg-text"><p><em>Image message, remote file:</em></p>${pathRow('Remote image', m.text)}</div>` : mdLiteMessage(m.text)}${m.answers ? `<div class="replies">${m.answers.map(a => `<span class="reply">“${esc(a[0])}”<span class="arrow">→ #${esc(a[1])}</span></span>`).join('')}</div>` : ''}</div></div>`).join('')}</div>
+    <div class="sec-links">${fileLink('04-AI-Coach/sessions/' + s.id + '.md', 'Open ' + s.id + '.md')}${fileLink('04-AI-Coach/ai-coach-all-languages.json', 'All languages (JSON)')}</div>`;
+  openDialog(s.comp + ' · Session ' + s.no, s.topic, body);
+}
+
+/* =====================================================================
+   AUDIO
+   ===================================================================== */
+const FOLDERS = [['wellbeing-sounds','Wellbeing sounds'],['breathing','Breathing'],['heartbeat','Heartbeat'],['music','Music'],['ui-sounds','UI sounds']];
+function renderAudio(){
+  const q = state.query, f = state.audio;
+  const list = D.audio.filter(a => (f.folder === 'all' || a.folder === f.folder) && matches(q, [a.title, a.desc, a.category, a.file, a.folder]));
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">05</span><h1>Audio</h1><span class="sec-count">${S.audio} files · ${S.mp3} MP3 + ${S.wav} WAV</span></div>
+    <p class="sec-blurb">Every sound bundled in the app: five wellbeing soundscapes, breathing cues, baby heartbeat loops, onboarding music and short success sounds. Press play to listen right here — the players point at the copied files in <code>05-Audio/</code>.</p>
+    <div class="sec-links">${fileLink('05-Audio/audio.md','audio.md')}${fileLink('05-Audio/audio-index.csv','audio-index.csv')}</div>
+  </section>
+  <div class="filters">
+    <div class="chips" role="group" aria-label="Filter by folder">
+      <button class="chip" type="button" data-act="audio-folder" data-val="all" aria-pressed="${f.folder === 'all'}">All<span class="c">${D.audio.length}</span></button>
+      ${FOLDERS.map(([id, label]) => `<button class="chip" type="button" data-act="audio-folder" data-val="${id}" aria-pressed="${f.folder === id}">${esc(label)}<span class="c">${D.audio.filter(a => a.folder === id).length}</span></button>`).join('')}
+    </div>
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'file' : 'files'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="audio-grid">${list.map(a => `<article class="audio-card">
+      <div class="row-kicker"><span class="cat">${esc(a.category)}</span><span>${esc(a.folder)}/</span></div>
+      <h3>${esc(a.title)}</h3>
+      <p class="row-desc">${esc(a.desc)}</p>
+      <audio controls preload="none" src="${esc(a.path)}">Your browser cannot play ${esc(a.format)} audio. The file is at ${esc(a.path)}.</audio>
+      <div class="audio-meta"><span>${esc(a.format)}</span><span class="dot">·</span><span>${esc(a.duration)}</span><span class="dot">·</span><span>${fmt(a.rate)} Hz · ${a.ch === '2' ? 'stereo' : a.ch === '1' ? 'mono' : a.ch + ' ch'}</span><span class="dot">·</span><span>${esc(a.size)}</span><span class="dot">·</span><span class="mono">${esc(a.path)}</span></div>
+    </article>`).join('')}</div>` : `<div class="empty"><strong>No audio files match</strong><p>Clear the search or pick another folder.</p></div>`}`;
+  view.innerHTML = html;
+}
+
+/* =====================================================================
+   VIDEOS
+   ===================================================================== */
+function renderVideos(){
+  const q = state.query;
+  const comp = D.videos.filter(v => v.path && matches(q, [v.title, v.desc, v.companion, v.collection]));
+  const yoga = D.yoga.filter(y => matches(q, [y.title, y.purpose, y.sets, y.triLabels, 'yoga']));
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">06</span><h1>Videos</h1><span class="sec-count">${S.videosLocal} bundled + ${S.videosRemote} remote</span></div>
+    <p class="sec-blurb">Five short, silent 256×256 clips for the AI Coach companions are inside the bundle and play below. The seven pregnancy yoga videos are stored remotely and are not in the bundle; their pose names, sets, purposes and trimester tags are listed.</p>
+    <div class="sec-links">${fileLink('06-Videos/videos.md','videos.md')}${fileLink('06-Videos/videos-index.csv','videos-index.csv')}${fileLink('02-Pregnancy/yoga-guide.md','yoga-guide.md')}</div>
+  </section>
+  <h2 class="sub-title">AI Coach companion clips <span class="muted" style="font-family:var(--font-body);font-size:.8rem;font-weight:500">— 5 bundled, 5.1 s each, silent</span></h2>
+  ${comp.length ? `<div class="video-grid">${comp.map(v => `<article class="video-card"><video controls preload="metadata" playsinline poster="${esc(v.poster)}" src="${esc(v.path)}">Your browser cannot play this MP4. File: ${esc(v.path)}</video><div class="video-info"><h3>${esc(v.title)}</h3><p>${esc(v.duration)} s · ${esc(v.resolution)} · ${esc(v.size)}</p><p class="mono" title="${esc(v.path)}">${esc(v.path.split('/').pop())}</p></div></article>`).join('')}</div>` : `<div class="empty"><strong>No companion clips match</strong><p>Clear the search to see all five clips.</p></div>`}
+  <h2 class="sub-title">Pregnancy Yoga <span class="muted" style="font-family:var(--font-body);font-size:.8rem;font-weight:500">— 7 videos, remote only</span></h2>
+  ${yoga.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>Pose / video</th><th>Trimester(s)</th><th>Purpose</th><th>Sets &amp; reps</th><th>Remote file</th></tr></thead><tbody>${yoga.map(y => `<tr><td class="num">${y.id}</td><td><strong>${esc(y.title)}</strong></td><td>${esc(y.triLabels)}</td><td>${esc(y.purpose)}</td><td>${esc(y.sets)}</td><td><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mono">${esc(y.path)}</span><button class="copy-btn" type="button" data-act="copy" data-copy="${esc(y.path)}">Copy</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty"><strong>No yoga videos match</strong><p>Clear the search to see all seven poses.</p></div>`}
+  <p class="chart-foot">The yoga files are referenced as <code>storage/women_health/yoga/1.mp4</code> … <code>7.mp4</code> and are not downloadable from the public bucket patterns tried. The five yoga FAQs are in <a href="02-Pregnancy/yoga-guide.md" target="_blank" rel="noopener">yoga-guide.md</a>.</p>`;
+  view.innerHTML = html;
+}
+
+/* =====================================================================
+   IMAGES
+   ===================================================================== */
+const IMG_CATS = [['all','All'],['App background','Backgrounds'],['Illustration (from Lottie animation)','Illustrations'],['Branding','Branding']];
+function renderImages(){
+  const q = state.query, f = state.img;
+  const list = D.images.map((im, i) => ({im, i})).filter(x => (f.cat === 'all' || x.im.cat === f.cat) && matches(q, [x.im.title, x.im.coll, x.im.cat, x.im.src, x.im.notes]));
+  const cnt = c => c === 'all' ? D.images.length : D.images.filter(i => i.cat === c).length;
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">07</span><h1>Images</h1><span class="sec-count">${S.imagesLocal} local · ${fmt(S.remoteImageRefs)} remote references</span></div>
+    <p class="sec-blurb">The images that actually ship inside the app: six Period / Get Pregnant background photos, ${S.imagesIll} illustrations decoded from Lottie animation files, and the launcher &amp; notification icons. Content images such as article photos and pregnancy illustrations are remote only and listed in <code>remote-content-images.csv</code>.</p>
+    <div class="sec-links">${fileLink('07-Images/images.md','images.md')}${fileLink('07-Images/images-index.csv','images-index.csv')}${fileLink('07-Images/remote-content-images.csv','remote-content-images.csv')}</div>
+  </section>
+  <div class="filters">
+    <div class="chips" role="group" aria-label="Filter images">
+      ${IMG_CATS.map(([id, label]) => `<button class="chip" type="button" data-act="img-cat" data-val="${esc(id)}" aria-pressed="${f.cat === id}">${esc(label)}<span class="c">${cnt(id)}</span></button>`).join('')}
+    </div>
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'image' : 'images'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="img-grid">${list.map(({im, i}) => `<button class="img-tile ${im.cat === 'App background' ? 'bg' : ''}" type="button" data-act="open-img" data-idx="${i}">
+      <span class="img-frame"><img loading="lazy" decoding="async" src="${esc(im.path)}" alt="${esc(im.title)}"></span>
+      <span class="img-cap"><strong>${esc(im.title)}</strong><span>${esc(im.coll)} · ${im.w}×${im.h}</span></span>
+    </button>`).join('')}</div>` : `<div class="empty"><strong>No images match</strong><p>Clear the search or choose another category.</p></div>`}
+  <div class="promo-strip"><p><strong>Not in the bundle:</strong> ${fmt(S.remoteImageRefs)} remote image references — ${S.articles * 2 + 441} article thumbnails, main images and story-card images, ${S.weeks * 3} pregnancy week images and 3 AI Coach image messages. Each points to a <code>storage/women_health/…</code> path.</p>${fileLink('07-Images/remote-content-images.csv','Open remote-content-images.csv')}</div>`;
+  view.innerHTML = html;
+}
+function openImage(idx){
+  const im = D.images[Number(idx)]; if(!im) return;
+  const body = `
+    <img class="lightbox-img" src="${esc(im.path)}" alt="${esc(im.title)}">
+    <dl class="detail-grid">
+      <div><dt>Category</dt><dd>${esc(im.cat)}</dd></div>
+      <div><dt>Dimensions</dt><dd>${im.w} × ${im.h} px</dd></div>
+      <div><dt>File</dt><dd>${esc(im.fmt)} · ${fmt(Math.round(im.bytes / 102.4) / 10)} KB</dd></div>
+      <div><dt>Collection</dt><dd>${esc(im.coll)}</dd></div>
+    </dl>
+    ${im.notes ? `<div class="note-box info">${esc(im.notes)}</div>` : ''}
+    <div class="detail-sec"><h3>File locations</h3>${pathRow('In this library', im.path)}${pathRow('Original app resource', im.src)}</div>
+    <div class="sec-links">${fileLink(im.path, 'Open image file')}</div>`;
+  openDialog('Image · ' + im.cat, im.title, body);
+}
+
+/* =====================================================================
+   URLS
+   ===================================================================== */
+function renderURLs(){
+  const q = state.query, f = state.urls;
+  const doms = {}; D.urls.forEach(u => { doms[u.dom] = (doms[u.dom] || 0) + 1; });
+  const domList = Object.keys(doms).sort();
+  if(f.dom !== 'all' && !doms[f.dom]) f.dom = 'all';
+  let list = D.urls.filter(u => (f.dom === 'all' || u.dom === f.dom) && matches(q, [u.url, u.dom, u.sources, u.ex]));
+  if(f.sort === 'az') list = list.slice().sort((a, b) => a.dom.localeCompare(b.dom) || b.total - a.total || a.url.localeCompare(b.url));
+  const someFilter = f.dom !== 'all' || f.sort !== 'cites' || !!q;
+  const html = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">08</span><h1>URLs</h1><span class="sec-count">${fmt(S.urls)} unique URLs · ${fmt(S.urlCitations)} citations</span></div>
+    <p class="sec-blurb">Every web link cited in article references and pregnancy week references, with how often and where it is cited, across ${S.domains} domains. Remote storage paths for non-web files (article Markdown bodies, images, yoga videos) are in <code>remote-media-paths.csv</code>.</p>
+    <div class="sec-links">${fileLink('08-URLs/all-urls.csv','all-urls.csv')}${fileLink('08-URLs/urls-by-domain.md','urls-by-domain.md')}${fileLink('08-URLs/urls.md','urls.md')}${fileLink('08-URLs/remote-media-paths.csv','remote-media-paths.csv')}</div>
+  </section>
+  <div class="dom-chips"><div class="chips" role="group" aria-label="Top domains"><button class="chip" type="button" data-act="url-dom" data-dom="all" aria-pressed="${f.dom === 'all'}">All domains<span class="c">${D.urls.length}</span></button>${D.topDomains.map(d => `<button class="chip" type="button" data-act="url-dom" data-dom="${esc(d.dom)}" aria-pressed="${f.dom === d.dom}">${esc(d.dom)}<span class="c">${d.cites}</span></button>`).join('')}</div></div>
+  <div class="filters">
+    <label class="field">Domain <select data-sel="urls-dom" aria-label="Filter by domain"><option value="all">All ${S.domains} domains (${D.urls.length})</option>${domList.map(d => `<option value="${esc(d)}" ${f.dom === d ? 'selected' : ''}>${esc(d)} (${doms[d]})</option>`).join('')}</select></label>
+    <label class="field">Sort <select data-sel="urls-sort" aria-label="Sort URLs"><option value="cites" ${f.sort === 'cites' ? 'selected' : ''}>Most cited first</option><option value="az" ${f.sort === 'az' ? 'selected' : ''}>Domain A–Z</option></select></label>
+    ${someFilter ? '<button class="btn btn-sm btn-quiet" type="button" data-act="reset-urls">Reset filters</button>' : ''}
+    <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'URL' : 'URLs'}${q ? ` matching “${esc(q)}”` : ''}</span>
+  </div>
+  ${list.length ? `<div class="list" style="border-top:1px solid var(--line)">${list.slice(0, f.limit).map((u, i) => `<div class="url-row">
+      <span class="url-no">${i + 1}</span>
+      <div style="min-width:0">
+        <a class="url-link" href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a>
+        <div class="url-meta"><span>${esc(u.dom)}</span><span>·</span><span>${plural(u.total, 'citation')}${u.a && u.p ? ` (${u.a} article, ${u.p} pregnancy)` : u.a ? ' (articles)' : ' (pregnancy weeks)'}</span></div>
+        <details class="url-src"><summary>Cited by ${plural(u.total, 'item')}</summary><ul>${u.sources.split(' | ').map(s => `<li>${esc(s)}</li>`).join('')}</ul></details>
+      </div>
+    </div>`).join('')}</div>` : `<div class="empty"><strong>No URLs match</strong><p>Try a domain name such as “nhs” or clear the filters.</p><button class="btn btn-sm" type="button" data-act="reset-urls">Reset filters</button></div>`}
+  ${list.length > f.limit ? `<div class="more-wrap"><button class="btn" type="button" data-act="more" data-target="urls">Show ${Math.min(60, list.length - f.limit)} more of ${fmt(list.length)}</button></div>` : ''}`;
+  view.innerHTML = html;
+}
+
+/* =====================================================================
+   IN-APP CONTENT
+   ===================================================================== */
+const DPROGS = [['period','Period & cycle'],['get_pregnant','Trying to conceive'],['pregnancy',"Pregnancy baby messages"],['post_pregnancy','Postpartum recovery']];
+function renderInApp(){
+  const q = state.query, f = state.inapp;
+  const head = `
+  <section class="sec-head">
+    <div class="sec-top"><span class="sec-no">09</span><h1>In-App Content</h1><span class="sec-count">${S.modules} modules · ${S.daily} messages</span></div>
+    <p class="sec-blurb">Educational and motivational copy that lives in the app's string resources: Q&amp;A guide modules, info cards, day-by-day tips and messages for each cycle phase, pregnancy and postpartum recovery. The complete 3,112-row English string table is in <code>app-strings.csv</code>.</p>
+    <div class="sec-links">${fileLink('09-In-App-Content/in-app-content.md','in-app-content.md')}${fileLink('09-In-App-Content/module-guides.csv','module-guides.csv')}${fileLink('09-In-App-Content/daily-messages.csv','daily-messages.csv')}${fileLink('09-In-App-Content/app-strings.csv','app-strings.csv')}</div>
+  </section>
+  <div class="filters">
+    <div class="seg" role="group" aria-label="In-app content type">
+      <button type="button" data-act="inapp-sub" data-sub="modules" aria-pressed="${f.sub === 'modules'}">Guide modules (${S.modules})</button>
+      <button type="button" data-act="inapp-sub" data-sub="cards" aria-pressed="${f.sub === 'cards'}">Info cards (${S.infoCards})</button>
+      <button type="button" data-act="inapp-sub" data-sub="daily" aria-pressed="${f.sub === 'daily'}">Daily messages (${S.daily})</button>
+    </div>
+  </div>`;
+  let body = '';
+  if(f.sub === 'modules'){
+    const list = D.modules.filter(m => matches(q, [m.title, m.id, m.qa.map(x => x.q + ' ' + x.a).join(' '), m.notes.map(n => n.text).join(' ')]));
+    body = list.length ? list.map(m => {
+      const open = q ? true : f.openModule === m.id;
+      return `<section class="mod ${open ? 'open' : ''}"><button class="mod-head" type="button" data-act="toggle-module" data-id="${esc(m.id)}" aria-expanded="${open}"><h3>${esc(m.title)}</h3><span class="cnt">${plural(m.qa.length, 'question')}</span>${CHEV}</button>${open ? `<div class="mod-body">${m.notes.length ? `<div class="mod-notes">${m.notes.map(n => `<div><strong>${esc(n.label)}:</strong> ${esc(n.text)}</div>`).join('')}</div>` : ''}${m.qa.map(x => `<div class="qa"><div class="qa-q">${esc(x.q)}</div><div class="qa-a">${esc(x.a)}</div></div>`).join('')}</div>` : ''}</section>`;
+    }).join('') : `<div class="empty"><strong>No guide content matches</strong><p>Clear the search to see all eight modules.</p></div>`;
+  } else if(f.sub === 'cards'){
+    const list = D.cards.filter(c => matches(q, [c.id.replace(/_/g, ' '), c.desc]));
+    body = list.length ? `<div class="list" style="border-top:1px solid var(--line)">${list.map(c => `<div class="card-row"><strong>${esc(c.id.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()))}</strong><p>${esc(c.desc)}</p></div>`).join('')}</div>` : `<div class="empty"><strong>No info cards match</strong><p>Clear the search to see all 15 cards.</p></div>`;
+  } else {
+    const types = []; D.daily.forEach(d => { if(!types.includes(d.type)) types.push(d.type); });
+    if(f.dailyType !== 'all' && !types.includes(f.dailyType)) f.dailyType = 'all';
+    const list = D.daily.filter(d => (f.dailyProg === 'all' || d.pid === f.dailyProg) && (f.dailyType === 'all' || d.type === f.dailyType) && matches(q, [d.text, d.prog, d.phase, d.type, d.sched]));
+    const someFilter = f.dailyProg !== 'all' || f.dailyType !== 'all' || !!q;
+    body = `
+    <div class="filters">
+      <div class="chips" role="group" aria-label="Filter daily messages by program">
+        <button class="chip" type="button" data-act="daily-prog" data-val="all" aria-pressed="${f.dailyProg === 'all'}">All programs<span class="c">${D.daily.length}</span></button>
+        ${DPROGS.map(([id, label]) => `<button class="chip" type="button" data-act="daily-prog" data-val="${id}" aria-pressed="${f.dailyProg === id}">${esc(label)}<span class="c">${D.daily.filter(d => d.pid === id).length}</span></button>`).join('')}
+      </div>
+      <label class="field">Type <select data-sel="daily-type" aria-label="Filter by message type"><option value="all">All types</option>${types.map(t => `<option value="${esc(t)}" ${f.dailyType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      ${someFilter ? '<button class="btn btn-sm btn-quiet" type="button" data-act="reset-daily">Reset filters</button>' : ''}
+      <span class="result-note">${fmt(list.length)} ${list.length === 1 ? 'message' : 'messages'}${q ? ` matching “${esc(q)}”` : ''}</span>
+    </div>
+    ${list.length ? `<div class="list" style="border-top:1px solid var(--line)">${list.slice(0, f.limit).map(d => `<div class="daily-row"><div class="daily-meta"><span class="prog">${esc(d.prog)}</span>${d.phase ? `<span>· ${esc(d.phase)}</span>` : ''}<span>· ${esc(d.type)}</span>${d.week !== '' && d.week != null ? `<span>· week ${esc(d.week)}</span>` : ''}${d.day !== '' && d.day != null ? `<span>· ${d.sched.startsWith('Random') ? 'random #' : 'day '}${esc(d.day)}</span>` : ''}</div><div class="daily-text">${esc(d.text)}</div></div>`).join('')}</div>` : `<div class="empty"><strong>No messages match</strong><p>Try another program or clear the filters.</p><button class="btn btn-sm" type="button" data-act="reset-daily">Reset filters</button></div>`}
+    ${list.length > f.limit ? `<div class="more-wrap"><button class="btn" type="button" data-act="more" data-target="daily">Show ${Math.min(60, list.length - f.limit)} more of ${fmt(list.length)}</button></div>` : ''}
+    <p class="chart-foot">Source text is kept verbatim, including <code>%1$d</code> day placeholders and a few emoji already replaced by “�” in the extracted resource file.</p>`;
+  }
+  view.innerHTML = head + body;
+}
+
+/* =====================================================================
+   ROUTER + EVENTS
+   ===================================================================== */
+function render(){
+  if(state.tab === 'overview') renderOverview();
+  else if(state.tab === 'articles') renderArticles();
+  else if(state.tab === 'pregnancy') renderPregnancy();
+  else if(state.tab === 'wellbeing') renderWellbeing();
+  else if(state.tab === 'ai-coach') renderAI();
+  else if(state.tab === 'audio') renderAudio();
+  else if(state.tab === 'videos') renderVideos();
+  else if(state.tab === 'images') renderImages();
+  else if(state.tab === 'urls') renderURLs();
+  else if(state.tab === 'in-app') renderInApp();
+  syncClear();
+}
+
+view.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  const act = el.dataset.act;
+  if(act === 'go'){ goTab(el.dataset.tab, false); return; }
+  if(act === 'goto-keep'){ goTab(el.dataset.tab, true); return; }
+  if(act === 'goto-cat'){ state.art.cat = el.dataset.cat; state.art.limit = 24; goTab('articles', false); return; }
+  if(act === 'clear-search'){ qInput.value = ''; state.query = ''; syncClear(); render(); return; }
+  if(act === 'reset-articles'){ state.art = {cat:'all', pop:false, sort:'default', limit:24}; qInput.value = ''; state.query = ''; render(); return; }
+  if(act === 'reset-urls'){ state.urls = {dom:'all', sort:'cites', limit:40}; qInput.value = ''; state.query = ''; render(); return; }
+  if(act === 'reset-daily'){ state.inapp.dailyProg = 'all'; state.inapp.dailyType = 'all'; state.inapp.limit = 40; qInput.value = ''; state.query = ''; render(); return; }
+  if(act === 'more'){
+    const t = el.dataset.target;
+    if(t === 'art') state.art.limit += 24;
+    else if(t === 'urls') state.urls.limit += 60;
+    else if(t === 'wb') state.wb.limit += 80;
+    else if(t === 'daily') state.inapp.limit += 60;
+    render(); return;
+  }
+  if(act === 'open-article'){ openArticle(el.dataset.id); return; }
+  if(act === 'open-week'){ openWeek(el.dataset.week); return; }
+  if(act === 'preg-view'){ state.preg.view = el.dataset.view; render(); return; }
+  if(act === 'set-tri'){ state.preg.tri = el.dataset.val; render(); return; }
+  if(act === 'todo-reset'){ state.todoDone = {}; saveTodo(); render(); toast('Checklist ticks cleared'); return; }
+  if(act === 'wb-open'){ state.wb.cat = Number(el.dataset.cat); state.wb.limit = 60; render(); scrollTop(); return; }
+  if(act === 'wb-back'){ state.wb.cat = null; render(); scrollTop(); return; }
+  if(act === 'wb-sound'){ state.audio.folder = 'wellbeing-sounds'; goTab('audio', false); return; }
+  if(act === 'open-ai'){ openAI(el.dataset.id); return; }
+  if(act === 'set-comp'){ state.ai.comp = el.dataset.val; render(); return; }
+  if(act === 'audio-folder'){ state.audio.folder = el.dataset.val; render(); return; }
+  if(act === 'goto-audio'){ state.audio.folder = el.dataset.folder || 'all'; goTab('audio', true); return; }
+  if(act === 'img-cat'){ state.img.cat = el.dataset.val; render(); return; }
+  if(act === 'open-img'){ openImage(el.dataset.idx); return; }
+  if(act === 'url-dom'){ state.urls.dom = el.dataset.dom; state.urls.limit = 40; render(); return; }
+  if(act === 'inapp-sub'){ state.inapp.sub = el.dataset.sub; if(el.dataset.sub !== 'modules') state.inapp.openModule = null; render(); return; }
+  if(act === 'toggle-module'){ const id = el.dataset.id; state.inapp.openModule = state.inapp.openModule === id ? null : id; render(); return; }
+  if(act === 'daily-prog'){ state.inapp.dailyProg = el.dataset.val; state.inapp.limit = 40; render(); return; }
+  if(act === 'goto-inapp'){ state.inapp.sub = el.dataset.sub; state.inapp.limit = 40; state.tab = 'in-app'; buildTabs(); setHash('in-app'); render(); scrollTop(); return; }
+  if(act === 'goto-module'){ state.inapp.sub = 'modules'; state.inapp.openModule = el.dataset.id; state.query = ''; qInput.value = ''; state.tab = 'in-app'; buildTabs(); setHash('in-app'); render(); scrollTop(); return; }
+  if(act === 'copy'){ copyText(el.dataset.copy || ''); return; }
+  if(act === 'close-dlg'){ dlg.close(); return; }
+});
+
+view.addEventListener('change', e => {
+  const el = e.target;
+  if(el.dataset.sel === 'art-cat'){ state.art.cat = el.value; state.art.limit = 24; render(); }
+  else if(el.dataset.sel === 'art-sort'){ state.art.sort = el.value; render(); }
+  else if(el.dataset.chk === 'art-pop'){ state.art.pop = el.checked; state.art.limit = 24; render(); }
+  else if(el.dataset.sel === 'urls-dom'){ state.urls.dom = el.value; state.urls.limit = 40; render(); }
+  else if(el.dataset.sel === 'urls-sort'){ state.urls.sort = el.value; render(); }
+  else if(el.dataset.sel === 'daily-type'){ state.inapp.dailyType = el.value; state.inapp.limit = 40; render(); }
+  else if(el.dataset.chk === 'todo'){
+    const id = Number(el.dataset.id);
+    if(el.checked) state.todoDone[id] = true; else delete state.todoDone[id];
+    saveTodo();
+    const li = el.closest('.todo-item'); if(li) li.classList.toggle('done', el.checked);
+    const done = D.todo.filter(t => state.todoDone[t.id]).length;
+    const c = $('#todo-count'); if(c) c.innerHTML = `<strong>${done}</strong> of ${S.todo} ticked${state.query ? ` · showing ${D.todo.filter(t => matches(state.query, [t.todo, t.cat])).length} matching` : ''} <span class="muted">— ticks are saved in this browser only.</span>`;
+  }
+});
+
+// header search
+let qTimer = null;
+qInput.addEventListener('input', () => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => {
+    state.query = qInput.value.trim();
+    if(state.tab !== 'overview'){
+      if(state.tab === 'wellbeing') state.wb.limit = 60;
+      if(state.tab === 'in-app') state.inapp.limit = 40;
+    }
+    syncClear(); render();
+  }, 110);
+});
+qInput.addEventListener('keydown', e => { if(e.key === 'Escape' && qInput.value){ qInput.value = ''; state.query = ''; syncClear(); render(); } });
+qClear.addEventListener('click', () => { qInput.value = ''; state.query = ''; syncClear(); render(); qInput.focus(); });
+
+// tabs
+tabsEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-act="tab"]'); if(!b) return;
+  goTab(b.dataset.tab, false);
+});
+
+// hash routing
+function readHash(){
+  const h = location.hash.replace(/^#\/?/, '');
+  return TAB_IDS.includes(h) ? h : 'overview';
+}
+window.addEventListener('hashchange', () => {
+  const t = readHash();
+  if(t !== state.tab){ state.tab = t; state.query = ''; qInput.value = ''; if(t === 'wellbeing') state.wb.cat = null; buildTabs(); render(); scrollTop(); }
+});
+
+/* ---------- init ---------- */
+todoDoneList();
+state.tab = readHash();
+buildTabs();
+render();
+})();
+</script>
+</body>
+</html>
