@@ -4,6 +4,8 @@ Selvane is built to be both a private, offline-first cycle/pregnancy/postpartum/
 
 This document is the starting point for **content writers and editors**. It maps every piece of content currently live in the app alongside the full reference archive in [`Femin Content Library/`](Femin%20Content%20Library/), explains what still needs to be written, rewritten, or fixed, and sets the editorial standards for publishing into Selvane.
 
+> **Master topic spreadsheet:** Open **[`content-headings.csv`](content-headings.csv)** (1,164 rows, UTF-8 BOM) in Excel, Google Sheets, or Numbers to browse, filter, assign writers, and track **every** content heading/topic across both the live Selvane app and `Femin Content Library/`.
+
 > **Interactive browser catalog:** Open [`Femin Content Library/index.html`](Femin%20Content%20Library/index.html) locally in any web browser (keep `catalog-data.js` in the same folder) to search and filter all articles, pregnancy weeks, affirmations, audio indexes, videos, images, guided chats, URLs, and in-app copy offline.
 
 > **Rights & originality note:** Before any public release, content adapted from `Femin Content Library/` must either have settled rights/licensing or be rewritten in Selvane's original voice. Always remove `"Femin"` brand mentions and verify medical claims against primary clinical references.
