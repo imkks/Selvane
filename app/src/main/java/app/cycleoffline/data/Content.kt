@@ -573,16 +573,34 @@ object ConsultGuide {
         else -> "Period"
     }
 
-    /** Case-insensitive search across question, answer, topic and keywords. */
+    /**
+     * Tokenised AND search across question, answer, topic and
+     * keywords — same semantics as the branching nodes
+     * ([ConsultContent.search]), so a multi-word query matches when
+     * every word appears somewhere, not only as an exact phrase.
+     * Question/keyword hits rank above answer-only hits. Blank query
+     * returns everything (within [topic], when given).
+     */
     fun search(query: String, topic: String? = null): List<ConsultQa> {
-        val q = query.trim().lowercase()
-        return all.filter { qa ->
-            (topic == null || topic == "All" || qa.topic == topic) &&
-                (q.isEmpty() || qa.question.lowercase().contains(q) ||
-                    qa.answer.lowercase().contains(q) ||
-                    qa.topic.lowercase().contains(q) ||
-                    qa.keywords.lowercase().contains(q))
+        val tokens = query.trim().lowercase()
+            .split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val scoped = all.filter { qa ->
+            topic == null || topic == "All" || qa.topic == topic
         }
+        if (tokens.isEmpty()) return scoped
+        fun haystack(qa: ConsultQa): String =
+            (qa.question + " " + qa.answer + " " + qa.topic + " " +
+                qa.keywords).lowercase()
+        fun score(qa: ConsultQa): Int {
+            val q = qa.question.lowercase()
+            val kw = qa.keywords.lowercase()
+            return tokens.sumOf { t ->
+                (if (q.contains(t)) 3 else 0) + (if (kw.contains(t)) 2 else 0) + 1
+            }
+        }
+        return scoped
+            .filter { qa -> tokens.all { haystack(qa).contains(it) } }
+            .sortedByDescending { score(it) }
     }
 
     private fun qa(

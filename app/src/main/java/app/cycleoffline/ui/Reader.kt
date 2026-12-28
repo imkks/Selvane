@@ -1,12 +1,11 @@
 package app.cycleoffline.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -37,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -57,10 +58,8 @@ import app.cycleoffline.data.LongArticle
  * report taps through callbacks; navigation, saved state, expansion and
  * search live with the caller (Discover / Home / Consult integration).
  *
- * Design rules held here: theme typography only (no raw fontSize),
- * Space.Page (24) page edge, Space.Card (20) card padding via PlumCard,
- * the one chip ([SelvaneChip]), 48dp minimum touch targets, sentence
- * case throughout.
+ * Distilled: slim rows, plain sections, collapsed references, one
+ * meta line, 48dp minimum touch targets, sentence case throughout.
  */
 
 /**
@@ -102,7 +101,7 @@ object SavedArticlesPrefs {
 // Articles
 // ---------------------------------------------------------------------
 
-/** One article row for Discover lists and symptom-surfaced reading. */
+/** One slim article row: title, then a single meta line. No section, no arrow. */
 @Composable
 fun ArticleRow(
     article: LongArticle,
@@ -114,47 +113,95 @@ fun ArticleRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable { onClick() }
-            .padding(vertical = Space.Md)
+            .padding(vertical = Space.Sm)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Read article: ${article.title}"
                 role = Role.Button
             },
     ) {
-        Eyebrow("${article.category} · ${article.minutes} min read")
-        Spacer(Modifier.height(Space.Xs))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                article.title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.size(Space.Sm))
-            Icon(
-                SelvaneIcons.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SelvaneIcons.IconSize),
-            )
-        }
-        Spacer(Modifier.height(Space.Xs))
         Text(
-            article.section,
-            style = MaterialTheme.typography.bodyMedium,
+            article.title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(Space.Xxs))
+        Text(
+            "${article.minutes} min · ${article.category}",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
     HairlineDivider()
 }
 
+/** 48dp icon button used by the reader top bar. */
+@Composable
+internal fun ReaderIconButton(
+    description: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Bookmark glyph drawn, not borrowed from the heart/book set. */
+@Composable
+private fun BookmarkIcon(saved: Boolean) {
+    val color = if (saved) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(SelvaneIcons.IconSize)) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.22f, h * 0.08f)
+            lineTo(w * 0.78f, h * 0.08f)
+            lineTo(w * 0.78f, h * 0.92f)
+            lineTo(w * 0.50f, h * 0.68f)
+            lineTo(w * 0.22f, h * 0.92f)
+            close()
+        }
+        if (saved) drawPath(path, color)
+        else drawPath(path, color, style = Stroke(width = 1.6.dp.toPx()))
+    }
+}
+
+/** Chevron pointing right, from the one chevron in the icon set. */
+@Composable
+internal fun ChevronRight() {
+    Icon(
+        SelvaneIcons.ChevronLeft,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
+    )
+}
+
+/** The one-line disclaimer that replaces every disclaimer card. */
+@Composable
+internal fun DisclaimerLine() {
+    Text(
+        "General information, not medical advice. If something feels wrong, seek care promptly.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Brand.Apricot,
+    )
+}
+
 /**
- * One-pane article reader (Keshav, v0.6.1): tapping an article opens
- * ONE dedicated full-screen reading pane — single column, continuous
- * scroll, article only. The caller hides the bottom tab bar while this
- * is open. Quiet top bar (back, truncated title, text size, bookmark),
- * thin reading-progress line, title/meta, continuous body with section
- * headings, related reading only at the very end after the closing.
+ * One-pane article reader: Back / Aa / bookmark icon buttons, title,
+ * one meta line, continuous body, one phase link, collapsed About,
+ * at most two related rows. Caller hides the bottom tab bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArticleReader(
     article: LongArticle,
@@ -162,26 +209,33 @@ fun ArticleReader(
     saved: Boolean = false,
     onToggleSaved: (() -> Unit)? = null,
     onOpenRelated: (LongArticle) -> Unit = {},
-    onPhaseTag: (String) -> Unit = {},
+    onPhaseTag: ((String) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     var textStep by remember(article.id) {
         mutableStateOf(SavedArticlesPrefs.loadTextStep(context))
     }
+    var aboutOpen by remember(article.id) { mutableStateOf(false) }
     val paragraphs = remember(article.id) {
         article.body.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
     }
-    val listState = rememberLazyListState()
-    val progress by remember(article.id) {
+    // Keyed by article: opening a related article starts at its top,
+    // never at the previous article's scroll position.
+    val listState = remember(article.id) {
+        androidx.compose.foundation.lazy.LazyListState()
+    }
+    val progress by remember(article.id, listState) {
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
             if (total <= 1) 0f
             else (listState.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
         }
     }
+    // System back is the top-bar back: the caller decides whether
+    // that pops a related-article trail or closes the reader.
+    BackHandler { onBack() }
     Column(Modifier.fillMaxSize()) {
-        // Thin reading-progress line, announced to TalkBack as progress.
         Box(
             Modifier.fillMaxWidth().height(Space.Xs / 2)
                 .background(MaterialTheme.colorScheme.surface)
@@ -196,33 +250,38 @@ fun ArticleReader(
             )
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.Page),
+            Modifier.fillMaxWidth().padding(horizontal = Space.Sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BackLink(onBack)
-            Text(
-                article.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = Space.Sm),
-            )
-            SelvaneChip(
-                label = when (textStep) { 0 -> "Text · small"; 2 -> "Text · large"; else -> "Text · medium" },
-                selected = false,
+            ReaderIconButton("Back", onBack) {
+                Icon(
+                    SelvaneIcons.ChevronLeft,
+                    contentDescription = null,
+                    tint = Brand.RoseSoft,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            ReaderIconButton(
+                "Text size: " + when (textStep) {
+                    0 -> "small"; 2 -> "large"; else -> "medium"
+                },
                 onClick = {
                     textStep = (textStep + 1) % 3
                     SavedArticlesPrefs.saveTextStep(context, textStep)
                 },
-            )
-            if (onToggleSaved != null) {
-                Spacer(Modifier.size(Space.Sm))
-                SelvaneChip(
-                    label = if (saved) "Saved" else "Save",
-                    selected = saved,
-                    onClick = onToggleSaved,
+            ) {
+                Text(
+                    "Aa",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (onToggleSaved != null) {
+                ReaderIconButton(
+                    if (saved) "Saved. Tap to remove" else "Save article",
+                    onClick = onToggleSaved,
+                ) { BookmarkIcon(saved) }
             }
         }
         LazyColumn(
@@ -231,8 +290,6 @@ fun ArticleReader(
         ) {
             item {
                 Spacer(Modifier.height(Space.Md))
-                Eyebrow("${article.category} · ${article.section}")
-                Spacer(Modifier.height(Space.Sm))
                 Text(
                     article.title,
                     style = MaterialTheme.typography.headlineLarge,
@@ -240,7 +297,7 @@ fun ArticleReader(
                 )
                 Spacer(Modifier.height(Space.Sm))
                 Text(
-                    "${article.minutes} min read · ${article.wordCount} words · written for Selvane, kept on your phone",
+                    "${article.minutes} min · ${article.category}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -261,47 +318,82 @@ fun ArticleReader(
                 }
             }
             item {
-                Spacer(Modifier.height(Space.Sm))
-                if (article.phaseTags.isNotEmpty()) {
-                    Eyebrow("Relevant to")
-                    Spacer(Modifier.height(Space.Sm))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-                        verticalArrangement = Arrangement.spacedBy(Space.Xs),
+                // Only when the caller can actually take her somewhere.
+                val phaseTagHandler = onPhaseTag
+                // Prefer a true phase tag: "wellbeing" is the generic
+                // bucket, so it only leads when it is the sole tag.
+                val phaseTag = article.phaseTags.firstOrNull { it != "wellbeing" }
+                    ?: article.phaseTags.firstOrNull()
+                if (phaseTagHandler != null) phaseTag?.let { tag ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { phaseTagHandler(tag) }
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "More on ${phaseTagLabel(tag)}"
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        article.phaseTags.forEach { tag ->
-                            SelvaneChip(
-                                label = phaseTagLabel(tag),
-                                selected = false,
-                                onClick = { onPhaseTag(tag) },
-                            )
-                        }
+                        Text(
+                            "More on ${phaseTagLabel(tag).lowercase()}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Brand.RoseSoft,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ChevronRight()
                     }
-                    Spacer(Modifier.height(Space.Lg))
+                    HairlineDivider()
                 }
-                PlumCard {
-                    Eyebrow("About this article")
-                    Spacer(Modifier.height(Space.Sm))
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { aboutOpen = !aboutOpen }
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                if (aboutOpen) "Collapse about this article"
+                                else "About this article"
+                            role = Role.Button
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "About this article",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        SelvaneIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(SelvaneIcons.IconSize)
+                            .rotate(if (aboutOpen) 180f else 0f),
+                    )
+                }
+                if (aboutOpen) {
                     Text(
                         article.referencesNote,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(Space.Xs))
-                    Text(
-                        ConsultContent.DISCLAIMER,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(Modifier.height(Space.Md))
                 }
+                HairlineDivider()
+                // Always visible at the end of the article — never
+                // hidden inside the collapsed About section.
+                Spacer(Modifier.height(Space.Md))
+                DisclaimerLine()
                 Spacer(Modifier.height(Space.Lg))
             }
             if (related.isNotEmpty()) {
                 item {
-                    Eyebrow("Keep reading")
+                    Text(
+                        "Keep reading",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Spacer(Modifier.height(Space.Xs))
                 }
-                items(related, key = { it.id }) { next ->
+                items(related.take(2), key = { it.id }) { next ->
                     ArticleRow(article = next, onClick = { onOpenRelated(next) })
                 }
             }
@@ -310,6 +402,7 @@ fun ArticleReader(
     }
 }
 
+
 /**
  * One-pane guide reader: same dedicated full-screen pattern as the
  * article reader — quiet top bar, progress line, numbered steps in one
@@ -317,14 +410,17 @@ fun ArticleReader(
  */
 @Composable
 fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
-    val listState = rememberLazyListState()
-    val progress by remember(guide.id) {
+    val listState = remember(guide.id) {
+        androidx.compose.foundation.lazy.LazyListState()
+    }
+    val progress by remember(guide.id, listState) {
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
             if (total <= 1) 0f
             else (listState.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
         }
     }
+    BackHandler { onBack() }
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxWidth().height(Space.Xs / 2)
@@ -390,7 +486,10 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(Space.Md))
             }
-            item { Spacer(Modifier.height(Space.Section)) }
+            item {
+                DisclaimerLine()
+                Spacer(Modifier.height(Space.Section))
+            }
         }
     }
 }
@@ -414,12 +513,13 @@ fun phaseTagLabel(tag: String): String = when (tag) {
 }
 
 // ---------------------------------------------------------------------
-// Guide cards
+// Guide rows
 // ---------------------------------------------------------------------
 
 /**
- * One guide card. Expansion is hoisted: the caller owns [expanded] and
- * flips it in [onToggle], so lists can keep one-open behaviour.
+ * One slim guide row. Expansion is hoisted: the caller owns [expanded]
+ * and flips it in [onToggle]. Collapsed it is title + one meta line +
+ * chevron-right; expanded, the steps sit plainly under the row.
  */
 @Composable
 fun GuideCardView(
@@ -428,77 +528,78 @@ fun GuideCardView(
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
 ) {
-    PlumCard(modifier) {
-        Column(
+    Column(modifier.fillMaxWidth()) {
+        Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clickable { onToggle() }
+                .padding(vertical = Space.Sm)
                 .semantics(mergeDescendants = true) {
                     contentDescription =
                         if (expanded) "Collapse guide: ${guide.title}"
-                        else "Expand guide: ${guide.title}"
+                        else "Open guide: ${guide.title}"
                     role = Role.Button
                 },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(guide.title, style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(Space.Xxs))
-                    Text(
-                        guide.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.size(Space.Sm))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    guide.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    guide.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.size(Space.Sm))
+            if (expanded) {
                 Icon(
                     SelvaneIcons.ChevronDown,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                    modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
                 )
+            } else {
+                ChevronRight()
             }
         }
         if (expanded) {
-            Spacer(Modifier.height(Space.Md))
             guide.steps.forEachIndexed { index, step ->
-                Row(Modifier.fillMaxWidth()) {
-                    Box(
-                        Modifier
-                            .size(Space.Xl)
-                            .clip(CircleShape)
-                            .background(Brand.PlumDeep),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "${index + 1}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Brand.RoseSoft,
-                        )
-                    }
-                    Spacer(Modifier.size(Space.Sm))
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Space.Xs),
+                ) {
+                    Text(
+                        "${index + 1}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Brand.RoseGold,
+                        modifier = Modifier.padding(end = Space.Md),
+                    )
                     Text(
                         step,
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(top = Space.Xxs),
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                if (index < guide.steps.lastIndex) {
-                    Spacer(Modifier.height(Space.Sm))
-                }
             }
+            Spacer(Modifier.height(Space.Sm))
         }
     }
+    HairlineDivider()
 }
 
 // ---------------------------------------------------------------------
 // Consult groups and nodes
 // ---------------------------------------------------------------------
 
-/** One topic shelf row: title, subtitle, tone and answer count. */
+/** One topic row: title and count only. */
 @Composable
 fun ConsultGroupRow(
     group: ConsultGroup,
@@ -506,37 +607,31 @@ fun ConsultGroupRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Column(
+    Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable { onClick() }
-            .padding(vertical = Space.Md)
+            .padding(vertical = Space.Sm)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Open topic: ${group.title}"
+                contentDescription = "Open topic: ${group.title}, $nodeCount answers"
                 role = Role.Button
             },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Eyebrow("$nodeCount answers · ${group.toneLabel.lowercase()}")
-        Spacer(Modifier.height(Space.Xs))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(group.title, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(Space.Xxs))
-                Text(
-                    group.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.size(Space.Sm))
-            Icon(
-                SelvaneIcons.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SelvaneIcons.IconSize),
-            )
-        }
+        Text(
+            group.title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.size(Space.Sm))
+        Text(
+            "$nodeCount",
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(Space.Xs))
+        ChevronRight()
     }
     HairlineDivider()
 }
@@ -560,6 +655,45 @@ fun ConsultGroupList(
     }
 }
 
+/**
+ * The one question row style, shared by starters, search and follow-ups.
+ * Search passes [topic] so merged results say which shelf they came from.
+ */
+@Composable
+internal fun QuestionRow(question: String, topic: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable { onClick() }
+            .padding(vertical = Space.Sm)
+            .semantics(mergeDescendants = true) {
+                contentDescription =
+                    "Read answer: $question" + (topic?.let { ". Topic: $it" } ?: "")
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                question,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (!topic.isNullOrBlank()) {
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    topic,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    HairlineDivider()
+}
+
 /** One question row, used for starters, search results and follow-ups. */
 @Composable
 fun ConsultQuestionRow(
@@ -567,39 +701,10 @@ fun ConsultQuestionRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable { onClick() }
-            .padding(vertical = Space.Sm)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "Read answer: ${node.question}"
-                role = Role.Button
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            node.question,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.size(Space.Sm))
-        Icon(
-            SelvaneIcons.ArrowForward,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(SelvaneIcons.IconSize),
-        )
-    }
-    HairlineDivider()
+    Column(modifier) { QuestionRow(node.question, onClick = onClick) }
 }
 
-/**
- * Starter questions for a group, as a labelled block. This is the
- * 1-2-tap-from-Home surface: Home shows a group, one tap opens it,
- * starters are immediately tappable.
- */
+/** Starter questions for a group, as a plainly headed block. */
 @Composable
 fun ConsultStarters(
     group: ConsultGroup,
@@ -608,13 +713,7 @@ fun ConsultStarters(
     onOpenNode: (ConsultNode) -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Eyebrow(group.title)
-        Spacer(Modifier.height(Space.Xs))
-        Text(
-            group.subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text("Start here", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(Space.Xs))
         starters.forEach { node ->
             ConsultQuestionRow(node = node, onClick = { onOpenNode(node) })
@@ -623,9 +722,37 @@ fun ConsultStarters(
 }
 
 /**
- * Full consult node: answer, the three Selvane sections in order,
- * disclaimer, then branching follow-ups ([nextNodes]) so the reader can
- * keep walking the topic without returning to a list.
+ * The three answer sections, plain — no cards. When to see a clinician
+ * comes second, straight after the answer, and stays the loudest
+ * heading on the screen.
+ */
+@Composable
+internal fun ConsultAnswerSections(
+    whatToLog: String,
+    commonlyNormal: String,
+    seeClinician: String,
+) {
+    PlainAnswerSection("When to see a clinician", seeClinician, prominent = true)
+    Spacer(Modifier.height(Space.Lg))
+    PlainAnswerSection("What to log", whatToLog, prominent = false)
+    Spacer(Modifier.height(Space.Lg))
+    PlainAnswerSection("What's commonly normal", commonlyNormal, prominent = false)
+}
+
+@Composable
+private fun PlainAnswerSection(title: String, body: String, prominent: Boolean) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (prominent) Brand.Apricot else MaterialTheme.colorScheme.onSurface,
+    )
+    Spacer(Modifier.height(Space.Xs))
+    Text(body, style = MaterialTheme.typography.bodyLarge)
+}
+
+/**
+ * Full consult node: answer, clinician section second, the rest plain,
+ * one-line disclaimer, then at most three follow-ups.
  */
 @Composable
 fun ConsultNodeView(
@@ -635,8 +762,15 @@ fun ConsultNodeView(
     onOpenNode: (ConsultNode) -> Unit = {},
     onBack: () -> Unit,
 ) {
+    // Keyed by node: opening a follow-up starts at its top, never at
+    // the previous node's scroll position (same call site, so an
+    // unkeyed list state would carry over).
+    val listState = remember(node.id) {
+        androidx.compose.foundation.lazy.LazyListState()
+    }
     LazyColumn(
-        Modifier
+        state = listState,
+        modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Space.Page),
     ) {
@@ -647,63 +781,25 @@ fun ConsultNodeView(
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(Space.Md))
-            if (group != null) {
-                Eyebrow(group.title)
-                Spacer(Modifier.height(Space.Sm))
-            }
             Text(node.question, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(Space.Md))
             Text(node.answer, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(Space.Lg))
-            ReaderAnswerSection("What to log", node.whatToLog, Brand.Violet)
-            Spacer(Modifier.height(Space.Md))
-            ReaderAnswerSection("What's commonly normal", node.commonlyNormal, Brand.RoseGold)
-            Spacer(Modifier.height(Space.Md))
-            ReaderAnswerSection("When to see a clinician", node.seeClinician, Brand.Apricot)
+            ConsultAnswerSections(node.whatToLog, node.commonlyNormal, node.seeClinician)
             Spacer(Modifier.height(Space.Lg))
-            PlumCard {
-                Eyebrow("Please read", color = Brand.Apricot)
-                Spacer(Modifier.height(Space.Sm))
-                Text(
-                    ConsultContent.DISCLAIMER,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DisclaimerLine()
             Spacer(Modifier.height(Space.Lg))
         }
         if (nextNodes.isNotEmpty()) {
             item {
-                Eyebrow("Keep asking")
+                Text("Keep asking", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(Space.Xs))
             }
-            items(nextNodes, key = { it.id }) { next ->
+            items(nextNodes.take(3), key = { it.id }) { next ->
                 ConsultQuestionRow(node = next, onClick = { onOpenNode(next) })
             }
         }
         item { Spacer(Modifier.height(Space.Section)) }
-    }
-}
-
-@Composable
-private fun ReaderAnswerSection(
-    title: String,
-    body: String,
-    accent: androidx.compose.ui.graphics.Color,
-) {
-    PlumCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(Space.Sm)
-                    .clip(CircleShape)
-                    .background(accent),
-            )
-            Spacer(Modifier.size(Space.Sm))
-            Eyebrow(title, color = accent)
-        }
-        Spacer(Modifier.height(Space.Sm))
-        Text(body, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

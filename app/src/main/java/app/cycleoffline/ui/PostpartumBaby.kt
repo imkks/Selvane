@@ -21,10 +21,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +38,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cycleoffline.data.BabyDayLog
 import app.cycleoffline.data.BabyMath
@@ -44,6 +52,7 @@ import app.cycleoffline.data.PostpartumMath
 import app.cycleoffline.data.PostpartumMood
 import app.cycleoffline.data.PostpartumState
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /**
@@ -92,6 +101,9 @@ fun PostpartumHome(
 ) {
     val birthDate = state.birthEpochDay?.let { LocalDate.ofEpochDay(it) }
     val day = birthDate?.let { PostpartumMath.dayNumber(it, today) }
+    var noteExpanded by remember { mutableStateOf(false) }
+    var moodExpanded by remember { mutableStateOf(false) }
+    var checkinsExpanded by remember { mutableStateOf(false) }
     val todayLog = state.logFor(today) ?: PostpartumDayLog(dateEpochDay = today.toEpochDay())
 
     Column(
@@ -100,8 +112,6 @@ fun PostpartumHome(
             .padding(horizontal = Space.Page, vertical = Space.Lg),
         verticalArrangement = Arrangement.spacedBy(Space.Md),
     ) {
-        Eyebrow("Postpartum")
-
         // Hero: drawn moon fallback until the postpartum art batch lands.
         Box(
             Modifier.fillMaxWidth().clip(Radius.Panel)
@@ -134,17 +144,13 @@ fun PostpartumHome(
                     Text(
                         text = when {
                             birthDate == null ->
-                                "Add the birth date when you are ready, and Selvane will " +
-                                    "count the days with you. There is no hurry."
+                                "Add the birth date when you are ready. No hurry."
                             day == null ->
-                                "The birth date is still ahead. Selvane will begin " +
-                                    "counting when the day comes."
+                                "The birth date is still ahead."
                             PostpartumMath.isWithinArc(day) ->
-                                "Of the first ${PostpartumMath.ARC_DAYS} days. " +
-                                    "Rest is the work of these weeks."
+                                "Of the first ${PostpartumMath.ARC_DAYS} days. Rest is the work."
                             else ->
-                                "Beyond the first ${PostpartumMath.ARC_DAYS} days, and still " +
-                                    "recovering in your own time. This record stays yours."
+                                "Beyond the first ${PostpartumMath.ARC_DAYS} days, still recovering."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -164,22 +170,33 @@ fun PostpartumHome(
         if (birthDate == null || day == null) {
             EmptyState(
                 title = "Begin when you are ready",
-                body = "The birth date starts the day count and the daily notes. " +
-                    "Nothing else in Selvane changes, and nothing is deleted.",
+                body = "The birth date starts the day count. Nothing is deleted.",
                 actionLabel = "Choose the birth date",
                 onAction = onChooseBirthDate,
             )
         } else {
             // Daily note for this day of the arc (clamped past day 41).
+            // Three lines until tapped open — a note carrying a safety
+            // clause is shown in full, never ellipsised mid-sentence.
             val note = DailyContent.postpartumDay(day.coerceIn(1, PostpartumMath.ARC_DAYS))
+            val noteHasSafetyClause = listOf(
+                "seek care", "seek help", "urgent", "promptly",
+                "heavy bleeding", "fever", "severe pain",
+                "clinician sooner", "contact your clinician",
+                "call your clinician", "emergency",
+            ).any { it in (note.body + " " + note.tip).lowercase() }
             Column(
                 Modifier.fillMaxWidth().clip(Radius.Card)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
-                    .padding(Space.Card),
+                    .clickable { noteExpanded = !noteExpanded }
+                    .padding(Space.Card)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = note.title +
+                            if (noteExpanded) ". Read less" else ". Read more"
+                        role = Role.Button
+                    },
             ) {
-                Eyebrow("Today's note")
-                Spacer(Modifier.height(Space.Sm))
                 Text(
                     note.title,
                     style = MaterialTheme.typography.titleLarge,
@@ -190,7 +207,14 @@ fun PostpartumHome(
                     note.body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (noteExpanded || noteHasSafetyClause) {
+                        Int.MAX_VALUE
+                    } else {
+                        3
+                    },
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (noteExpanded || noteHasSafetyClause) {
                 Spacer(Modifier.height(Space.Sm))
                 Row(
                     verticalAlignment = Alignment.Top,
@@ -207,6 +231,13 @@ fun PostpartumHome(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                }
+                Spacer(Modifier.height(Space.Sm))
+                Text(
+                    if (noteExpanded) "Read less" else "Read more",
+                    color = Brand.RoseSoft,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
 
             SectionTitle("How today feels")
@@ -239,12 +270,18 @@ fun PostpartumHome(
                         }
                     }
                 }
-                Spacer(Modifier.height(Space.Xs))
                 Text(
-                    "Mood",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "If bleeding is heavy, or you feel unwell, " +
+                        "contact your clinician promptly.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Brand.Apricot,
                 )
+                ExpandRow(
+                    label = "Mood" + (todayLog.mood?.let { " · ${it.label}" } ?: ""),
+                    expanded = moodExpanded,
+                    onToggle = { moodExpanded = !moodExpanded },
+                )
+                if (moodExpanded) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.Xs),
                     verticalArrangement = Arrangement.spacedBy(Space.Xs),
@@ -262,13 +299,19 @@ fun PostpartumHome(
                         }
                     }
                 }
+                }
                 Text(
-                    "Tap again to clear. A partial day is still a record, " +
-                        "and this is a diary, not an assessment.",
+                    "Diary, not an assessment.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Column(
+                Modifier.fillMaxWidth().clip(Radius.Card)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
+                    .padding(vertical = Space.Xs),
+            ) {
             StepperRow(
                 label = "Sleep, in stretches",
                 valueText = todayLog.sleepHours?.let { "${formatDecimal(it.toDouble())} hours" }
@@ -310,6 +353,7 @@ fun PostpartumHome(
                 minusEnabled = (todayLog.feedingCount ?: 0) > 0,
                 plusEnabled = (todayLog.feedingCount ?: 0) < 40,
             )
+            }
 
             SectionTitle("Check-ins to plan")
             Column(
@@ -319,7 +363,12 @@ fun PostpartumHome(
                     .padding(Space.Card),
                 verticalArrangement = Arrangement.spacedBy(Space.Md),
             ) {
-                PostpartumMath.checkups(birthDate).forEach { checkup ->
+                val checkups = PostpartumMath.checkups(birthDate)
+                val nextCheckup = checkups.firstOrNull { !it.date.isBefore(today) }
+                    ?: checkups.lastOrNull()
+                val shown = if (checkinsExpanded) checkups
+                    else listOfNotNull(nextCheckup)
+                shown.forEach { checkup ->
                     val past = checkup.date.isBefore(today)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(Space.Sm),
@@ -339,6 +388,8 @@ fun PostpartumHome(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 checkup.date.format(shortFmt) +
@@ -346,18 +397,27 @@ fun PostpartumHome(
                                 style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(Modifier.height(Space.Xxs))
-                            Text(
-                                checkup.body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (checkinsExpanded || checkup == nextCheckup) {
+                                Spacer(Modifier.height(Space.Xxs))
+                                Text(
+                                    checkup.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
+                if (checkups.size > 1) {
+                    ExpandRow(
+                        label = "All check-ins",
+                        expanded = checkinsExpanded,
+                        onToggle = { checkinsExpanded = !checkinsExpanded },
+                    )
+                }
                 Text(
-                    "These are gentle suggestions to discuss with your own clinician, " +
-                        "who knows your situation. Selvane does not assess recovery.",
+                    "Suggestions for your clinician, who knows your situation. " +
+                        "If anything feels wrong, contact your clinician sooner.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -366,18 +426,15 @@ fun PostpartumHome(
             RouteRow(
                 icon = SelvaneIcons.HeartOutline,
                 title = "Open baby mode",
-                body = "Feeding, sleep, growth and milestones, beside your recovery record.",
                 onClick = onOpenBaby,
             )
             RouteRow(
                 icon = SelvaneIcons.Calendar,
                 title = "Change the birth date",
-                body = "The day count and check-in dates follow the new date. Logs stay.",
                 onClick = onChooseBirthDate,
             )
         }
 
-        PrivacyNote()
         Spacer(Modifier.height(Space.Sm))
     }
 }
@@ -415,6 +472,8 @@ fun BabyHome(
     val ageLabel = birthDate?.let { BabyMath.ageLabel(it, today) }
     val todayLog = state.logFor(today) ?: BabyDayLog(dateEpochDay = today.toEpochDay())
     val displayName = state.name.trim().takeIf { it.isNotEmpty() } ?: "Your baby"
+    var growthExpanded by remember { mutableStateOf(false) }
+    var milestonesExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -422,8 +481,6 @@ fun BabyHome(
             .padding(horizontal = Space.Page, vertical = Space.Lg),
         verticalArrangement = Arrangement.spacedBy(Space.Md),
     ) {
-        Eyebrow("Baby")
-
         // Hero: drawn moon fallback until the baby art batch lands.
         Box(
             Modifier.fillMaxWidth().clip(Radius.Panel)
@@ -451,9 +508,7 @@ fun BabyHome(
                     )
                     Spacer(Modifier.height(Space.Xs))
                     Text(
-                        text = ageLabel
-                            ?: "Add a name and birth date when you are ready, " +
-                            "and Selvane will keep the days with you.",
+                        text = ageLabel ?: "Add a name and birth date when you are ready.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -469,17 +524,13 @@ fun BabyHome(
             }
         }
 
-        if (birthDate == null && state.name.isBlank()) {
-            EmptyState(
-                title = "Begin when you are ready",
-                body = "A name and birth date start the age count. Feeding, sleep " +
-                    "and growth can be logged either way, and nothing is deleted.",
-                actionLabel = "Add name and birth date",
-                onAction = onEditBabyProfile,
-            )
-        }
-
         SectionTitle("Today so far")
+        Column(
+            Modifier.fillMaxWidth().clip(Radius.Card)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
+                .padding(vertical = Space.Xs),
+        ) {
         StepperRow(
             label = "Feedings",
             valueText = todayLog.feedingCount?.toString() ?: "Not logged",
@@ -545,11 +596,7 @@ fun BabyHome(
             minusEnabled = (todayLog.dirtyDiapers ?: 0) > 0,
             plusEnabled = (todayLog.dirtyDiapers ?: 0) < 30,
         )
-        Text(
-            "Counts you tap, not timers you must run. A partial day is still a record.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        }
 
         SectionTitle("Growth")
         Column(
@@ -559,16 +606,16 @@ fun BabyHome(
                 .padding(Space.Card),
             verticalArrangement = Arrangement.spacedBy(Space.Sm),
         ) {
-            val recent = state.growth.sortedByDescending { it.dateEpochDay }.take(5)
+            val recent = state.growth.sortedByDescending { it.dateEpochDay }
             if (recent.isEmpty()) {
                 Text(
-                    "No measurements yet. When your clinician weighs and measures, " +
-                        "you can keep the numbers here.",
+                    "No measurements yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                recent.forEach { entry ->
+                val shown = if (growthExpanded) recent else recent.take(1)
+                shown.forEach { entry ->
                     val date = LocalDate.ofEpochDay(entry.dateEpochDay)
                     val parts = listOfNotNull(
                         entry.weightKg?.let { "${formatDecimal(it)} kg" },
@@ -592,12 +639,31 @@ fun BabyHome(
                             style = MaterialTheme.typography.bodyLarge.tabular(),
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
+                if (recent.size > 1) {
+                    ExpandRow(
+                        label = "History (${recent.size})",
+                        expanded = growthExpanded,
+                        onToggle = { growthExpanded = !growthExpanded },
+                    )
+                }
             }
-            Spacer(Modifier.height(Space.Xs))
-            RosePillButton(text = "Add a measurement", onClick = onAddGrowth)
+            TextButton(
+                onClick = onAddGrowth,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    "Add measurement",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         SectionTitle("Milestones to notice")
@@ -608,7 +674,35 @@ fun BabyHome(
                 .padding(Space.Card),
             verticalArrangement = Arrangement.spacedBy(Space.Xs),
         ) {
-            MilestoneCatalog.all.forEach { milestone ->
+            if (birthDate == null && !milestonesExpanded) {
+                Text(
+                    "Add the birth date to see milestones for this age — " +
+                        "these are the earliest to notice.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val shownMilestones = if (milestonesExpanded) {
+                MilestoneCatalog.all
+            } else {
+                // Next three for her age: unmarked milestones whose window
+                // opens around now (not the newborn list at nine months).
+                val ageMonths = birthDate?.let {
+                    ChronoUnit.MONTHS.between(it, today).toInt().coerceAtLeast(0)
+                }
+                val unmarked = MilestoneCatalog.all
+                    .filter { !state.isMilestoneMarked(it.id) }
+                    .sortedBy { milestoneStartMonth(it.id) }
+                if (ageMonths == null) {
+                    unmarked.take(3)
+                } else {
+                    val aroundNow = unmarked.filter {
+                        milestoneStartMonth(it.id) >= ageMonths - 3
+                    }
+                    (aroundNow + unmarked).distinctBy { it.id }.take(3)
+                }
+            }
+            shownMilestones.forEach { milestone ->
                 val marked = state.isMilestoneMarked(milestone.id)
                 val markDate = state.milestones
                     .firstOrNull { it.milestoneId == milestone.id }
@@ -662,6 +756,8 @@ fun BabyHome(
                         Text(
                             milestone.label,
                             style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = if (marked) FontWeight.Medium else FontWeight.Normal,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -675,18 +771,24 @@ fun BabyHome(
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            milestone.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (milestonesExpanded) {
+                            Text(
+                                milestone.note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(Space.Xs))
+            ExpandRow(
+                label = "All milestones",
+                expanded = milestonesExpanded,
+                onToggle = { milestonesExpanded = !milestonesExpanded },
+            )
             Text(
-                "Every baby keeps their own pace, and these windows are wide on purpose. " +
-                    "Your clinician knows your baby, so ask them about anything you wonder about.",
+                "Every baby keeps their own pace. " +
+                    "Ask your clinician about anything you wonder about.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -695,17 +797,14 @@ fun BabyHome(
         RouteRow(
             icon = SelvaneIcons.Moon,
             title = "Open postpartum",
-            body = "Your recovery record, day by day. It stays exactly as you left it.",
             onClick = onOpenPostpartum,
         )
         RouteRow(
             icon = SelvaneIcons.Person,
             title = "Name and birth date",
-            body = "Change either whenever you like. Logs and milestones stay.",
             onClick = onEditBabyProfile,
         )
 
-        PrivacyNote()
         Spacer(Modifier.height(Space.Sm))
     }
 }
@@ -713,6 +812,44 @@ fun BabyHome(
 // ---------------------------------------------------------------------------
 // Shared small pieces (this file only; Components.kt stays untouched)
 // ---------------------------------------------------------------------------
+
+/** Quiet one-line expander: label + See all / Show less, 48dp target. */
+@Composable
+private fun ExpandRow(label: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(Radius.Control)
+            .clickable(onClick = onToggle)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label + if (expanded) ". Hide" else ". Show"
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            if (expanded) "Hide" else "Show",
+            color = Brand.RoseSoft,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            SelvaneIcons.ChevronDown,
+            contentDescription = null,
+            tint = Brand.IconDim,
+            modifier = Modifier.size(SelvaneIcons.IconSize)
+                .rotate(if (expanded) 180f else 0f),
+        )
+    }
+}
 
 @Composable
 private fun SectionTitle(text: String) {
@@ -724,24 +861,21 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** Card row that routes onward. Click handler last, 48dp minimum target. */
+/** Quiet row that routes onward — no card chrome. 48dp minimum target. */
 @Composable
 private fun RouteRow(
     icon: ImageVector,
     title: String,
-    body: String,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(Radius.Card)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
+            .clip(Radius.Control)
             .clickable(onClick = onClick)
-            .padding(Space.Card)
+            .padding(horizontal = Space.Xs, vertical = Space.Sm)
             .semantics(mergeDescendants = true) {
-                contentDescription = "$title. $body"
+                contentDescription = title
                 role = Role.Button
             },
         horizontalArrangement = Arrangement.spacedBy(Space.Sm),
@@ -751,23 +885,33 @@ private fun RouteRow(
             icon, contentDescription = null,
             tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
         )
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Icon(
             SelvaneIcons.ArrowForward, contentDescription = null,
             tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
         )
     }
+}
+
+/** Month each milestone window roughly opens (mirrors the catalog ranges). */
+private fun milestoneStartMonth(id: String): Int = when (id) {
+    "first_smile" -> 0
+    "head_steady", "cooing" -> 2
+    "rolls_over", "reaches_grasps" -> 3
+    "sits_supported" -> 4
+    "sits_alone" -> 5
+    "first_foods", "crawls_moves" -> 6
+    "first_word_sounds" -> 7
+    "pulls_to_stand" -> 8
+    "first_steps" -> 11
+    else -> 0
 }
 
 /** Step a count, treating "not logged" as 0; stepping back to 0 clears to not-logged. */

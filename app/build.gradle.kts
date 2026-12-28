@@ -12,8 +12,8 @@ android {
         applicationId = "app.cycleoffline"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.6.1"
+        versionCode = 17
+        versionName = "0.7.1"
         val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as? String)
             ?.trim()?.trimEnd('/') ?: ""
         buildConfigField("String", "CDN_BASE_URL", "\"$cdnBaseUrl\"")

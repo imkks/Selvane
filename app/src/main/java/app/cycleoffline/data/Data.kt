@@ -24,8 +24,13 @@ import app.cycleoffline.health.PeriodEditError
 import app.cycleoffline.health.PeriodHistoryMath
 import app.cycleoffline.health.PeriodSpan
 import app.cycleoffline.reminders.AlarmReceiver
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -214,6 +219,26 @@ val KickSessionEntity.durationMillis: Long?
     suspend fun deleteLogByDate(day: Long)
     @Query("DELETE FROM period_cycles WHERE isDemo = 1") suspend fun clearDemoCycles()
     @Query("DELETE FROM period_logs WHERE isDemo = 1") suspend fun clearDemoLogs()
+    // Scoped variants: explore writes touch demo rows only, real writes
+    // real rows only (Round 3 data isolation). isDemo is the write scope.
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay = :day AND isDemo = :isDemo LIMIT 1")
+    suspend fun cycleByStartScoped(day: Long, isDemo: Boolean): PeriodCycleEntity?
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay < :day AND isDemo = :isDemo ORDER BY startEpochDay DESC LIMIT 1")
+    suspend fun cycleBeforeScoped(day: Long, isDemo: Boolean): PeriodCycleEntity?
+    @Query("SELECT * FROM period_cycles WHERE startEpochDay > :day AND isDemo = :isDemo ORDER BY startEpochDay ASC LIMIT 1")
+    suspend fun cycleAfterScoped(day: Long, isDemo: Boolean): PeriodCycleEntity?
+    @Query("DELETE FROM period_cycles WHERE startEpochDay = :day AND isDemo = :isDemo")
+    suspend fun deleteCycleByStartScoped(day: Long, isDemo: Boolean)
+    @Query("SELECT * FROM period_cycles WHERE isDemo = :isDemo")
+    suspend fun cyclesOnceScoped(isDemo: Boolean): List<PeriodCycleEntity>
+    @Query("SELECT * FROM period_logs WHERE dateEpochDay = :day LIMIT 1")
+    suspend fun logByDateAny(day: Long): PeriodLogEntity?
+    @Query("SELECT * FROM period_logs WHERE dateEpochDay BETWEEN :fromDay AND :toDay AND isDemo = :isDemo")
+    suspend fun logsBetweenScoped(fromDay: Long, toDay: Long, isDemo: Boolean): List<PeriodLogEntity>
+    @Query("DELETE FROM period_logs WHERE dateEpochDay BETWEEN :fromDay AND :toDay AND isDemo = :isDemo")
+    suspend fun deleteLogsBetweenScoped(fromDay: Long, toDay: Long, isDemo: Boolean)
+    @Query("DELETE FROM period_logs WHERE dateEpochDay = :day AND isDemo = :isDemo")
+    suspend fun deleteLogByDateScoped(day: Long, isDemo: Boolean)
 }
 
 @Dao interface SymptomDao {
@@ -228,6 +253,12 @@ val KickSessionEntity.durationMillis: Long?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(l: List<SymptomLogEntity>)
     @Query("DELETE FROM symptom_logs") suspend fun clear()
     @Query("DELETE FROM symptom_logs WHERE isDemo = 1") suspend fun clearDemo()
+    @Query("SELECT * FROM symptom_logs WHERE dateEpochDay = :day LIMIT 1")
+    suspend fun byDateAny(day: Long): SymptomLogEntity?
+    @Query("SELECT * FROM symptom_logs WHERE dateEpochDay BETWEEN :fromDay AND :toDay AND isDemo = :isDemo")
+    suspend fun betweenScoped(fromDay: Long, toDay: Long, isDemo: Boolean): List<SymptomLogEntity>
+    @Query("DELETE FROM symptom_logs WHERE dateEpochDay = :day AND isDemo = :isDemo")
+    suspend fun deleteByDateScoped(day: Long, isDemo: Boolean)
 }
 
 @Dao interface WeightDao {
@@ -241,6 +272,10 @@ val KickSessionEntity.durationMillis: Long?
     @Query("DELETE FROM weight_logs") suspend fun clear()
     @Query("DELETE FROM weight_logs WHERE isDemo = 1") suspend fun clearDemo()
     @Query("DELETE FROM weight_logs WHERE dateEpochDay = :day") suspend fun deleteByDate(day: Long)
+    @Query("SELECT * FROM weight_logs WHERE dateEpochDay = :day LIMIT 1")
+    suspend fun byDateAny(day: Long): WeightLogEntity?
+    @Query("DELETE FROM weight_logs WHERE dateEpochDay = :day AND isDemo = :isDemo")
+    suspend fun deleteByDateScoped(day: Long, isDemo: Boolean)
 }
 
 @Dao interface KickDao {
@@ -286,6 +321,8 @@ val KickSessionEntity.durationMillis: Long?
     fun allIncludingDemo(): Flow<List<MomTodoEntity>>
     @Insert suspend fun insert(t: MomTodoEntity)
     @Query("UPDATE mom_todos SET done = :done WHERE id = :id") suspend fun setDone(id: Long, done: Boolean)
+    @Query("SELECT * FROM mom_todos WHERE id = :id LIMIT 1") suspend fun byId(id: Long): MomTodoEntity?
+    @Query("SELECT COUNT(*) FROM mom_todos WHERE isDemo = :isDemo") suspend fun countScoped(isDemo: Boolean): Int
     @Query("SELECT COUNT(*) FROM mom_todos WHERE isDemo = 0") suspend fun count(): Int
     @Query("SELECT * FROM mom_todos WHERE isDemo = 0") suspend fun allOnce(): List<MomTodoEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(l: List<MomTodoEntity>)
@@ -314,6 +351,10 @@ val KickSessionEntity.durationMillis: Long?
     @Query("UPDATE habit_tasks SET name = :name WHERE id = :id") suspend fun renameTask(id: Long, name: String)
     @Query("DELETE FROM task_history WHERE taskId = :taskId") suspend fun clearHistoryForTask(taskId: Long)
     @Query("DELETE FROM habit_tasks WHERE id = :id") suspend fun deleteTask(id: Long)
+    @Query("SELECT * FROM habit_tasks WHERE id = :id LIMIT 1") suspend fun taskById(id: Long): HabitTaskEntity?
+    @Query("SELECT COUNT(*) FROM habit_tasks WHERE isDemo = :isDemo") suspend fun countScoped(isDemo: Boolean): Int
+    @Query("DELETE FROM task_history WHERE taskId = :taskId AND dateEpochDay = :day AND isDemo = :isDemo")
+    suspend fun clearHistoryScoped(taskId: Long, day: Long, isDemo: Boolean)
     @Query("DELETE FROM habit_tasks WHERE isDemo = 1") suspend fun clearDemoTasks()
     @Query("DELETE FROM task_history WHERE isDemo = 1") suspend fun clearDemoHistory()
 }
@@ -326,9 +367,21 @@ val KickSessionEntity.durationMillis: Long?
     @Query("SELECT * FROM baby_name_favorites WHERE isDemo = 0 ORDER BY name") fun babyNames(): Flow<List<BabyNameFavoriteEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun addBabyName(b: BabyNameFavoriteEntity)
     @Query("DELETE FROM baby_name_favorites WHERE name = :name") suspend fun removeBabyName(name: String)
+    @Query("DELETE FROM baby_name_favorites WHERE name = :name AND isDemo = :isDemo")
+    suspend fun removeBabyNameScoped(name: String, isDemo: Boolean)
+    @Query("SELECT * FROM baby_name_favorites WHERE name = :name LIMIT 1")
+    suspend fun babyNameAny(name: String): BabyNameFavoriteEntity?
     @Query("SELECT * FROM stories_saved WHERE isDemo = 0") fun stories(): Flow<List<StorySavedEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveStory(s: StorySavedEntity)
     @Query("DELETE FROM stories_saved WHERE storyId = :storyId") suspend fun removeStory(storyId: String)
+    @Query("DELETE FROM stories_saved WHERE storyId = :storyId AND isDemo = :isDemo")
+    suspend fun removeStoryScoped(storyId: String, isDemo: Boolean)
+    @Query("SELECT * FROM stories_saved WHERE storyId = :storyId LIMIT 1")
+    suspend fun storyAny(storyId: String): StorySavedEntity?
+    @Query("SELECT * FROM affirmation_state WHERE affirmationId = :id LIMIT 1")
+    suspend fun affirmationAny(id: String): AffirmationStateEntity?
+    @Query("SELECT * FROM article_state WHERE articleId = :id LIMIT 1")
+    suspend fun articleAny(id: String): ArticleStateEntity?
     @Query("SELECT * FROM affirmation_state WHERE isDemo = 0") suspend fun affirmationsOnce(): List<AffirmationStateEntity>
     @Query("SELECT * FROM article_state WHERE isDemo = 0") suspend fun articlesOnce(): List<ArticleStateEntity>
     @Query("SELECT * FROM baby_name_favorites WHERE isDemo = 0") suspend fun babyNamesOnce(): List<BabyNameFavoriteEntity>
@@ -440,6 +493,10 @@ data class PeriodStartUndo(
     val replacedCycle: PeriodCycleEntity?,
     val previousCycleBefore: PeriodCycleEntity?,
     val previousLogs: List<PeriodLogEntity>,
+    /** Symptom rows in the span before flow write-through touched them. */
+    val previousSymptoms: List<SymptomLogEntity> = emptyList(),
+    /** Write scope the period was logged in (explore = demo rows). */
+    val isDemo: Boolean = false,
 )
 
 /** Result of a period backfill/edit/delete; [error] null means written. */
@@ -478,8 +535,126 @@ object ExploreModePrefs {
 class Repository(
     private val db: AppDatabase,
     context: Context? = null,
+    /** Test seam; production reads the persisted explore flag per write. */
+    private val exploreModeProvider: (() -> Boolean)? = null,
 ) {
     private val appContext: Context? = context?.applicationContext
+
+    /**
+     * Write scope for every user write below (Round 3): while exploring,
+     * writes land on flagged demo rows (isDemo = true) or are blocked when
+     * they would replace a real row sharing the primary key — they never
+     * become real data, so patterns/backup (real-only) cannot see them.
+     * Read fresh per write so exiting explore takes effect immediately.
+     */
+    private fun writeIsDemo(): Boolean =
+        exploreModeProvider?.invoke()
+            ?: appContext?.let { ExploreModePrefs.isExplore(it) }
+            ?: false
+
+    /**
+     * Repository-owned write scope: outlives any sheet/composition, so a
+     * flush-on-dismiss save cannot be cancelled by the dismiss itself
+     * (Evening note race). Single-threaded so queued saves keep order.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val writeScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO.limitedParallelism(1)
+    )
+
+    /** Queue a write that must survive the caller leaving composition. */
+    fun launchWrite(block: suspend Repository.() -> Unit): Job =
+        writeScope.launch { block() }
+
+    // ---- Flow single store (Round 3) ----
+    // PeriodLogEntity.flow ("spotting|light|medium|heavy", Home) and the
+    // Log/Evening symptom labels ("Spotting", "Light flow", ...) are one
+    // record: every write below mirrors into the other store in the same
+    // transaction, and clearing one clears both. A flow level wins over a
+    // coexisting Spotting label (Log allows both; PeriodLog holds one).
+
+    private fun flowLabel(flow: String?): String? = when (flow?.lowercase()) {
+        "spotting" -> "Spotting"
+        "light" -> "Light flow"
+        "medium" -> "Medium flow"
+        "heavy" -> "Heavy flow"
+        else -> null
+    }
+
+    private fun flowValue(symptoms: Set<String>): String? = when {
+        "Heavy flow" in symptoms -> "heavy"
+        "Medium flow" in symptoms -> "medium"
+        "Light flow" in symptoms -> "light"
+        "Spotting" in symptoms -> "spotting"
+        else -> null
+    }
+
+    private fun parseCsv(csv: String?): Set<String> =
+        csv?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.toSet()
+            ?: emptySet()
+
+    /**
+     * Mirror [flow] into the day's symptom row, preserving every other
+     * symptom/note/water/sleep. Null flow removes the level and Spotting.
+     * A level keeps a coexisting Spotting; "spotting" drops the levels.
+     * Blocked (no-op) when exploring over a real row sharing the date.
+     * Caller must hold a transaction for atomicity with the PeriodLog.
+     */
+    private suspend fun syncFlowToSymptoms(date: LocalDate, flow: String?, isDemo: Boolean) {
+        val dao = db.symptomDao()
+        val prior = dao.byDateAny(date.toEpochDay())
+        if (prior != null && prior.isDemo != isDemo && isDemo) return
+        val levels = setOf("Light flow", "Medium flow", "Heavy flow")
+        val kept = parseCsv(prior?.symptomsCsv) - levels -
+            if (flow == null || flow == "spotting") setOf("Spotting") else emptySet()
+        val next = kept + listOfNotNull(flowLabel(flow))
+        if (prior == null && next.isEmpty()) return
+        if (prior != null && next.isEmpty() && prior.note.isNullOrBlank() &&
+            prior.waterGlasses == 0 && prior.sleepHours == null
+        ) {
+            dao.deleteByDateScoped(date.toEpochDay(), prior.isDemo)
+            return
+        }
+        dao.upsert(
+            SymptomLogEntity(
+                dateEpochDay = date.toEpochDay(),
+                symptomsCsv = next.joinToString(","),
+                note = prior?.note,
+                waterGlasses = prior?.waterGlasses ?: 0,
+                sleepHours = prior?.sleepHours,
+                isDemo = isDemo,
+            )
+        )
+    }
+
+    /**
+     * Mirror the symptom set's flow into PeriodLog, preserving its note.
+     * No flow label clears PeriodLog flow (row deleted if it held nothing
+     * else). Blocked when exploring over a real row sharing the date.
+     */
+    private suspend fun syncFlowToPeriodLog(date: LocalDate, symptoms: Set<String>, isDemo: Boolean) {
+        val dao = db.periodDao()
+        val prior = dao.logByDateAny(date.toEpochDay())
+        if (prior != null && prior.isDemo != isDemo && isDemo) return
+        val flow = flowValue(symptoms)
+        if (flow == null) {
+            if (prior == null) return
+            if (prior.note.isNullOrBlank()) {
+                dao.deleteLogByDateScoped(date.toEpochDay(), prior.isDemo)
+            } else {
+                dao.insertLog(prior.copy(flow = null, isDemo = isDemo))
+            }
+        } else {
+            dao.insertLog(
+                PeriodLogEntity(
+                    dateEpochDay = date.toEpochDay(),
+                    flow = flow,
+                    note = prior?.note,
+                    isDemo = isDemo,
+                )
+            )
+        }
+    }
 
     // Real-profile flows: demo/explore rows are excluded at the DAO, so
     // predictions, patterns and counts can never see seed data.
@@ -519,63 +694,115 @@ class Repository(
         date: LocalDate,
         periodDays: Int,
         flow: String? = null,
+        today: LocalDate = LocalDate.now(),
     ): PeriodStartUndo {
         val days = periodDays.coerceIn(1, 15)
+        val isDemo = writeIsDemo()
+        val emptyUndo = PeriodStartUndo(date, days, null, null, emptyList(), isDemo = isDemo)
+        // Future starts are predictions, not logs — never write one.
+        if (date.isAfter(today)) return emptyUndo
         val dao = db.periodDao()
-        val existingCycle = dao.cycleByStart(date.toEpochDay())
-        val previousCycle = dao.cycleBefore(date.toEpochDay())
-        val nextCycle = dao.cycleAfter(date.toEpochDay())
-        val previousLogs = dao.logsBetween(date.toEpochDay(), date.plusDays(days - 1L).toEpochDay())
-        val undo = PeriodStartUndo(
-            date = date,
-            periodDays = days,
-            replacedCycle = existingCycle,
-            previousCycleBefore = previousCycle,
-            previousLogs = previousLogs,
-        )
-        val cycleLength = nextCycle?.let {
-            (it.startEpochDay - date.toEpochDay()).toInt().takeIf { len -> len in 1..120 }
-        }
-        dao.insertCycle(
-            PeriodCycleEntity(
-                id = existingCycle?.id ?: 0,
-                startEpochDay = date.toEpochDay(),
-                periodDays = days,
-                cycleLengthDays = cycleLength ?: existingCycle?.cycleLengthDays,
+        return db.withTransaction {
+            val existingCycle = dao.cycleByStartScoped(date.toEpochDay(), isDemo)
+            val previousCycle = dao.cycleBeforeScoped(date.toEpochDay(), isDemo)
+            val nextCycle = dao.cycleAfterScoped(date.toEpochDay(), isDemo)
+            val endDay = date.plusDays(days - 1L)
+            val previousLogs = dao.logsBetweenScoped(
+                date.toEpochDay(), endDay.toEpochDay(), isDemo,
             )
-        )
-        // The cycle before this one now has a known length.
-        if (previousCycle != null) {
-            val len = (date.toEpochDay() - previousCycle.startEpochDay).toInt()
-            if (len in 1..120 && previousCycle.cycleLengthDays != len) {
-                dao.insertCycle(previousCycle.copy(cycleLengthDays = len))
+            val previousSymptoms = db.symptomDao().betweenScoped(
+                date.toEpochDay(), endDay.toEpochDay(), isDemo,
+            )
+            val undo = PeriodStartUndo(
+                date = date,
+                periodDays = days,
+                replacedCycle = existingCycle,
+                previousCycleBefore = previousCycle,
+                previousLogs = previousLogs,
+                previousSymptoms = previousSymptoms,
+                isDemo = isDemo,
+            )
+            val cycleLength = nextCycle?.let {
+                (it.startEpochDay - date.toEpochDay()).toInt().takeIf { len -> len in 1..120 }
             }
-        }
-        for (i in 0 until days) {
-            val day = date.plusDays(i.toLong())
-            val prior = previousLogs.firstOrNull { it.dateEpochDay == day.toEpochDay() }
-            dao.insertLog(
-                PeriodLogEntity(
-                    dateEpochDay = day.toEpochDay(),
-                    flow = flow ?: prior?.flow ?: "medium",
-                    note = prior?.note,
+            dao.insertCycle(
+                PeriodCycleEntity(
+                    id = existingCycle?.id ?: 0,
+                    startEpochDay = date.toEpochDay(),
+                    periodDays = days,
+                    cycleLengthDays = cycleLength ?: existingCycle?.cycleLengthDays,
+                    isDemo = isDemo,
                 )
             )
+            // The cycle before this one now has a known length.
+            if (previousCycle != null) {
+                val len = (date.toEpochDay() - previousCycle.startEpochDay).toInt()
+                if (len in 1..120 && previousCycle.cycleLengthDays != len) {
+                    dao.insertCycle(previousCycle.copy(cycleLengthDays = len))
+                }
+            }
+            for (i in 0 until days) {
+                val day = date.plusDays(i.toLong())
+                val prior = previousLogs.firstOrNull { it.dateEpochDay == day.toEpochDay() }
+                // An opposite-scope row sharing the date is never replaced
+                // while exploring (its primary key would destroy real data).
+                val clash = dao.logByDateAny(day.toEpochDay())
+                if (isDemo && clash != null && !clash.isDemo) continue
+                val priorSymptomFlow = previousSymptoms
+                    .firstOrNull { it.dateEpochDay == day.toEpochDay() }
+                    ?.let { flowValue(parseCsv(it.symptomsCsv)) }
+                val dayFlow = flow ?: prior?.flow ?: priorSymptomFlow ?: "medium"
+                dao.insertLog(
+                    PeriodLogEntity(
+                        dateEpochDay = day.toEpochDay(),
+                        flow = dayFlow,
+                        note = prior?.note,
+                        isDemo = isDemo,
+                    )
+                )
+                // Single store: mirror into Log/Evening symptoms for days
+                // that have arrived; future span days hydrate from
+                // PeriodLog when their day comes, never pre-logged.
+                if (!day.isAfter(today)) syncFlowToSymptoms(day, dayFlow, isDemo)
+            }
+            undo
         }
-        return undo
     }
 
-    /** Undo a [logPeriodStart], restoring the exact prior cycle/logs. */
+    /** Undo a [logPeriodStart], restoring the exact prior cycle/logs/symptoms. */
     suspend fun undoPeriodStart(undo: PeriodStartUndo) {
         val dao = db.periodDao()
-        dao.deleteCycleByStart(undo.date.toEpochDay())
-        dao.deleteLogsBetween(
-            undo.date.toEpochDay(),
-            undo.date.plusDays(undo.periodDays - 1L).toEpochDay(),
-        )
-        undo.replacedCycle?.let { dao.insertCycle(it) }
-        undo.previousCycleBefore?.let { dao.insertCycle(it) }
-        if (undo.previousLogs.isNotEmpty()) dao.insertLogs(undo.previousLogs)
+        val endDay = undo.date.plusDays(undo.periodDays - 1L).toEpochDay()
+        db.withTransaction {
+            dao.deleteCycleByStartScoped(undo.date.toEpochDay(), undo.isDemo)
+            dao.deleteLogsBetweenScoped(undo.date.toEpochDay(), endDay, undo.isDemo)
+            undo.replacedCycle?.let { dao.insertCycle(it) }
+            undo.previousCycleBefore?.let { dao.insertCycle(it) }
+            if (undo.previousLogs.isNotEmpty()) dao.insertLogs(undo.previousLogs)
+            // Restore symptom rows the flow write-through touched: rows
+            // that existed come back verbatim; rows it created are removed
+            // only if they still hold nothing but the mirrored flow.
+            val priorByDay = undo.previousSymptoms.associateBy { it.dateEpochDay }
+            for (i in 0 until undo.periodDays) {
+                val day = undo.date.plusDays(i.toLong()).toEpochDay()
+                val prior = priorByDay[day]
+                if (prior != null) {
+                    db.symptomDao().upsert(prior)
+                } else {
+                    val current = db.symptomDao().byDateAny(day)
+                    val flowOnly = current != null && current.isDemo == undo.isDemo &&
+                        parseCsv(current.symptomsCsv).all {
+                            it in setOf("Spotting", "Light flow", "Medium flow", "Heavy flow")
+                        } && current.note.isNullOrBlank() &&
+                        current.waterGlasses == 0 && current.sleepHours == null
+                    if (flowOnly) db.symptomDao().deleteByDateScoped(day, undo.isDemo)
+                    else if (current != null && current.isDemo == undo.isDemo) {
+                        // She logged more since; only un-mirror the flow.
+                        syncFlowToSymptoms(LocalDate.ofEpochDay(day), null, undo.isDemo)
+                    }
+                }
+            }
+        }
     }
 
     // ---- Period history backfill / edit / delete (Wave A) ----
@@ -587,10 +814,10 @@ class Repository(
         return PeriodSpan(start, start.plusDays(periodDays.coerceAtLeast(1) - 1L))
     }
 
-    /** Refresh every real cycle's stored length from its successor. */
-    private suspend fun recomputeCycleLengths() {
+    /** Refresh every in-scope cycle's stored length from its successor. */
+    private suspend fun recomputeCycleLengths(isDemo: Boolean = writeIsDemo()) {
         val dao = db.periodDao()
-        val sorted = dao.cyclesOnce().sortedBy { it.startEpochDay }
+        val sorted = dao.cyclesOnceScoped(isDemo).sortedBy { it.startEpochDay }
         sorted.forEachIndexed { i, cycle ->
             val next = sorted.getOrNull(i + 1)
             val len = next?.let { (it.startEpochDay - cycle.startEpochDay).toInt() }
@@ -612,13 +839,14 @@ class Repository(
         today: LocalDate = LocalDate.now(),
     ): PeriodEditResult {
         val dao = db.periodDao()
-        val existing = dao.cyclesOnce().map { it.span() }
+        val isDemo = writeIsDemo()
+        val existing = dao.cyclesOnceScoped(isDemo).map { it.span() }
         PeriodHistoryMath.validate(start, endInclusive, today, existing, flow = flow)
             ?.let { return PeriodEditResult(error = it) }
         val days = PeriodSpan(start, endInclusive).periodDays
-        logPeriodStart(start, days, flow)
-        recomputeCycleLengths()
-        return PeriodEditResult(cycle = dao.cycleByStart(start.toEpochDay()))
+        logPeriodStart(start, days, flow, today)
+        recomputeCycleLengths(isDemo)
+        return PeriodEditResult(cycle = dao.cycleByStartScoped(start.toEpochDay(), isDemo))
     }
 
     /** Convenience: backfill by length instead of end date. */
@@ -645,43 +873,64 @@ class Repository(
         today: LocalDate = LocalDate.now(),
     ): PeriodEditResult {
         val dao = db.periodDao()
-        val original = dao.cycleByStart(originalStart.toEpochDay())
+        val isDemo = writeIsDemo()
+        val original = dao.cycleByStartScoped(originalStart.toEpochDay(), isDemo)
             ?: return PeriodEditResult(error = PeriodEditError.NOT_FOUND)
-        val existing = dao.cyclesOnce().map { it.span() }
+        val existing = dao.cyclesOnceScoped(isDemo).map { it.span() }
         PeriodHistoryMath.validate(
             newStart, newEndInclusive, today, existing,
             excludeStart = originalStart, flow = flow,
         )?.let { return PeriodEditResult(error = it) }
-        val oldLogs = dao.logsBetween(
-            originalStart.toEpochDay(),
-            originalStart.plusDays(original.periodDays.coerceAtLeast(1) - 1L).toEpochDay(),
+        val oldEnd = originalStart.plusDays(original.periodDays.coerceAtLeast(1) - 1L)
+        val oldLogs = dao.logsBetweenScoped(
+            originalStart.toEpochDay(), oldEnd.toEpochDay(), isDemo,
         )
         db.withTransaction {
-            dao.deleteCycleByStart(originalStart.toEpochDay())
-            dao.deleteLogsBetween(
-                originalStart.toEpochDay(),
-                originalStart.plusDays(original.periodDays.coerceAtLeast(1) - 1L).toEpochDay(),
+            dao.deleteCycleByStartScoped(originalStart.toEpochDay(), isDemo)
+            dao.deleteLogsBetweenScoped(
+                originalStart.toEpochDay(), oldEnd.toEpochDay(), isDemo,
             )
-        }
-        val days = PeriodSpan(newStart, newEndInclusive).periodDays
-        logPeriodStart(newStart, days, flow)
-        // Restore per-day flow/notes by offset (explicit new flow wins).
-        oldLogs.forEach { old ->
-            val offset = old.dateEpochDay - originalStart.toEpochDay()
-            if (offset in 0 until days.toLong()) {
-                val day = newStart.plusDays(offset)
-                val current = dao.logByDate(day.toEpochDay())
-                dao.insertLog(
-                    PeriodLogEntity(
-                        dateEpochDay = day.toEpochDay(),
-                        flow = flow ?: old.flow ?: current?.flow,
-                        note = old.note ?: current?.note,
-                    )
-                )
+            // Days leaving the span lose the mirrored flow label too;
+            // other symptoms/notes on those days stay.
+            var day = originalStart
+            while (!day.isAfter(oldEnd)) {
+                if (day.isBefore(newStart) || day.isAfter(newEndInclusive)) {
+                    if (!day.isAfter(today)) syncFlowToSymptoms(day, null, isDemo)
+                }
+                day = day.plusDays(1)
             }
         }
-        recomputeCycleLengths()
-        return PeriodEditResult(cycle = dao.cycleByStart(newStart.toEpochDay()))
+        val days = PeriodSpan(newStart, newEndInclusive).periodDays
+        logPeriodStart(newStart, days, flow, today)
+        // Restore per-day flow/notes by offset (explicit new flow wins),
+        // mirroring each restored flow into symptoms (single store).
+        db.withTransaction {
+            oldLogs.forEach { old ->
+                val offset = old.dateEpochDay - originalStart.toEpochDay()
+                if (offset in 0 until days.toLong()) {
+                    val day = newStart.plusDays(offset)
+                    val current = dao.logByDateAny(day.toEpochDay())
+                    if (!(isDemo && current != null && !current.isDemo)) {
+                        val dayFlow = flow ?: old.flow ?: current?.flow
+                        dao.insertLog(
+                            PeriodLogEntity(
+                                dateEpochDay = day.toEpochDay(),
+                                flow = dayFlow,
+                                note = old.note ?: current?.note,
+                                isDemo = isDemo,
+                            )
+                        )
+                        if (!day.isAfter(today)) {
+                            syncFlowToSymptoms(day, dayFlow, isDemo)
+                        }
+                    }
+                }
+            }
+        }
+        recomputeCycleLengths(isDemo)
+        return PeriodEditResult(
+            cycle = dao.cycleByStartScoped(newStart.toEpochDay(), isDemo)
+        )
     }
 
     /** Change only the end date (period length) of a logged period. */
@@ -691,54 +940,135 @@ class Repository(
         today: LocalDate = LocalDate.now(),
     ): PeriodEditResult = editPeriod(start, start, endInclusive, today = today)
 
-    /** Delete a logged period and its day logs; neighbour lengths recompute. */
+    /**
+     * Delete a logged period and its day logs; neighbour lengths recompute.
+     * The mirrored flow labels clear with it (single store); other
+     * symptoms and notes on those days stay.
+     */
     suspend fun deletePeriod(start: LocalDate): PeriodEditResult {
         val dao = db.periodDao()
-        val original = dao.cycleByStart(start.toEpochDay())
+        val isDemo = writeIsDemo()
+        val original = dao.cycleByStartScoped(start.toEpochDay(), isDemo)
             ?: return PeriodEditResult(error = PeriodEditError.NOT_FOUND)
+        val end = start.plusDays(original.periodDays.coerceAtLeast(1) - 1L)
+        val today = LocalDate.now()
         db.withTransaction {
-            dao.deleteCycleByStart(start.toEpochDay())
-            dao.deleteLogsBetween(
-                start.toEpochDay(),
-                start.plusDays(original.periodDays.coerceAtLeast(1) - 1L).toEpochDay(),
-            )
+            dao.deleteCycleByStartScoped(start.toEpochDay(), isDemo)
+            dao.deleteLogsBetweenScoped(start.toEpochDay(), end.toEpochDay(), isDemo)
+            var day = start
+            while (!day.isAfter(end)) {
+                if (!day.isAfter(today)) syncFlowToSymptoms(day, null, isDemo)
+                day = day.plusDays(1)
+            }
         }
-        recomputeCycleLengths()
+        recomputeCycleLengths(isDemo)
         return PeriodEditResult(cycle = original)
     }
 
-    /** Set/clear flow for one day without touching cycles. Null flow removes the log row. */
-    suspend fun setFlowForDay(date: LocalDate, flow: String?) {
+    /**
+     * Set/clear flow for one day without touching cycles. Mirrors into the
+     * Log/Evening symptom labels in the same transaction; null clears
+     * both stores. Future days and explore-over-real are never written.
+     * Returns false when nothing was written.
+     */
+    suspend fun setFlowForDay(
+        date: LocalDate,
+        flow: String?,
+        today: LocalDate = LocalDate.now(),
+    ): Boolean {
+        if (date.isAfter(today)) return false
+        if (flow != null && flowLabel(flow) == null) return false
+        val isDemo = writeIsDemo()
         val dao = db.periodDao()
-        val prior = dao.logByDate(date.toEpochDay())
-        if (flow == null) {
-            if (prior?.note.isNullOrBlank()) dao.deleteLogByDate(date.toEpochDay())
-            else dao.insertLog(prior!!.copy(flow = null))
-        } else {
-            dao.insertLog(PeriodLogEntity(date.toEpochDay(), flow = flow, note = prior?.note))
+        return db.withTransaction {
+            val prior = dao.logByDateAny(date.toEpochDay())
+            if (isDemo && prior != null && !prior.isDemo) return@withTransaction false
+            if (flow == null) {
+                if (prior != null) {
+                    if (prior.note.isNullOrBlank()) {
+                        dao.deleteLogByDateScoped(date.toEpochDay(), prior.isDemo)
+                    } else {
+                        dao.insertLog(prior.copy(flow = null, isDemo = isDemo))
+                    }
+                }
+            } else {
+                dao.insertLog(
+                    PeriodLogEntity(
+                        date.toEpochDay(), flow = flow.lowercase(),
+                        note = prior?.note, isDemo = isDemo,
+                    )
+                )
+            }
+            syncFlowToSymptoms(date, flow?.lowercase(), isDemo)
+            true
         }
     }
 
     /** Append a line to a day's note (e.g. "Took a pregnancy test — negative"), preserving symptoms. */
     suspend fun appendDayNote(date: LocalDate, line: String) {
+        if (date.isAfter(LocalDate.now())) return
+        val isDemo = writeIsDemo()
         val dao = db.symptomDao()
-        val prior = dao.byDate(date.toEpochDay())
-        val note = listOfNotNull(prior?.note?.takeIf { it.isNotBlank() }, line)
-            .joinToString("\n")
-        dao.upsert(
-            SymptomLogEntity(
-                dateEpochDay = date.toEpochDay(),
-                symptomsCsv = prior?.symptomsCsv ?: "",
-                note = note,
-                waterGlasses = prior?.waterGlasses ?: 0,
-                sleepHours = prior?.sleepHours,
+        db.withTransaction {
+            val prior = dao.byDateAny(date.toEpochDay())
+            if (isDemo && prior != null && !prior.isDemo) return@withTransaction
+            val note = listOfNotNull(prior?.note?.takeIf { it.isNotBlank() }, line)
+                .joinToString("\n")
+            dao.upsert(
+                SymptomLogEntity(
+                    dateEpochDay = date.toEpochDay(),
+                    symptomsCsv = prior?.symptomsCsv ?: "",
+                    note = note,
+                    waterGlasses = prior?.waterGlasses ?: 0,
+                    sleepHours = prior?.sleepHours,
+                    isDemo = isDemo,
+                )
             )
-        )
+        }
     }
 
-    suspend fun deleteWeight(date: LocalDate) = db.weightDao().deleteByDate(date.toEpochDay())
-    suspend fun saveSymptoms(date: LocalDate, symptoms: Set<String>, note: String?, water: Int, sleepHours: Float? = null) =
-        db.symptomDao().upsert(SymptomLogEntity(date.toEpochDay(), symptoms.joinToString(","), note, water, sleepHours))
+    /** Delete only the in-scope weight row (explore never deletes real). */
+    suspend fun deleteWeight(date: LocalDate) =
+        db.weightDao().deleteByDateScoped(date.toEpochDay(), writeIsDemo())
+
+    /**
+     * Save Log/Evening symptoms. The flow label mirrors into PeriodLog in
+     * the same transaction (no label clears PeriodLog flow). Future dates
+     * and explore-over-real write nothing; returns whether it saved.
+     */
+    suspend fun saveSymptoms(
+        date: LocalDate,
+        symptoms: Set<String>,
+        note: String?,
+        water: Int,
+        sleepHours: Float? = null,
+        today: LocalDate = LocalDate.now(),
+    ): Boolean {
+        if (date.isAfter(today)) return false
+        val isDemo = writeIsDemo()
+        val dao = db.symptomDao()
+        return db.withTransaction {
+            val prior = dao.byDateAny(date.toEpochDay())
+            if (isDemo && prior != null && !prior.isDemo) return@withTransaction false
+            dao.upsert(
+                SymptomLogEntity(
+                    date.toEpochDay(), symptoms.joinToString(","), note,
+                    water, sleepHours, isDemo = isDemo,
+                )
+            )
+            syncFlowToPeriodLog(date, symptoms, isDemo)
+            true
+        }
+    }
+
+    /** [saveSymptoms] on the repository scope: survives sheet dismissal. */
+    fun saveSymptomsAsync(
+        date: LocalDate,
+        symptoms: Set<String>,
+        note: String?,
+        water: Int,
+        sleepHours: Float? = null,
+    ): Job = launchWrite { saveSymptoms(date, symptoms, note, water, sleepHours) }
 
     /**
      * Save a weight entry (canonical kg). Returns false — writing nothing —
@@ -752,8 +1082,14 @@ class Repository(
         today: LocalDate = LocalDate.now(),
     ): Boolean {
         if (!BodyMath.validWeightKg(kg) || date.isAfter(today)) return false
+        val isDemo = writeIsDemo()
+        val prior = db.weightDao().byDateAny(date.toEpochDay())
+        if (isDemo && prior != null && !prior.isDemo) return false
         db.weightDao().upsert(
-            WeightLogEntity(date.toEpochDay(), kg, week?.takeIf { it in 0..45 })
+            WeightLogEntity(
+                date.toEpochDay(), kg, week?.takeIf { it in 0..45 },
+                isDemo = isDemo,
+            )
         )
         return true
     }
@@ -773,6 +1109,9 @@ class Repository(
      * Settings defaults — is what BMI/gain bands must read (BmiMath.assess).
      */
     suspend fun saveBodyMeasurements(heightCm: Double?, prePregnancyWeightKg: Double?): Boolean {
+        // No demo flag on this singleton: exploring must not write the
+        // real profile (it would enter backup/BMI as her measurements).
+        if (writeIsDemo()) return false
         if (heightCm != null && !BodyMath.validHeightCm(heightCm)) return false
         if (prePregnancyWeightKg != null && !BodyMath.validWeightKg(prePregnancyWeightKg)) return false
         db.bodyProfileDao().upsert(
@@ -794,30 +1133,41 @@ class Repository(
         date: LocalDate,
         startedAtMillis: Long = System.currentTimeMillis(),
     ): Long = db.kickDao().insert(
-        KickSessionEntity(dateEpochDay = date.toEpochDay(), count = 0, startedAtMillis = startedAtMillis)
+        KickSessionEntity(
+            dateEpochDay = date.toEpochDay(), count = 0,
+            startedAtMillis = startedAtMillis, isDemo = writeIsDemo(),
+        )
     )
 
-    /** No-op once the session is finished (DAO guards endedAtMillis IS NULL). */
-    suspend fun incrementKick(id: Long) = db.kickDao().increment(id)
+    /** True when the row belongs to the current write scope. */
+    private suspend fun kickInScope(id: Long): KickSessionEntity? =
+        db.kickDao().byId(id)?.takeIf { it.isDemo == writeIsDemo() }
+
+    /** No-op once finished, or when the session is out of write scope. */
+    suspend fun incrementKick(id: Long) {
+        if (kickInScope(id) != null) db.kickDao().increment(id)
+    }
 
     /** Finish a session; false if unknown, already finished, or end < start. */
     suspend fun finishKickSession(
         id: Long,
         endedAtMillis: Long = System.currentTimeMillis(),
     ): Boolean {
-        val session = db.kickDao().byId(id) ?: return false
+        val session = kickInScope(id) ?: return false
         if (session.endedAtMillis != null || endedAtMillis < session.startedAtMillis) return false
         db.kickDao().finish(id, endedAtMillis)
         return true
     }
 
     suspend fun setKickCount(id: Long, count: Int): Boolean {
-        if (count < 0) return false
+        if (count < 0 || kickInScope(id) == null) return false
         db.kickDao().setCount(id, count)
         return true
     }
 
-    suspend fun deleteKickSession(id: Long) = db.kickDao().delete(id)
+    suspend fun deleteKickSession(id: Long) {
+        if (kickInScope(id) != null) db.kickDao().delete(id)
+    }
 
     // ---- Letters (Wave B: edit + photos in app storage) ----
 
@@ -832,7 +1182,7 @@ class Repository(
             LetterEntity(
                 title = title, body = body, createdEpochDay = today,
                 photoUri = photoUri, updatedEpochDay = today,
-                photoLocalPath = photoLocalPath,
+                photoLocalPath = photoLocalPath, isDemo = writeIsDemo(),
             )
         )
     }
@@ -846,7 +1196,8 @@ class Repository(
         photoUri: String? = null,
         clearPhoto: Boolean = false,
     ): Boolean {
-        val existing = db.letterDao().byId(id) ?: return false
+        val existing = db.letterDao().byId(id)
+            ?.takeIf { it.isDemo == writeIsDemo() } ?: return false
         db.letterDao().upsert(
             existing.copy(
                 title = title, body = body,
@@ -884,6 +1235,7 @@ class Repository(
 
     suspend fun deleteLetter(id: Long) {
         val letter = db.letterDao().byId(id)
+            ?.takeIf { it.isDemo == writeIsDemo() } ?: return
         db.letterDao().delete(id)
         // Remove the copied photo too — delete means delete.
         letter?.photoLocalPath?.let { path ->
@@ -895,39 +1247,76 @@ class Repository(
             }
         }
     }
-    suspend fun setTodoDone(id: Long, done: Boolean) = db.todoDao().setDone(id, done)
-    suspend fun addTodo(title: String) = db.todoDao().insert(MomTodoEntity(title = title, category = "Mine", custom = true))
-    suspend fun addHabit(name: String) { db.habitDao().insertTask(HabitTaskEntity(name = name)) }
+    suspend fun setTodoDone(id: Long, done: Boolean) {
+        if (db.todoDao().byId(id)?.isDemo == writeIsDemo()) {
+            db.todoDao().setDone(id, done)
+        }
+    }
+    suspend fun addTodo(title: String) = db.todoDao().insert(
+        MomTodoEntity(title = title, category = "Mine", custom = true, isDemo = writeIsDemo())
+    )
+    suspend fun addHabit(name: String) {
+        db.habitDao().insertTask(HabitTaskEntity(name = name, isDemo = writeIsDemo()))
+    }
+    private suspend fun habitInScope(taskId: Long): Boolean =
+        db.habitDao().taskById(taskId)?.isDemo == writeIsDemo()
     suspend fun renameHabit(taskId: Long, name: String) {
         val clean = name.trim().take(80)
-        if (clean.isNotBlank()) db.habitDao().renameTask(taskId, clean)
+        if (clean.isNotBlank() && habitInScope(taskId)) {
+            db.habitDao().renameTask(taskId, clean)
+        }
     }
     /** Remove a habit and its completion history (Wellbeing edit/delete). */
     suspend fun deleteHabit(taskId: Long) {
+        if (!habitInScope(taskId)) return
         db.withTransaction {
             db.habitDao().clearHistoryForTask(taskId)
             db.habitDao().deleteTask(taskId)
         }
     }
     suspend fun setHabitDone(taskId: Long, date: LocalDate, done: Boolean) {
-        if (done) db.habitDao().insertHistory(TaskHistoryEntity(taskId = taskId, dateEpochDay = date.toEpochDay()))
-        else db.habitDao().clearHistory(taskId, date.toEpochDay())
-    }
-    suspend fun setAffirmationLiked(id: String, liked: Boolean) =
-        db.contentDao().upsertAffirmation(AffirmationStateEntity(id, liked))
-    suspend fun setArticleState(id: String, saved: Boolean, read: Boolean) =
-        db.contentDao().upsertArticle(ArticleStateEntity(id, saved, read))
-    suspend fun toggleBabyName(name: String, origin: String, fav: Boolean, gender: String? = null) {
-        if (fav) db.contentDao().addBabyName(
-            BabyNameFavoriteEntity(
-                name = name, origin = origin, gender = gender,
-                addedEpochDay = LocalDate.now().toEpochDay(),
+        if (!habitInScope(taskId) || date.isAfter(LocalDate.now())) return
+        val isDemo = writeIsDemo()
+        if (done) db.habitDao().insertHistory(
+            TaskHistoryEntity(
+                taskId = taskId, dateEpochDay = date.toEpochDay(), isDemo = isDemo,
             )
-        ) else db.contentDao().removeBabyName(name)
+        ) else db.habitDao().clearHistoryScoped(taskId, date.toEpochDay(), isDemo)
+    }
+    suspend fun setAffirmationLiked(id: String, liked: Boolean) {
+        val isDemo = writeIsDemo()
+        val prior = db.contentDao().affirmationAny(id)
+        if (isDemo && prior != null && !prior.isDemo) return
+        db.contentDao().upsertAffirmation(AffirmationStateEntity(id, liked, isDemo))
+    }
+    suspend fun setArticleState(id: String, saved: Boolean, read: Boolean) {
+        val isDemo = writeIsDemo()
+        val prior = db.contentDao().articleAny(id)
+        if (isDemo && prior != null && !prior.isDemo) return
+        db.contentDao().upsertArticle(ArticleStateEntity(id, saved, read, isDemo))
+    }
+    suspend fun toggleBabyName(name: String, origin: String, fav: Boolean, gender: String? = null) {
+        val isDemo = writeIsDemo()
+        if (fav) {
+            val prior = db.contentDao().babyNameAny(name)
+            if (isDemo && prior != null && !prior.isDemo) return
+            db.contentDao().addBabyName(
+                BabyNameFavoriteEntity(
+                    name = name, origin = origin, gender = gender,
+                    addedEpochDay = LocalDate.now().toEpochDay(), isDemo = isDemo,
+                )
+            )
+        } else db.contentDao().removeBabyNameScoped(name, isDemo)
     }
     suspend fun toggleStorySaved(storyId: String, saved: Boolean) {
-        if (saved) db.contentDao().saveStory(StorySavedEntity(storyId, LocalDate.now().toEpochDay()))
-        else db.contentDao().removeStory(storyId)
+        val isDemo = writeIsDemo()
+        if (saved) {
+            val prior = db.contentDao().storyAny(storyId)
+            if (isDemo && prior != null && !prior.isDemo) return
+            db.contentDao().saveStory(
+                StorySavedEntity(storyId, LocalDate.now().toEpochDay(), isDemo)
+            )
+        } else db.contentDao().removeStoryScoped(storyId, isDemo)
     }
 
     /**
@@ -987,6 +1376,9 @@ class Repository(
      * Settings handled by caller.
      */
     suspend fun restore(data: BackupData, context: Context? = null) {
+        // Restoring is starting for real: leave explore first, so later
+        // writes are real and cannot demo-stamp over the restored record.
+        (context ?: appContext)?.let { ExploreModePrefs.setExplore(it, false) }
         val restoredPhotoPaths: Map<Long, String> = if (context == null || data.letterPhotos.isEmpty()) {
             emptyMap()
         } else withContext(Dispatchers.IO) {
@@ -1232,22 +1624,34 @@ class Repository(
                     cycleLengthDays = lengths[i], isDemo = true,
                 )
             )
-            for (d in 0 until 5) db.periodDao().insertLog(
-                PeriodLogEntity(
-                    start.plusDays(d.toLong()).toEpochDay(),
-                    flow = if (d in 1..2) "heavy" else "medium", isDemo = true,
+            for (d in 0 until 5) {
+                val day = start.plusDays(d.toLong()).toEpochDay()
+                if (db.periodDao().logByDateAny(day) == null) {
+                    db.periodDao().insertLog(
+                        PeriodLogEntity(
+                            day,
+                            flow = if (d in 1..2) "heavy" else "medium",
+                            isDemo = true,
+                        )
+                    )
+                }
+            }
+        }
+        // Never seed over a real row sharing the date primary key.
+        if (db.symptomDao().byDateAny(today.minusDays(1).toEpochDay()) == null) {
+            db.symptomDao().upsert(
+                SymptomLogEntity(
+                    today.minusDays(1).toEpochDay(), "Calm,Good energy",
+                    "Felt steady all day", waterGlasses = 6, isDemo = true,
                 )
             )
         }
-        db.symptomDao().upsert(
-            SymptomLogEntity(
-                today.minusDays(1).toEpochDay(), "Calm,Good energy",
-                "Felt steady all day", waterGlasses = 6, isDemo = true,
-            )
-        )
-        db.weightDao().upsert(WeightLogEntity(today.minusDays(14).toEpochDay(), 61.2, isDemo = true))
-        db.weightDao().upsert(WeightLogEntity(today.minusDays(7).toEpochDay(), 61.5, isDemo = true))
-        db.weightDao().upsert(WeightLogEntity(today.toEpochDay(), 61.8, isDemo = true))
+        listOf(14L to 61.2, 7L to 61.5, 0L to 61.8).forEach { (daysAgo, kg) ->
+            val day = today.minusDays(daysAgo).toEpochDay()
+            if (db.weightDao().byDateAny(day) == null) {
+                db.weightDao().upsert(WeightLogEntity(day, kg, isDemo = true))
+            }
+        }
         seedTodosAndHabits(presetTodos, isDemo = true)
         db.letterDao().insert(
             LetterEntity(
@@ -1297,7 +1701,7 @@ class Repository(
     }
 
     private suspend fun seedTodosAndHabits(presetTodos: List<PresetTodo>, isDemo: Boolean) {
-        if (db.todoDao().count() == 0) {
+        if (db.todoDao().countScoped(isDemo) == 0) {
             val todos = if (presetTodos.isNotEmpty()) {
                 presetTodos.map { it.title to it.category }
             } else {
@@ -1317,7 +1721,7 @@ class Repository(
                 )
             }
         }
-        if (db.habitDao().count() == 0) {
+        if (db.habitDao().countScoped(isDemo) == 0) {
             listOf("Drink a glass of water", "Ten-minute walk", "Vitamins", "Stretch before bed")
                 .forEach { db.habitDao().insertTask(HabitTaskEntity(name = it, isDemo = isDemo)) }
         }

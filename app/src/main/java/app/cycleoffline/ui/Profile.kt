@@ -7,13 +7,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,22 +26,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,15 +56,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import app.cycleoffline.R
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -104,6 +120,11 @@ import kotlin.math.roundToInt
  * real numbers from defaults — and BMI must never be shown from defaults.
  * The flags are also written into encrypted backups (see export/import).
  */
+private const val EXPLORE_PAUSED_MESSAGE =
+    "You're exploring sample data, so settings, reminders and PIN are " +
+        "paused here — nothing has changed your real record. Exit the " +
+        "sample to make changes for real."
+
 private const val BODY_PREFS = "selvane_profile_body"
 private const val KEY_HEIGHT_ENTERED = "body_height_entered"
 private const val KEY_PRE_WEIGHT_ENTERED = "body_pre_weight_entered"
@@ -116,6 +137,17 @@ private const val KEY_PRE_WEIGHT_ENTERED = "body_pre_weight_entered"
  */
 private const val PRIVACY_PREFS = "selvane_privacy"
 private const val KEY_DEMO_SEED_DISABLED = "demo_seed_disabled"
+
+/**
+ * Left-aligned text links sit on the page grid: Material's default
+ * TextButton content padding insets the text 12dp from the row labels
+ * above it, so links that belong to the column (fingerprint, discreet
+ * wording, clear appointment, sheet "Not now", sample exit) drop the
+ * horizontal inset and keep only vertical breathing room. The 48dp
+ * minimum height at each call site keeps the touch target.
+ */
+private val LeftGridTextButtonPadding =
+    PaddingValues(horizontal = 0.dp, vertical = 8.dp)
 
 // Validation ranges match BodyMath and the persistence coercion in
 // MainActivity.loadSettings (height 80-250 cm, weight 20-350 kg) so a
@@ -198,7 +230,45 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     hideFromRecents = m["hideFromRecents"]?.toBooleanStrictOrNull() ?: hideFromRecents,
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Sample-record banner for Profile: settings/reminders/PIN writes are
+ * paused in explore (guarded at every write below), while restoring a
+ * backup or deleting everything still works — those end explore.
+ */
+@Composable
+private fun ExploreProfileBanner(onExitExplore: () -> Unit) {
+    PlumCard {
+        Text(
+            "Sample record",
+            style = MaterialTheme.typography.titleLarge,
+            // tertiary = Apricot on dark, deepened apricot on light
+            // (5.46:1 on LightCard); raw Apricot is 1.39:1 on ivory.
+            color = MaterialTheme.colorScheme.tertiary,
+        )
+        Spacer(Modifier.height(Space.Xs))
+        Text(
+            "You're looking around with sample data. Settings, " +
+                "reminders and PIN are paused here so nothing changes " +
+                "your real record, and no reminders are scheduled. " +
+                "Restoring a backup or deleting everything still works.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        TextButton(
+            onClick = onExitExplore,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = LeftGridTextButtonPadding,
+        ) {
+            Text(
+                "Exit sample · start my own record",
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     repo: Repository,
@@ -207,12 +277,28 @@ fun ProfileScreen(
     personalAnswers: PersonalAnswers = PersonalAnswers(),
     onOpenQuestions: () -> Unit = {},
     onAnswersErased: () -> Unit = {},
+    exploreMode: Boolean = false,
+    onExitExplore: () -> Unit = {},
+    // Restore/wipe end explore from here; AppRoot keeps its state in step.
+    onExploreChanged: (Boolean) -> Unit = {},
     // Last, so trailing-lambda call sites keep binding here.
-    onSettings: (Settings) -> Unit,
+    onSettingsRaw: (Settings) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
+    // Explore is look-only in Profile too: every settings write below
+    // goes through this guard (restore/wipe call onSettingsRaw
+    // directly — those are how she leaves explore for real).
+    val onSettings: (Settings) -> Unit = { next ->
+        if (exploreMode) message = EXPLORE_PAUSED_MESSAGE
+        else onSettingsRaw(next)
+    }
+    fun explorePaused(): Boolean {
+        if (!exploreMode) return false
+        message = EXPLORE_PAUSED_MESSAGE
+        return true
+    }
     var pinSet by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf(false) }
@@ -270,6 +356,7 @@ fun ProfileScreen(
     // every setter persists + reschedules, then we re-read the truth.
     var pregReminders by remember { mutableStateOf(ReminderPreferences.read(context)) }
     fun setPregReminder(type: String, enabled: Boolean) {
+        if (explorePaused()) return
         ReminderPreferences.setEnabled(context, type, enabled)
         pregReminders = ReminderPreferences.read(context)
     }
@@ -281,16 +368,42 @@ fun ProfileScreen(
     val legacyHeightCm = settings.heightCm.takeIf { heightEntered }
     val legacyPreWeightKg = settings.prePregnancyWeightKg.takeIf { preWeightEntered }
     LaunchedEffect(bodyProfile) {
-        if (bodyProfile == null && (legacyHeightCm != null || legacyPreWeightKg != null)) {
+        if (!exploreMode && bodyProfile == null &&
+            (legacyHeightCm != null || legacyPreWeightKg != null)) {
             runCatching { repo.saveBodyMeasurements(legacyHeightCm, legacyPreWeightKg) }
         }
     }
     val realHeightCm = bodyProfile?.heightCm ?: legacyHeightCm
     val realPreWeightKg = bodyProfile?.prePregnancyWeightKg ?: legacyPreWeightKg
 
+    // Permission state is re-read on every ON_RESUME: she may grant or
+    // revoke notifications / exact alarms in system settings and come
+    // back, and a value read once at composition would lie to her.
+    fun readNotificationsGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+    var notificationsGranted by remember { mutableStateOf(readNotificationsGranted()) }
+    var exactAlarmsGranted by remember {
+        mutableStateOf(ReminderScheduler.canScheduleExact(context))
+    }
+    val lifecycleOwner = remember(context) { context as? LifecycleOwner }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsGranted = readNotificationsGranted()
+                exactAlarmsGranted = ReminderScheduler.canScheduleExact(context)
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        notificationsGranted = granted
         message = if (granted) "Notifications allowed — reminders will appear on this phone."
         else "Notifications are off, so reminders can't appear. You can allow them in system settings."
     }
@@ -359,9 +472,16 @@ fun ProfileScreen(
     }
 
     var expandedRow by remember { mutableStateOf<String?>(null) }
+    // Distill navigation: one sheet or one sub-screen at a time, both
+    // owned here so every existing dialog/callback stays reachable.
+    var sheet by remember { mutableStateOf<ProfileSheet?>(null) }
+    var subScreen by remember { mutableStateOf<ProfileSubScreen?>(null) }
+    BackHandler(enabled = subScreen != null) { subScreen = null }
     var nameDialog by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
     fun toggleRow(row: String) { expandedRow = if (expandedRow == row) null else row }
+    // A dismissed sheet must not reopen with a stale expanded row.
+    LaunchedEffect(sheet) { if (sheet == null) expandedRow = null }
 
     // Safe mode switching (audit bypass fix). Profile previously wrote
     // settings.mode directly from the header pill and the mode chips,
@@ -381,6 +501,7 @@ fun ProfileScreen(
     var pickedDueDate by remember { mutableStateOf<LocalDate?>(null) }
     var pregnancyStartByLmp by remember { mutableStateOf(false) }
     fun requestMode(target: Mode) {
+        if (explorePaused()) return
         when {
             target == settings.mode -> Unit
             settings.mode == Mode.PREGNANCY -> {
@@ -406,559 +527,541 @@ fun ProfileScreen(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        item {
-            Spacer(Modifier.height(20.dp))
-            SelvaneHeader(settings, ::requestMode, {})
-            Spacer(Modifier.height(24.dp))
-            Text(
-                stringResource(R.string.profile_title),
-                style = MaterialTheme.typography.headlineLarge,
-            )
-            Spacer(Modifier.height(20.dp))
-            // Identity card
-            Card(
-                Modifier.fillMaxWidth().clickable { nameDialog = true },
-                shape = Radius.Card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    // Values for the quiet main rows, computed once from the same state
+    // the sheets edit.
+    val latestWeight = weightLogs.orEmpty().maxByOrNull { it.dateEpochDay }
+    val bmiValue = if (realHeightCm != null &&
+        (latestWeight?.weightKg ?: realPreWeightKg) != null
+    ) {
+        runCatching {
+            BmiMath.bmi(latestWeight?.weightKg ?: realPreWeightKg!!, realHeightCm)
+        }.getOrNull()
+    } else null
+    val anyCycleReminder = settings.remindPeriod ||
+        settings.remindFertile || settings.remindDaily
+    val enabledReminderCount =
+        listOf(settings.remindPeriod, settings.remindFertile, settings.remindDaily)
+            .count { it } +
+            listOf(
+                pregReminders.affirmationEnabled, pregReminders.habitEnabled,
+                pregReminders.eveningEnabled,
+            ).count { it } +
+            if (settings.mode == Mode.PREGNANCY) {
+                listOf(
+                    pregReminders.weeklyEnabled, pregReminders.dailyEnabled,
+                    pregReminders.vitaminEnabled,
+                    pregReminders.appointmentEnabled &&
+                        pregReminders.appointment != null,
+                ).count { it }
+            } else 0
+    val notificationsGrantedMain = notificationsGranted
+
+    when (subScreen) {
+        ProfileSubScreen.REMINDERS -> {
+            // Reminders sub-screen: one toggle grammar everywhere
+            // (label + time + switch). Pregnancy toggles exist only in
+            // pregnancy mode; explanations live in Privacy & terms.
+            // notificationsGranted / exactAlarmsGranted are the
+            // ON_RESUME-refreshed state from above, not one-off reads.
+            val cycleTime = formatReminderTime(settings.reminderHour, 0)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
             ) {
-                Box(
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(Modifier.padding(Space.Card)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AvatarDisc(settings.userName, size = 64)
-                            Spacer(Modifier.size(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    settings.userName.ifBlank { "Your name" },
-                                    style = MaterialTheme.typography.headlineMedium,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(modeLongLabel(settings.mode),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                            }
-                                                    }
-                        Spacer(Modifier.height(20.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(SelvaneIcons.Lock, contentDescription = null,
-                                tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
-                            Text(
-                                when {
-                                    !vaultLoaded -> "Your record, on this phone"
-                                    recordCount == 0 -> "Your record begins here"
-                                    recordCount == 1 -> "1 record · kept on this phone"
-                                    else -> "$recordCount records · kept on this phone"
-                                },
-                                color = Brand.Apricot,
-                                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text("Tap to edit your name — it never leaves this phone.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            // Cycle & preferences
-            PlumCard {
-                Text(stringResource(R.string.profile_cycle_preferences),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                SettingsRow("Tracking mode", modePillLabel(settings.mode)) { toggleRow("mode") }
-                if (expandedRow == "mode") {
-                    Column(Modifier.padding(bottom = 16.dp)) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Mode.values().forEach { m ->
-                                SelvaneChip(modePillLabel(m), selected = settings.mode == m) {
-                                    requestMode(m)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Switching mode never deletes your logs, letters or history. " +
-                                "Leaving pregnancy asks gently first, and entering it " +
-                                "asks for a due date or last period.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (settings.mode == Mode.PREGNANCY) {
-                            DividerLine()
-                            SettingsRow(
-                                "Due date",
-                                settings.dueEpochDay?.let {
-                                    LocalDate.ofEpochDay(it).format(dateFmt)
-                                } ?: "Not set",
-                            ) { showDueEdit = true }
-                            Text(
-                                "An estimate, worked out as 280 days from the first " +
-                                    "day of your last period. Change it whenever your " +
-                                    "dates change.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-                DividerLine()
-                SettingsRow("Cycle length", "${settings.cycleLength} days") { toggleRow("cycle") }
-                if (expandedRow == "cycle") {
-                    Slider(settings.cycleLength.coerceIn(21, 40).toFloat(),
-                        { onSettings(settings.copy(cycleLength = it.toInt())) },
-                        valueRange = 21f..40f, steps = 18)
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(bottom = 12.dp)) {
-                        Switch(settings.smartCalculate, { onSettings(settings.copy(smartCalculate = it)) })
-                        Spacer(Modifier.size(12.dp))
-                        Text("Smart-calculate from my history (ignores irregular cycles)",
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                DividerLine()
-                SettingsRow("Period length", "${settings.periodLength} days") { toggleRow("period") }
-                if (expandedRow == "period") {
-                    Slider(settings.periodLength.coerceIn(2, 10).toFloat(),
-                        { onSettings(settings.copy(periodLength = it.toInt())) },
-                        valueRange = 2f..10f, steps = 7)
-                }
-                DividerLine()
-                SettingsRow("Luteal phase", "${settings.lutealLength} days") { toggleRow("luteal") }
-                if (expandedRow == "luteal") {
-                    Slider(settings.lutealLength.coerceIn(9, 18).toFloat(),
-                        { onSettings(settings.copy(lutealLength = it.toInt())) },
-                        valueRange = 9f..18f, steps = 8)
-                }
-                DividerLine()
-                val anyReminder = settings.remindPeriod || settings.remindFertile || settings.remindDaily ||
-                    pregReminders.affirmationEnabled || pregReminders.habitEnabled ||
-                    pregReminders.eveningEnabled ||
-                    (settings.mode == Mode.PREGNANCY &&
-                        (pregReminders.weeklyEnabled || pregReminders.dailyEnabled ||
-                            pregReminders.vitaminEnabled ||
-                            (pregReminders.appointmentEnabled &&
-                                pregReminders.appointment != null)))
-                val anyCycleReminder = settings.remindPeriod ||
-                    settings.remindFertile || settings.remindDaily
-                SettingsRow(
-                    "Reminders",
-                    when {
-                        anyCycleReminder -> "On · ${"%d:00 %s".format(
-                            if (settings.reminderHour % 12 == 0) 12 else settings.reminderHour % 12,
-                            if (settings.reminderHour < 12) "AM" else "PM")}"
-                        anyReminder -> "On"
-                        else -> "Off"
-                    },
-                ) { toggleRow("reminders") }
-                if (expandedRow == "reminders") {
-                    Column(Modifier.padding(bottom = 16.dp)) {
-                        Text(
-                            if (settings.discreetMode)
-                                "Wording is discreet: reminders say only \u201CA quiet note from Selvane.\u201D"
-                            else "Reminders name what they're about. Discreet wording is under Discretion, below.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(8.dp))
-                        ReminderToggle("Period in two days", settings.remindPeriod) {
-                            onSettings(settings.copy(remindPeriod = it))
-                        }
-                        ReminderToggle("Fertile window starts", settings.remindFertile) {
-                            onSettings(settings.copy(remindFertile = it))
-                        }
-                        ReminderToggle(
-                            stringResource(R.string.reminder_daily_log),
-                            settings.remindDaily,
-                        ) {
-                            onSettings(settings.copy(remindDaily = it))
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        DividerLine()
-                        Spacer(Modifier.height(16.dp))
-                        Text(stringResource(R.string.profile_pregnancy_reminders),
-                            style = MaterialTheme.typography.titleSmall)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (settings.mode == Mode.PREGNANCY)
-                                "On this phone only. Weekly milestone starts on; the rest are yours to choose."
-                            else "Available in pregnancy mode — switch mode above " +
-                                "whenever that chapter begins. Nothing is deleted by switching.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium)
-                        val pregRemindersEnabled = settings.mode == Mode.PREGNANCY
-                        ReminderToggle(
-                            "Weekly milestone", pregReminders.weeklyEnabled,
-                            enabled = pregRemindersEnabled,
-                            explanation = "A note when a new week begins, at " +
-                                formatReminderTime(pregReminders.weeklyHour, pregReminders.weeklyMinute) + ".",
-                        ) {
-                            setPregReminder(ReminderPlan.TYPE_PREG_WEEKLY, it)
-                        }
-                        ReminderToggle(
-                            "Daily pregnancy note", pregReminders.dailyEnabled,
-                            enabled = pregRemindersEnabled,
-                            explanation = "One short note for the day at " +
-                                formatReminderTime(pregReminders.dailyHour, pregReminders.dailyMinute) + ", nothing more.",
-                        ) {
-                            setPregReminder(ReminderPlan.TYPE_PREG_DAILY, it)
-                        }
-                        ReminderToggle(
-                            "Vitamin reminder", pregReminders.vitaminEnabled,
-                            enabled = pregRemindersEnabled,
-                            explanation = "A daily nudge at " +
-                                formatReminderTime(pregReminders.vitaminHour, pregReminders.vitaminMinute) + ".",
-                        ) {
-                            setPregReminder(ReminderPlan.TYPE_PREG_VITAMIN, it)
-                        }
-                        ReminderToggle(
-                            "Appointment reminder", pregReminders.appointmentEnabled,
-                            enabled = pregRemindersEnabled,
-                            explanation = "The day before an appointment you set, at the same time.",
-                        ) {
-                            setPregReminder(ReminderPlan.TYPE_APPOINTMENT, it)
-                        }
-                        if (pregRemindersEnabled && pregReminders.appointmentEnabled) {
-                            SettingsRow(
-                                "Next appointment",
-                                pregReminders.appointment?.let { appt ->
-                                    appt.toLocalDate().format(dateFmt) + " · " +
-                                        "%d:%02d %s".format(
-                                            if (appt.hour % 12 == 0) 12 else appt.hour % 12,
-                                            appt.minute,
-                                            if (appt.hour < 12) "AM" else "PM")
-                                } ?: "Not set",
-                            ) { dateTarget = ProfileDateTarget.APPOINTMENT }
-                            if (pregReminders.appointment != null) {
-                                TextButton(onClick = {
-                                    ReminderPreferences.clearAppointment(context)
-                                    pregReminders = ReminderPreferences.read(context)
-                                }) { Text("Clear appointment date") }
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        DividerLine()
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            stringResource(R.string.profile_wellbeing_reminders),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "For every mode. Discreet wording applies here too.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        ReminderToggle(
-                            stringResource(R.string.reminder_affirmation),
-                            pregReminders.affirmationEnabled,
-                            explanation = "One kind sentence at " +
-                                formatReminderTime(
-                                    pregReminders.affirmationHour,
-                                    pregReminders.affirmationMinute,
-                                ) + ".",
-                        ) { setPregReminder(ReminderPlan.TYPE_AFFIRMATION, it) }
-                        if (pregReminders.affirmationEnabled) {
-                            ReminderTimeStepper(
-                                hour = pregReminders.affirmationHour,
-                                minute = pregReminders.affirmationMinute,
-                                onChange = { h, m ->
-                                    ReminderPreferences.setTime(
-                                        context, ReminderPlan.TYPE_AFFIRMATION, h, m,
-                                    )
-                                    pregReminders = ReminderPreferences.read(context)
-                                },
-                            )
-                        }
-                        ReminderToggle(
-                            stringResource(R.string.reminder_habit),
-                            pregReminders.habitEnabled,
-                            explanation = "A gentle nudge at " +
-                                formatReminderTime(
-                                    pregReminders.habitHour, pregReminders.habitMinute,
-                                ) + ", for one small ritual.",
-                        ) { setPregReminder(ReminderPlan.TYPE_HABIT, it) }
-                        if (pregReminders.habitEnabled) {
-                            ReminderTimeStepper(
-                                hour = pregReminders.habitHour,
-                                minute = pregReminders.habitMinute,
-                                onChange = { h, m ->
-                                    ReminderPreferences.setTime(
-                                        context, ReminderPlan.TYPE_HABIT, h, m,
-                                    )
-                                    pregReminders = ReminderPreferences.read(context)
-                                },
-                            )
-                            var habitLabelDraft by remember(pregReminders.habitLabel) {
-                                mutableStateOf(pregReminders.habitLabel ?: "")
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                OutlinedTextField(
-                                    habitLabelDraft,
-                                    { habitLabelDraft = it.take(60) },
-                                    label = { Text("Habit name (optional)") },
-                                    singleLine = true,
-                                    shape = Radius.Control,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OutlinedButton(
-                                    onClick = {
-                                        ReminderPreferences.setHabitLabel(
-                                            context, habitLabelDraft,
-                                        )
-                                        pregReminders =
-                                            ReminderPreferences.read(context)
-                                        message = "Habit name saved, only on this phone."
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) { Text("Save") }
-                            }
-                            Text(
-                                "Shown in the reminder itself, never on the " +
-                                    "lock screen and never in discreet mode.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        ReminderToggle(
-                            stringResource(R.string.reminder_evening),
-                            pregReminders.eveningEnabled,
-                            explanation = "Sixty quiet seconds to close the day, at " +
-                                formatReminderTime(
-                                    pregReminders.eveningHour,
-                                    pregReminders.eveningMinute,
-                                ) + ".",
-                        ) { setPregReminder(ReminderPlan.TYPE_EVENING, it) }
-                        if (pregReminders.eveningEnabled) {
-                            ReminderTimeStepper(
-                                hour = pregReminders.eveningHour,
-                                minute = pregReminders.eveningMinute,
-                                onChange = { h, m ->
-                                    ReminderPreferences.setTime(
-                                        context, ReminderPlan.TYPE_EVENING, h, m,
-                                    )
-                                    pregReminders = ReminderPreferences.read(context)
-                                },
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Period, fertile and daily log reminder time: " +
-                                "%02d:00".format(settings.reminderHour) +
-                                ". Pregnancy reminders use the times above.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Slider(settings.reminderHour.coerceIn(5, 22).toFloat(),
-                            { onSettings(settings.copy(reminderHour = it.toInt())) },
-                            valueRange = 5f..22f, steps = 16)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedButton(onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    message = "Notifications are allowed on this Android version."
-                                }
-                            }) { Text("Allow notifications") }
-                            if (!ReminderScheduler.canScheduleExact(context)) {
-                                OutlinedButton(onClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        context.startActivity(
-                                            Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                                .setData(Uri.parse("package:${context.packageName}"))
-                                        )
-                                    }
-                                }) { Text("Allow exact alarms") }
-                            }
-                        }
-                        if (!ReminderScheduler.canScheduleExact(context)) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("Exact alarms aren't granted yet, so reminders may arrive a little late.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-                DividerLine()
-                SettingsRow("Units", if (settings.unitsMetric) "kg, cm" else "lb, ft/in") {
-                    onSettings(settings.copy(unitsMetric = !settings.unitsMetric))
-                }
-                DividerLine()
-                SettingsRow("Dark theme", trailing = {
-                    Switch(settings.darkTheme, { onSettings(settings.copy(darkTheme = it)) })
-                })
-            }
-            Spacer(Modifier.height(20.dp))
-            // Your body: real inputs only — BMI is never shown from defaults.
-            val latestWeight = weightLogs.orEmpty().maxByOrNull { it.dateEpochDay }
-            BodyCard(
-                settings = settings,
-                heightCm = realHeightCm,
-                preWeightKg = realPreWeightKg,
-                latestWeightKg = latestWeight?.weightKg,
-                latestWeightDay = latestWeight?.dateEpochDay,
-                expandedRow = expandedRow,
-                onToggleRow = ::toggleRow,
-                onUnitsMetric = { onSettings(settings.copy(unitsMetric = it)) },
-                onSaveHeight = { cm ->
-                    bodyPrefs.edit().putBoolean(KEY_HEIGHT_ENTERED, true).apply()
-                    heightEntered = true
-                    scope.launch {
-                        runCatching { repo.saveBodyMeasurements(cm, realPreWeightKg) }
-                    }
-                    // Mirror into Settings for screens still reading it.
-                    onSettings(settings.copy(heightCm = cm))
-                    expandedRow = null
-                },
-                onRemoveHeight = {
-                    bodyPrefs.edit().putBoolean(KEY_HEIGHT_ENTERED, false).apply()
-                    heightEntered = false
-                    scope.launch {
-                        runCatching { repo.saveBodyMeasurements(null, realPreWeightKg) }
-                    }
-                    onSettings(settings.copy(heightCm = 165.0))
-                    expandedRow = null
-                },
-                onSavePreWeight = { kg ->
-                    bodyPrefs.edit().putBoolean(KEY_PRE_WEIGHT_ENTERED, true).apply()
-                    preWeightEntered = true
-                    scope.launch {
-                        runCatching { repo.saveBodyMeasurements(realHeightCm, kg) }
-                    }
-                    onSettings(settings.copy(prePregnancyWeightKg = kg))
-                    expandedRow = null
-                },
-                onRemovePreWeight = {
-                    bodyPrefs.edit().putBoolean(KEY_PRE_WEIGHT_ENTERED, false).apply()
-                    preWeightEntered = false
-                    scope.launch {
-                        runCatching { repo.saveBodyMeasurements(realHeightCm, null) }
-                    }
-                    onSettings(settings.copy(prePregnancyWeightKg = 60.0))
-                    expandedRow = null
-                },
-                onLogCurrentWeight = { kg ->
-                    val week = if (settings.mode == Mode.PREGNANCY) {
-                        settings.dueEpochDay?.let {
-                            runCatching {
-                                PregnancyMath.gestationalAge(LocalDate.ofEpochDay(it)).weeks
-                            }.getOrNull()
-                        }
-                    } else null
-                    scope.launch {
-                        runCatching { repo.saveWeight(LocalDate.now(), kg, week) }
-                            .onFailure { message = "That weight couldn't be saved. Please try again." }
-                    }
-                    expandedRow = null
-                },
-            )
-            Spacer(Modifier.height(20.dp))
-            // Personalization (Wave F): revisit or erase her answers.
-            // Answers are encrypted at rest on this phone; the database
-            // itself is not yet encrypted (see ENCRYPTION-DECISION.md).
-            PlumCard {
-                Text(
-                    stringResource(R.string.profile_personalization),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
+                Spacer(Modifier.height(20.dp))
+                BackLink { subScreen = null }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    if (personalAnswers.answeredCount > 0)
-                        stringResource(R.string.profile_personalization_body) +
-                            " ${personalAnswers.answeredCount} answered so far."
-                    else stringResource(R.string.profile_personalization_body),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                )
-                if (personalAnswers.settled) {
+                Text("Reminders", style = MaterialTheme.typography.headlineLarge)
+                if (exploreMode) {
                     Spacer(Modifier.height(12.dp))
-                    planSummary(
-                        personalAnswers,
-                        when (settings.mode) {
-                            Mode.TTC -> "ttc"
-                            Mode.PREGNANCY, Mode.POSTPARTUM, Mode.BABY -> "pregnancy"
-                            Mode.PERIOD -> "period"
-                        },
-                    ).take(3).forEach { line ->
+                    ExploreProfileBanner(onExitExplore)
+                }
+                if (!notificationsGranted || !exactAlarmsGranted) {
+                    Spacer(Modifier.height(12.dp))
+                    if (!notificationsGranted) {
                         Text(
-                            "· $line",
+                            "Notifications aren't allowed, so reminders " +
+                                "can't appear on this phone yet.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            enabled = !exploreMode,
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermission.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Allow notifications") }
+                    }
+                    if (!exactAlarmsGranted) {
+                        if (!notificationsGranted) Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Exact alarms aren't granted yet, so reminders " +
+                                "may arrive a little late.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(bottom = 4.dp),
                         )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            enabled = !exploreMode,
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    context.startActivity(
+                                        Intent(
+                                            AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        ).setData(
+                                            Uri.parse("package:${context.packageName}"),
+                                        ),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Allow exact alarms") }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(
-                        onClick = onOpenQuestions,
+                Spacer(Modifier.height(8.dp))
+                if (settings.discreetMode) {
+                    Text(
+                        "Wording is discreet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    // Hint only; the full explanation lives in the pane.
+                    TextButton(
+                        onClick = { subScreen = ProfileSubScreen.PRIVACY },
                         modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = LeftGridTextButtonPadding,
                     ) {
                         Text(
-                            if (personalAnswers.settled) "Revisit my answers"
-                            else "Answer a few questions",
+                            "Reminders show their full wording — " +
+                                "make them discreet",
                         )
                     }
-                    if (personalAnswers.answeredCount > 0 || personalAnswers.settled) {
-                        TextButton(
-                            onClick = {
-                                PersonalizationStore.clear(context)
-                                onAnswersErased()
-                                message = "Your answers were erased from this phone."
+                }
+                GroupLabel("Cycle")
+                SelvaneToggleRow("Period in two days", settings.remindPeriod,
+                    cycleTime.takeIf { settings.remindPeriod },
+                    enabled = !exploreMode) {
+                    onSettings(settings.copy(remindPeriod = it))
+                }
+                DividerLine()
+                SelvaneToggleRow("Fertile window starts", settings.remindFertile,
+                    cycleTime.takeIf { settings.remindFertile },
+                    enabled = !exploreMode) {
+                    onSettings(settings.copy(remindFertile = it))
+                }
+                DividerLine()
+                SelvaneToggleRow(
+                    stringResource(R.string.reminder_daily_log),
+                    settings.remindDaily, cycleTime.takeIf { settings.remindDaily },
+                    enabled = !exploreMode,
+                ) { onSettings(settings.copy(remindDaily = it)) }
+                if (anyCycleReminder && !exploreMode) {
+                    // Same Earlier/Later grammar as every other reminder
+                    // time — no slider, no giant value. The three cycle
+                    // toggles above share this one time (shown on each
+                    // row); it steps by the hour, clamped 5 AM–10 PM.
+                    ReminderTimeStepper(
+                        hour = settings.reminderHour.coerceIn(5, 22),
+                        minute = 0,
+                        label = "All cycle reminders",
+                        stepMinutes = 60,
+                        clampMinutes = (5 * 60)..(22 * 60),
+                        onChange = { h, _ ->
+                            onSettings(settings.copy(reminderHour = h))
+                        },
+                    )
+                }
+
+                GroupLabel("Wellbeing")
+                SelvaneToggleRow(
+                    stringResource(R.string.reminder_affirmation),
+                    pregReminders.affirmationEnabled,
+                    formatReminderTime(
+                        pregReminders.affirmationHour, pregReminders.affirmationMinute,
+                    ).takeIf { pregReminders.affirmationEnabled },
+                    enabled = !exploreMode,
+                ) { setPregReminder(ReminderPlan.TYPE_AFFIRMATION, it) }
+                if (pregReminders.affirmationEnabled && !exploreMode) {
+                    ReminderTimeStepper(
+                        hour = pregReminders.affirmationHour,
+                        minute = pregReminders.affirmationMinute,
+                        onChange = { h, m ->
+                            ReminderPreferences.setTime(
+                                context, ReminderPlan.TYPE_AFFIRMATION, h, m,
+                            )
+                            pregReminders = ReminderPreferences.read(context)
+                        },
+                    )
+                }
+                DividerLine()
+                SelvaneToggleRow(
+                    stringResource(R.string.reminder_habit),
+                    pregReminders.habitEnabled,
+                    formatReminderTime(pregReminders.habitHour, pregReminders.habitMinute)
+                        .takeIf { pregReminders.habitEnabled },
+                    enabled = !exploreMode,
+                ) { setPregReminder(ReminderPlan.TYPE_HABIT, it) }
+                if (pregReminders.habitEnabled && !exploreMode) {
+                    ReminderTimeStepper(
+                        hour = pregReminders.habitHour,
+                        minute = pregReminders.habitMinute,
+                        onChange = { h, m ->
+                            ReminderPreferences.setTime(
+                                context, ReminderPlan.TYPE_HABIT, h, m,
+                            )
+                            pregReminders = ReminderPreferences.read(context)
+                        },
+                    )
+                    var habitLabelDraft by remember(pregReminders.habitLabel) {
+                        mutableStateOf(pregReminders.habitLabel ?: "")
+                    }
+                    OutlinedTextField(
+                        habitLabelDraft,
+                        { habitLabelDraft = it.take(60) },
+                        label = { Text("Habit name (optional)") },
+                        singleLine = true,
+                        shape = Radius.Control,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            ReminderPreferences.setHabitLabel(context, habitLabelDraft)
+                            pregReminders = ReminderPreferences.read(context)
+                            message = "Habit name saved, only on this phone."
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Save") }
+                    Spacer(Modifier.height(8.dp))
+                }
+                DividerLine()
+                SelvaneToggleRow(
+                    stringResource(R.string.reminder_evening),
+                    pregReminders.eveningEnabled,
+                    formatReminderTime(pregReminders.eveningHour, pregReminders.eveningMinute)
+                        .takeIf { pregReminders.eveningEnabled },
+                    enabled = !exploreMode,
+                ) { setPregReminder(ReminderPlan.TYPE_EVENING, it) }
+                if (pregReminders.eveningEnabled && !exploreMode) {
+                    ReminderTimeStepper(
+                        hour = pregReminders.eveningHour,
+                        minute = pregReminders.eveningMinute,
+                        onChange = { h, m ->
+                            ReminderPreferences.setTime(
+                                context, ReminderPlan.TYPE_EVENING, h, m,
+                            )
+                            pregReminders = ReminderPreferences.read(context)
+                        },
+                    )
+                }
+
+                if (settings.mode == Mode.PREGNANCY) {
+                    GroupLabel(stringResource(R.string.profile_pregnancy_reminders))
+                    SelvaneToggleRow(
+                        "Weekly milestone", pregReminders.weeklyEnabled,
+                        formatReminderTime(pregReminders.weeklyHour, pregReminders.weeklyMinute)
+                            .takeIf { pregReminders.weeklyEnabled },
+                        enabled = !exploreMode,
+                    ) { setPregReminder(ReminderPlan.TYPE_PREG_WEEKLY, it) }
+                    if (pregReminders.weeklyEnabled && !exploreMode) {
+                        ReminderTimeStepper(
+                            hour = pregReminders.weeklyHour,
+                            minute = pregReminders.weeklyMinute,
+                            onChange = { h, m ->
+                                ReminderPreferences.setTime(
+                                    context, ReminderPlan.TYPE_PREG_WEEKLY, h, m,
+                                )
+                                pregReminders = ReminderPreferences.read(context)
                             },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(stringResource(R.string.profile_personalization_erase))
+                        )
+                    }
+                    DividerLine()
+                    SelvaneToggleRow(
+                        "Daily pregnancy note", pregReminders.dailyEnabled,
+                        formatReminderTime(pregReminders.dailyHour, pregReminders.dailyMinute)
+                            .takeIf { pregReminders.dailyEnabled },
+                        enabled = !exploreMode,
+                    ) { setPregReminder(ReminderPlan.TYPE_PREG_DAILY, it) }
+                    if (pregReminders.dailyEnabled && !exploreMode) {
+                        ReminderTimeStepper(
+                            hour = pregReminders.dailyHour,
+                            minute = pregReminders.dailyMinute,
+                            onChange = { h, m ->
+                                ReminderPreferences.setTime(
+                                    context, ReminderPlan.TYPE_PREG_DAILY, h, m,
+                                )
+                                pregReminders = ReminderPreferences.read(context)
+                            },
+                        )
+                    }
+                    DividerLine()
+                    SelvaneToggleRow(
+                        "Vitamin reminder", pregReminders.vitaminEnabled,
+                        formatReminderTime(pregReminders.vitaminHour, pregReminders.vitaminMinute)
+                            .takeIf { pregReminders.vitaminEnabled },
+                        enabled = !exploreMode,
+                    ) { setPregReminder(ReminderPlan.TYPE_PREG_VITAMIN, it) }
+                    if (pregReminders.vitaminEnabled && !exploreMode) {
+                        ReminderTimeStepper(
+                            hour = pregReminders.vitaminHour,
+                            minute = pregReminders.vitaminMinute,
+                            onChange = { h, m ->
+                                ReminderPreferences.setTime(
+                                    context, ReminderPlan.TYPE_PREG_VITAMIN, h, m,
+                                )
+                                pregReminders = ReminderPreferences.read(context)
+                            },
+                        )
+                    }
+                    DividerLine()
+                    // Value = when the reminder actually arrives:
+                    // day before normally, two hours before near-term,
+                    // none when under two hours away or past.
+                    val appointmentCopy =
+                        appointmentReminderCopy(pregReminders.appointment)
+                    SelvaneToggleRow(
+                        "Appointment reminder", pregReminders.appointmentEnabled,
+                        if (!pregReminders.appointmentEnabled) null
+                        else appointmentCopy.first,
+                        enabled = !exploreMode,
+                        sublabel = appointmentCopy.second,
+                        // Value is short ("Day before"); the full
+                        // timing (with the clock time) is spoken.
+                        valueDescription = appointmentCopy.third,
+                    ) { setPregReminder(ReminderPlan.TYPE_APPOINTMENT, it) }
+                    if (pregReminders.appointmentEnabled) {
+                        SettingsRow(
+                            "Appointment date",
+                            pregReminders.appointment?.let { appt ->
+                                appt.toLocalDate().format(dateFmt)
+                            } ?: "Not set",
+                        ) { if (!explorePaused()) dateTarget = ProfileDateTarget.APPOINTMENT }
+                        pregReminders.appointment?.let { appt ->
+                            // This stepper edits the appointment's own
+                            // time; the reminder follows it a day earlier.
+                            ReminderTimeStepper(
+                                hour = appt.hour,
+                                minute = appt.minute,
+                                label = "Appointment time · " +
+                                    formatReminderTime(appt.hour, appt.minute),
+                                onChange = { h, m ->
+                                    if (!exploreMode) ReminderPreferences.setAppointment(
+                                        context, appt.toLocalDate(), h, m,
+                                    )
+                                    pregReminders =
+                                        ReminderPreferences.read(context)
+                                },
+                            )
+                        }
+                        if (pregReminders.appointment != null) {
+                            TextButton(
+                                onClick = {
+                                    if (!explorePaused()) ReminderPreferences.clearAppointment(context)
+                                    pregReminders = ReminderPreferences.read(context)
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = LeftGridTextButtonPadding,
+                            ) { Text("Clear appointment date") }
                         }
                     }
                 }
+
+                // Bottom breathing room only: the Scaffold already
+                // pads content clear of the navigation bar, so 28dp
+                // (not 96) keeps the last row off the bar's top edge
+                // without a screen of dead scroll.
+                Spacer(Modifier.height(28.dp))
             }
-            Spacer(Modifier.height(20.dp))
-            // Privacy centre
-            Card(
-                Modifier.fillMaxWidth()
-                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.35f), Radius.Card),
-                shape = Radius.Card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        }
+        ProfileSubScreen.PRIVACY -> {
+            // Privacy, discretion & terms pane: every verbose explanation
+            // that used to sit on Profile lives here, once. Sections are
+            // collapsible (Discretion open first, its toggles reachable
+            // without scrolling reading matter); TOC chips expand and
+            // jump to a section instead of dumping the whole pane on her.
+            val privacyScroll = rememberScrollState()
+            val sectionOffsets = remember { mutableMapOf<String, Int>() }
+            var expandedSections by remember {
+                mutableStateOf(setOf("discretion"))
+            }
+            fun sectionAnchor(key: String) = Modifier.onGloballyPositioned {
+                sectionOffsets[key] = it.positionInParent().y.toInt()
+            }
+            fun toggleSection(key: String) {
+                expandedSections = if (key in expandedSections) {
+                    expandedSections - key
+                } else {
+                    expandedSections + key
+                }
+            }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(privacyScroll)
+                    .padding(horizontal = 24.dp),
             ) {
-                Column(Modifier.padding(Space.Card)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                        stringResource(R.string.privacy_centre_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                            modifier = Modifier.weight(1f))
-                        Icon(SelvaneIcons.Lock, contentDescription = null,
-                            tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
+                Spacer(Modifier.height(20.dp))
+                BackLink { subScreen = null }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Privacy, discretion & terms",
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+                Spacer(Modifier.height(12.dp))
+                if (exploreMode) ExploreProfileBanner(onExitExplore)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        "discretion" to "Discretion",
+                        "phone" to "On this phone",
+                        "data" to "Your data",
+                        "predictions" to "Predictions",
+                        "terms" to "Terms",
+                        "about" to "About",
+                    ).forEach { (key, label) ->
+                        // Jump chips, not choices: selectable = false so
+                        // TalkBack hears a button, not a selection state.
+                        // The highlight only mirrors "section is open".
+                        SelvaneChip(
+                            label,
+                            selected = key in expandedSections,
+                            selectable = false,
+                        ) {
+                            // Expanding never moves this section's own
+                            // header, so the recorded offset stays true.
+                            expandedSections = expandedSections + key
+                            sectionOffsets[key]?.let { offset ->
+                                scope.launch { privacyScroll.animateScrollTo(offset) }
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    // Monthly vault report: proof, not slogan — every number
-                    // below is counted from her record or read from Android
-                    // itself, and she can verify the permissions in Settings.
+                }
+
+                Box(sectionAnchor("discretion")) {
+                    PaneSection(
+                        stringResource(R.string.profile_discretion),
+                        expanded = "discretion" in expandedSections,
+                    ) { toggleSection("discretion") }
+                }
+                if ("discretion" in expandedSections) {
+                    PrivacyToggle(
+                        label = "Discreet notifications",
+                        explanation = "Reminders say only \u201CA quiet note from Selvane\u201D — " +
+                            "nothing about periods or fertile days, even on the lock screen. " +
+                            "A habit name shows in the reminder itself, never on the " +
+                            "lock screen and never in discreet mode.",
+                        checked = settings.discreetMode,
+                        enabled = !exploreMode,
+                    ) { onSettings(settings.copy(discreetMode = it)) }
+                    DividerLine()
+                    PrivacyToggle(
+                        label = "Hide from recent apps",
+                        explanation = "Selvane won't appear in recent apps, and screenshots " +
+                            "are blocked while this is on. Open it again from its icon.",
+                        checked = settings.hideFromRecents,
+                        enabled = !exploreMode,
+                    ) { onSettings(settings.copy(hideFromRecents = it)) }
+                    DividerLine()
+                    PrivacyToggle(
+                        label = "Auto-download content",
+                        // The nothing-leaves promise is stated once, in
+                        // Your data — not repeated under every toggle.
+                        explanation = "New stories, backgrounds and soundscapes download " +
+                            "automatically from Selvane's server (big files on " +
+                            "Wi-Fi only). Downloads only — your record is never sent.",
+                        checked = settings.autoDownload,
+                        enabled = !exploreMode,
+                    ) { onSettings(settings.copy(autoDownload = it)) }
+                    DividerLine()
+                    val biometricAvailable = remember { biometricReady(context) }
+                    PrivacyToggle(
+                        label = "Fingerprint or face",
+                        explanation = when {
+                            settings.biometricUnlock && !pinSet ->
+                                "Saved on, but it can't work without a PIN — " +
+                                    "set a PIN lock on Profile, or turn this off."
+                            settings.biometricUnlock && !biometricAvailable ->
+                                "Saved on, but this phone has no fingerprint " +
+                                    "or face set up, so your PIN does the job."
+                            !pinSet -> "Set a PIN lock on Profile first — fingerprint " +
+                                "or face sits beside it, never instead of it."
+                            !biometricAvailable -> "This phone has no fingerprint or face " +
+                                "set up, so your PIN does the job."
+                            else -> "Fingerprint or face opens Selvane. " +
+                                "Your PIN always works too."
+                        },
+                        // Checked shows the stored choice, never a masked one;
+                        // turning it off is always allowed.
+                        checked = settings.biometricUnlock,
+                        enabled = !exploreMode &&
+                            ((pinSet && biometricAvailable) ||
+                                settings.biometricUnlock),
+                    ) { onSettings(settings.copy(biometricUnlock = it)) }
+                }
+
+                Box(sectionAnchor("phone")) {
+                    PaneSection(
+                        "On this phone",
+                        expanded = "phone" in expandedSections,
+                    ) { toggleSection("phone") }
+                }
+                if ("phone" in expandedSections) {
+                    // Vault report: proof, not slogan — every number is
+                    // counted from her record or read from Android itself.
                     val monthName = LocalDate.now().month
                         .getDisplayName(TextStyle.FULL, Locale.getDefault())
-                    Text("$monthName, on this phone",
-                        color = Brand.Apricot, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "$monthName, on this phone",
+                        // tertiary: Apricot on dark, deepened apricot
+                        // on light (4.98:1 on Ivory).
+                        color = MaterialTheme.colorScheme.tertiary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(4.dp))
                     val dbBytes = remember {
                         runCatching { context.getDatabasePath("cycle-offline.db").length() }
                             .getOrDefault(0L)
                     }
-                    val heldPermissions = remember {
+                    // Requested is not held: read both lists from
+                    // Android, keyed on the resume-refreshed grant
+                    // state so revoking in system settings shows here.
+                    val permissionLists = remember(
+                        notificationsGranted, exactAlarmsGranted,
+                    ) {
                         runCatching {
                             @Suppress("DEPRECATION")
-                            context.packageManager
-                                .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-                                .requestedPermissions?.toList().orEmpty()
-                        }.getOrDefault(emptyList())
+                            val info = context.packageManager.getPackageInfo(
+                                context.packageName, PackageManager.GET_PERMISSIONS,
+                            )
+                            val requested =
+                                info.requestedPermissions?.toList().orEmpty()
+                            val flags = info.requestedPermissionsFlags
+                            val granted = requested.filterIndexed { index, permission ->
+                                when (permission) {
+                                    // Special-access permissions: the
+                                    // scheduler/notification checks are
+                                    // the truth, not the install flag.
+                                    Manifest.permission.SCHEDULE_EXACT_ALARM ->
+                                        exactAlarmsGranted
+                                    Manifest.permission.POST_NOTIFICATIONS ->
+                                        notificationsGranted
+                                    else -> flags != null && index < flags.size &&
+                                        flags[index] and
+                                        android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+                                }
+                            }
+                            requested to granted
+                        }.getOrDefault(emptyList<String>() to emptyList())
                     }
-                    val hasInternet = Manifest.permission.INTERNET in heldPermissions
+                    val (requestedPermissions, grantedPermissions) = permissionLists
                     VaultRow(
                         "Held on this phone",
                         if (!vaultLoaded) "Counting…"
@@ -975,20 +1078,16 @@ fun ProfileScreen(
                             }
                         },
                     )
-                    VaultRow(
-                        "Sent anywhere",
-                        if (hasInternet) "0 bytes of your data — downloads only bring content in, nothing of yours goes out"
-                        else "0 bytes — Selvane has no internet permission",
-                    )
+                    // Just the number: the promise behind it is stated
+                    // once, in Your data below. Downloads are inbound
+                    // and disclosed there (and in the cache row below).
+                    VaultRow("Your record sent anywhere", "0 bytes")
                     val cdnCachedBytes = remember {
-                        runCatching { app.cycleoffline.data.RemotePackStore.cachedBytes(context) }
+                        runCatching { RemotePackStore.cachedBytes(context) }
                             .getOrDefault(0L)
                     }
                     if (cdnCachedBytes > 0L) {
-                        VaultRow(
-                            "Downloaded media cache",
-                            formatBytes(cdnCachedBytes),
-                        )
+                        VaultRow("Downloaded media cache", formatBytes(cdnCachedBytes))
                     }
                     VaultRow(
                         "Last encrypted export",
@@ -996,122 +1095,631 @@ fun ProfileScreen(
                             ?: "None yet",
                     )
                     VaultRow(
-                        "Permissions held",
-                        heldPermissions.map { humanPermission(it) }
+                        "Permissions granted",
+                        grantedPermissions.map { humanPermission(it) }
                             .ifEmpty { listOf("None") }.joinToString(" · "),
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Predictions are estimates, not medical advice or contraception.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium)
+                    VaultRow(
+                        "Permissions requested",
+                        requestedPermissions.map { humanPermission(it) }
+                            .ifEmpty { listOf("None") }.joinToString(" · "),
+                    )
                 }
+
+                Box(sectionAnchor("data")) {
+                    PaneSection(
+                        "Your data",
+                        expanded = "data" in expandedSections,
+                    ) { toggleSection("data") }
+                }
+                if ("data" in expandedSections) {
+                    // The one statement of the promise; downloads, the
+                    // vault row and the entry row no longer repeat it.
+                    PaneText(stringResource(R.string.privacy_nothing_leaves))
+                    // Inbound is disclosed plainly: content packs come
+                    // from Selvane's server; the record never goes out.
+                    PaneText(stringResource(R.string.privacy_downloads_body))
+                    PaneText(
+                        "Your name is used only for greetings here. Your " +
+                            "setup answers can be revisited or erased from Profile.",
+                    )
+                    // No backup paragraph: export/import explain
+                    // themselves in the Backup sheet and its dialogs.
+                    PaneText(
+                        "Switching mode never deletes your logs, letters or " +
+                            "history. Pregnancy reminders pause when you leave " +
+                            "pregnancy, and your choices are kept for if you return.",
+                    )
+                }
+
+                Box(sectionAnchor("predictions")) {
+                    PaneSection(
+                        "How predictions work",
+                        expanded = "predictions" in expandedSections,
+                    ) { toggleSection("predictions") }
+                }
+                if ("predictions" in expandedSections) {
+                    PaneText(
+                        "Predictions come from the cycle, period and luteal lengths " +
+                            "you set under Cycle & dates. With smart-calculate on, " +
+                            "Selvane learns from your history instead and ignores " +
+                            "irregular cycles.",
+                    )
+                    PaneText(
+                        "A due date is worked out as 280 days from the " +
+                            "first day of your last period. Change it whenever your " +
+                            "dates change.",
+                    )
+                    PaneText(
+                        "BMI is worked out from the height and weight you enter, " +
+                            "and only then — Selvane never guesses it from sample " +
+                            "numbers.",
+                    )
+                }
+
+                Box(sectionAnchor("terms")) {
+                    PaneSection(
+                        "Terms",
+                        expanded = "terms" in expandedSections,
+                    ) { toggleSection("terms") }
+                }
+                if ("terms" in expandedSections) {
+                    PaneText(stringResource(R.string.privacy_predictions_estimate))
+                    PaneText(
+                        "Stories, articles and soundscapes are general " +
+                            "information for your personal use in Selvane — " +
+                            "they don't replace care from your own clinician.",
+                    )
+                    PaneText(
+                        "Delete everything removes your logs, letters, weights, " +
+                            "answers, PIN and reminders from this phone and returns " +
+                            "Selvane to first-run. Encrypted backups you exported, " +
+                            "and photos in your phone's gallery, are not touched.",
+                    )
+                }
+
+                Box(sectionAnchor("about")) {
+                    PaneSection(
+                        "About",
+                        expanded = "about" in expandedSections,
+                    ) { toggleSection("about") }
+                }
+                if ("about" in expandedSections) {
+                    PaneText(
+                        "${Brand.AppName} ${app.cycleoffline.BuildConfig.VERSION_NAME} — ${Brand.Tagline}",
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
             }
-            Spacer(Modifier.height(20.dp))
-            // Discretion: privacy she can feel, each toggle explained honestly.
-            PlumCard {
-                Text(stringResource(R.string.profile_discretion),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(8.dp))
-                PrivacyToggle(
-                    label = "Discreet notifications",
-                    explanation = "Reminders say only \u201CA quiet note from Selvane\u201D — " +
-                        "nothing about periods or fertile days, even on the lock screen.",
-                    checked = settings.discreetMode,
-                ) { onSettings(settings.copy(discreetMode = it)) }
-                DividerLine()
-                PrivacyToggle(
-                    label = "Hide from recent apps",
-                    explanation = "Selvane won't appear in recent apps, and screenshots " +
-                        "are blocked while this is on. Open it again from its icon.",
-                    checked = settings.hideFromRecents,
-                ) { onSettings(settings.copy(hideFromRecents = it)) }
-                DividerLine()
-                PrivacyToggle(
-                    label = "Auto-download content",
-                    explanation = "New stories, backgrounds and soundscapes download " +
-                        "automatically (big files on Wi-Fi only). Nothing of yours is " +
-                        "ever sent — downloads only bring content in.",
-                    checked = settings.autoDownload,
-                ) { onSettings(settings.copy(autoDownload = it)) }
-                DividerLine()
-                val biometricAvailable = remember { biometricReady(context) }
-                PrivacyToggle(
-                    label = "Fingerprint or face",
-                    explanation = when {
-                        !pinSet -> "Set a PIN below first — fingerprint or face sits " +
-                            "beside it, never instead of it."
-                        !biometricAvailable -> "This phone has no fingerprint or face " +
-                            "set up, so your PIN does the job."
-                        else -> "Fingerprint or face opens Selvane. " +
-                            "Your PIN always works too."
-                    },
-                    checked = settings.biometricUnlock && pinSet && biometricAvailable,
-                    enabled = pinSet && biometricAvailable,
-                ) { onSettings(settings.copy(biometricUnlock = it)) }
-            }
-            if (showExportPrompt) {
+        }
+        null -> {
+            // Profile proper (distill): identity + three quiet groups of
+            // rows, no cards, no header. Detail lives in sheets and the
+            // two sub-screens above.
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+            ) {
                 Spacer(Modifier.height(20.dp))
-                Card(
-                    Modifier.fillMaxWidth(),
-                    shape = Radius.Card,
-                    colors = CardDefaults.cardColors(containerColor = Brand.PlumDeep),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                Text(
+                    stringResource(R.string.profile_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (exploreMode) ExploreProfileBanner(onExitExplore)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .clickable { if (!explorePaused()) nameDialog = true }
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                settings.userName.ifBlank { "Add your name" } +
+                                ", " + modeLongLabel(settings.mode) +
+                                if (vaultLoaded) ", $recordCount records" else "" +
+                                ". Edit your name"
+                            role = Role.Button
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(Modifier.padding(Space.Card)) {
-                        Text("Your garden is growing",
-                            style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(8.dp))
+                    AvatarDisc(settings.userName, size = 52)
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            "$recordCount records, all on this one phone. " +
-                                "Keep an encrypted copy somewhere safe, in case the phone is lost?",
+                            settings.userName.ifBlank { "Add your name" },
+                            color = if (settings.userName.isBlank()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (!vaultLoaded) modeLongLabel(settings.mode)
+                            else modeLongLabel(settings.mode) + " · " +
+                                if (recordCount == 1) "1 record"
+                                else "$recordCount records",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = RowTextStyles.value,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // Same fixed chevron box/column as SettingsRow.
+                    Box(
+                        Modifier.size(SelvaneIcons.IconSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            SelvaneIcons.ChevronRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(SelvaneIcons.IconSize),
+                        )
+                    }
+                }
+
+                GroupLabel("Tracking")
+                SettingsRow("Tracking mode", modePillLabel(settings.mode)) {
+                    if (!explorePaused()) sheet = ProfileSheet.MODE
+                }
+                DividerLine()
+                SettingsRow(
+                    "Cycle & dates",
+                    if (settings.mode == Mode.PREGNANCY && settings.dueEpochDay != null)
+                        "Due " + LocalDate.ofEpochDay(settings.dueEpochDay!!)
+                            .format(shortFmt)
+                    // One line, units attached: "28d cycle · 5d period".
+                    // Luteal length lives in the sheet (and in the
+                    // spoken description below), not squeezed in here.
+                    else "${settings.cycleLength}d cycle · " +
+                        "${settings.periodLength}d period",
+                    valueDescription =
+                        if (settings.mode == Mode.PREGNANCY &&
+                            settings.dueEpochDay != null
+                        ) null
+                        else "Cycle ${settings.cycleLength} days, " +
+                            "period ${settings.periodLength} days, " +
+                            "luteal ${settings.lutealLength} days",
+                    // The value is the data and the label is short
+                    // enough to wrap in full ("Cycle &" / "dates") at
+                    // 360dp x1.3, so this row trades the 45% cap for
+                    // the label-wrap guarantee and the value stays
+                    // on one line instead of ellipsising.
+                    valueMaxFraction = 0.62f,
+                ) { if (!explorePaused()) sheet = ProfileSheet.CYCLE }
+                DividerLine()
+                SettingsRow(
+                    "Reminders",
+                    when {
+                        enabledReminderCount == 0 -> "Off"
+                        // Short value ("3 on · muted") fits the 45%
+                        // cap at 360dp x1.3 without ellipsising; the
+                        // full wording is spoken via valueDescription.
+                        !notificationsGrantedMain ->
+                            "$enabledReminderCount on · muted"
+                        else -> "$enabledReminderCount on"
+                    },
+                    valueDescription =
+                        if (enabledReminderCount > 0 &&
+                            !notificationsGrantedMain
+                        ) {
+                            "$enabledReminderCount reminders on, but " +
+                                "notifications are off, so they can't " +
+                                "appear on this phone"
+                        } else null,
+                ) { subScreen = ProfileSubScreen.REMINDERS }
+
+                GroupLabel("You")
+                SettingsRow(
+                    "Body",
+                    when {
+                        bmiValue != null ->
+                            "BMI " + String.format(Locale.US, "%.1f", bmiValue)
+                        realHeightCm != null ->
+                            formatHeight(realHeightCm, settings.unitsMetric)
+                        else -> "Not set"
+                    },
+                ) { if (!explorePaused()) sheet = ProfileSheet.BODY }
+                DividerLine()
+                SettingsRow(
+                    "Your answers",
+                    if (personalAnswers.answeredCount > 0)
+                        "${personalAnswers.answeredCount} answered"
+                    else "None yet",
+                ) { if (!explorePaused()) sheet = ProfileSheet.ANSWERS }
+
+                GroupLabel("General")
+                // Binary on purpose: darkTheme is a stored Boolean
+                // carried in backups; a third "system" option would
+                // change that storage/backup contract, so it waits
+                // for a deliberate migration, not a UI tweak.
+                SelvaneToggleRow(
+                    "Dark theme", settings.darkTheme, enabled = !exploreMode,
+                ) {
+                    onSettings(settings.copy(darkTheme = it))
+                }
+                DividerLine()
+                SettingsRow(
+                    "Units",
+                    if (settings.unitsMetric) "kg, cm" else "lb, ft/in",
+                ) { if (!explorePaused()) sheet = ProfileSheet.UNITS }
+
+                GroupLabel("Privacy & data")
+                SettingsRow(
+                    "Privacy, discretion & terms",
+                    // Short value: the label is the long one here and
+                    // must wrap in full at 360dp x1.3; the spoken
+                    // description still names everything inside.
+                    "Discretion",
+                    valueDescription = "Discretion, downloads, fingerprint",
+                ) { subScreen = ProfileSubScreen.PRIVACY }
+                DividerLine()
+                SettingsRow(
+                    "Backup",
+                    // Short values that fit the 45% cap at 360dp x1.3
+                    // without ellipsising; the nudge ("worth a copy")
+                    // is spoken in full via valueDescription.
+                    when {
+                        lastExportDay != null && showExportPrompt ->
+                            LocalDate.ofEpochDay(lastExportDay!!)
+                                .format(shortFmt) + " · copy due"
+                        lastExportDay != null ->
+                            "Exported " + LocalDate.ofEpochDay(lastExportDay!!)
+                                .format(shortFmt)
+                        showExportPrompt -> "Copy due"
+                        else -> "No export yet"
+                    },
+                    valueDescription = when {
+                        lastExportDay != null && showExportPrompt ->
+                            "Last export " +
+                                LocalDate.ofEpochDay(lastExportDay!!)
+                                    .format(shortFmt) +
+                                ", worth making a copy"
+                        showExportPrompt ->
+                            "No export yet, worth making a copy"
+                        else -> null
+                    },
+                ) { sheet = ProfileSheet.BACKUP }
+                DividerLine()
+                // Chevron row, not a toggle: tapping opens PIN setup /
+                // change / remove, it never flips the lock directly.
+                SettingsRow("PIN lock", if (pinSet) "On" else "Off") {
+                    if (!explorePaused()) pinDialog = true
+                }
+                // Fingerprint/face lives in the privacy pane, beside the
+                // other discretion toggles — say so where PIN is managed.
+                TextButton(
+                    onClick = { subScreen = ProfileSubScreen.PRIVACY },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = LeftGridTextButtonPadding,
+                ) {
+                    Text(
+                        if (settings.biometricUnlock)
+                            "Fingerprint or face is on — manage it in " +
+                                "Privacy, discretion & terms"
+                        else
+                            "Fingerprint or face sits beside your PIN, in " +
+                                "Privacy, discretion & terms",
+                    )
+                }
+
+                Spacer(Modifier.height(32.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(
+                        onClick = { deleteDialog = true },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Delete everything", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                // Bottom breathing room: Scaffold padding already
+                // clears the navigation bar (see Reminders).
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+
+    sheet?.let { current ->
+        ModalBottomSheet(
+            onDismissRequest = { sheet = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+            ) {
+                when (current) {
+                    ProfileSheet.MODE -> {
+                        SheetTitle("Tracking mode")
+                        Mode.values().forEach { m ->
+                            CheckRow(
+                                modeLongLabel(m),
+                                checked = settings.mode == m,
+                            ) {
+                                if (m != settings.mode) {
+                                    sheet = null
+                                    requestMode(m)
+                                }
+                            }
+                            if (m != Mode.values().last()) DividerLine()
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "Nothing is deleted.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                    }
+                    ProfileSheet.CYCLE -> {
+                        SheetTitle("Cycle & dates")
+                        SliderBlock(
+                            label = "Cycle length",
+                            valueText = "${settings.cycleLength} days",
+                            value = settings.cycleLength.coerceIn(21, 40).toFloat(),
+                            valueRange = 21f..40f, steps = 18,
+                        ) { onSettings(settings.copy(cycleLength = it.toInt())) }
+                        SliderBlock(
+                            label = "Period length",
+                            valueText = "${settings.periodLength} days",
+                            value = settings.periodLength.coerceIn(2, 10).toFloat(),
+                            valueRange = 2f..10f, steps = 7,
+                        ) { onSettings(settings.copy(periodLength = it.toInt())) }
+                        SliderBlock(
+                            label = "Luteal phase",
+                            valueText = "${settings.lutealLength} days",
+                            value = settings.lutealLength.coerceIn(9, 18).toFloat(),
+                            valueRange = 9f..18f, steps = 8,
+                        ) { onSettings(settings.copy(lutealLength = it.toInt())) }
+                        DividerLine()
+                        SelvaneToggleRow(
+                            "Smart-calculate",
+                            settings.smartCalculate,
+                            enabled = !exploreMode,
+                            sublabel = "Learn from my history, " +
+                                "ignoring irregular cycles",
+                        ) { onSettings(settings.copy(smartCalculate = it)) }
+                        if (settings.mode == Mode.PREGNANCY ||
+                            settings.dueEpochDay != null
+                        ) {
+                            DividerLine()
+                            SettingsRow(
+                                "Due date",
+                                settings.dueEpochDay?.let {
+                                    LocalDate.ofEpochDay(it).format(dateFmt)
+                                } ?: "Not set",
+                            ) {
+                                sheet = null
+                                showDueEdit = true
+                            }
+                        }
+                    }
+                    ProfileSheet.BODY -> {
+                        SheetTitle("Body")
+                        BodySheetContent(
+                            settings = settings,
+                            heightCm = realHeightCm,
+                            preWeightKg = realPreWeightKg,
+                            latestWeightKg = latestWeight?.weightKg,
+                            latestWeightDay = latestWeight?.dateEpochDay,
+                            expandedRow = expandedRow,
+                            onToggleRow = ::toggleRow,
+                            onSaveHeight = { cm ->
+                                bodyPrefs.edit()
+                                    .putBoolean(KEY_HEIGHT_ENTERED, true).apply()
+                                heightEntered = true
+                                scope.launch {
+                                    runCatching {
+                                        repo.saveBodyMeasurements(cm, realPreWeightKg)
+                                    }
+                                }
+                                // Mirror into Settings for screens still reading it.
+                                onSettings(settings.copy(heightCm = cm))
+                                expandedRow = null
+                            },
+                            onRemoveHeight = {
+                                bodyPrefs.edit()
+                                    .putBoolean(KEY_HEIGHT_ENTERED, false).apply()
+                                heightEntered = false
+                                scope.launch {
+                                    runCatching {
+                                        repo.saveBodyMeasurements(null, realPreWeightKg)
+                                    }
+                                }
+                                onSettings(settings.copy(heightCm = 165.0))
+                                expandedRow = null
+                            },
+                            onSavePreWeight = { kg ->
+                                bodyPrefs.edit()
+                                    .putBoolean(KEY_PRE_WEIGHT_ENTERED, true).apply()
+                                preWeightEntered = true
+                                scope.launch {
+                                    runCatching {
+                                        repo.saveBodyMeasurements(realHeightCm, kg)
+                                    }
+                                }
+                                onSettings(settings.copy(prePregnancyWeightKg = kg))
+                                expandedRow = null
+                            },
+                            onRemovePreWeight = {
+                                bodyPrefs.edit()
+                                    .putBoolean(KEY_PRE_WEIGHT_ENTERED, false).apply()
+                                preWeightEntered = false
+                                scope.launch {
+                                    runCatching {
+                                        repo.saveBodyMeasurements(realHeightCm, null)
+                                    }
+                                }
+                                onSettings(settings.copy(prePregnancyWeightKg = 60.0))
+                                expandedRow = null
+                            },
+                            onLogCurrentWeight = { kg ->
+                                val week = if (settings.mode == Mode.PREGNANCY) {
+                                    settings.dueEpochDay?.let {
+                                        runCatching {
+                                            PregnancyMath.gestationalAge(
+                                                LocalDate.ofEpochDay(it),
+                                            ).weeks
+                                        }.getOrNull()
+                                    }
+                                } else null
+                                scope.launch {
+                                    runCatching {
+                                        repo.saveWeight(LocalDate.now(), kg, week)
+                                    }.onFailure {
+                                        message = "That weight couldn't be saved. " +
+                                            "Please try again."
+                                    }
+                                }
+                                expandedRow = null
+                            },
+                        )
+                    }
+                    ProfileSheet.ANSWERS -> {
+                        SheetTitle(stringResource(R.string.profile_personalization))
+                        Text(
+                            if (personalAnswers.answeredCount > 0)
+                                stringResource(R.string.profile_personalization_body) +
+                                    " ${personalAnswers.answeredCount} answered so far."
+                            else stringResource(R.string.profile_personalization_body),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                        if (personalAnswers.settled) {
+                            Spacer(Modifier.height(12.dp))
+                            planSummary(
+                                personalAnswers,
+                                when (settings.mode) {
+                                    Mode.TTC -> "ttc"
+                                    Mode.PREGNANCY, Mode.POSTPARTUM, Mode.BABY ->
+                                        "pregnancy"
+                                    Mode.PERIOD -> "period"
+                                },
+                            ).take(3).forEach { line ->
+                                Text(
+                                    "· $line",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { exportDialog = true }) { Text("Export a copy") }
-                            TextButton(onClick = {
-                                vaultPrefs.edit()
-                                    .putLong("exportPromptDismissedEpochDay", todayEpochDay)
-                                    .apply()
-                                exportPromptDismissedDay = todayEpochDay
-                            }) { Text("Not now") }
+                        OutlinedButton(
+                            onClick = {
+                                if (!explorePaused()) {
+                                    sheet = null
+                                    onOpenQuestions()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                if (personalAnswers.settled) "Revisit my answers"
+                                else "Answer a few questions",
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (personalAnswers.answeredCount > 0 ||
+                            personalAnswers.settled
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = {
+                                    if (explorePaused()) return@TextButton
+                                    PersonalizationStore.clear(context)
+                                    onAnswersErased()
+                                    sheet = null
+                                    message = "Your answers were erased from this phone."
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.profile_personalization_erase,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    ProfileSheet.BACKUP -> {
+                        SheetTitle("Backup")
+                        if (showExportPrompt) {
+                            Text(
+                                "$recordCount records, all on this one phone. " +
+                                    "Keep an encrypted copy somewhere safe, in " +
+                                    "case the phone is lost?",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                contentPadding = LeftGridTextButtonPadding,
+                                onClick = {
+                                    vaultPrefs.edit()
+                                        .putLong(
+                                            "exportPromptDismissedEpochDay",
+                                            todayEpochDay,
+                                        )
+                                        .apply()
+                                    exportPromptDismissedDay = todayEpochDay
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Not now") }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        SettingsRow("Export my data", "encrypted file") {
+                            if (!explorePaused()) {
+                                sheet = null
+                                exportDialog = true
+                            }
+                        }
+                        DividerLine()
+                        Text(
+                            "Importing replaces the data currently in " +
+                                "Selvane. Export a copy first if you want " +
+                                "to keep what's here.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                        SettingsRow("Import data") {
+                            sheet = null
+                            importLauncher.launch(arrayOf("*/*"))
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Last encrypted export: " + (
+                                lastExportDay?.let {
+                                    LocalDate.ofEpochDay(it).format(dateFmt)
+                                } ?: "none yet"
+                                ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                    }
+                    ProfileSheet.UNITS -> {
+                        SheetTitle("Units")
+                        CheckRow(
+                            "Metric", value = "kg, cm",
+                            checked = settings.unitsMetric,
+                        ) {
+                            onSettings(settings.copy(unitsMetric = true))
+                            sheet = null
+                        }
+                        DividerLine()
+                        CheckRow(
+                            "Imperial", value = "lb, ft/in",
+                            checked = !settings.unitsMetric,
+                        ) {
+                            onSettings(settings.copy(unitsMetric = false))
+                            sheet = null
                         }
                     }
                 }
+                // Sheet bottom breathing room; the sheet itself
+                // already sits above the navigation bar.
+                Spacer(Modifier.height(24.dp))
             }
-            Spacer(Modifier.height(20.dp))
-            // Data actions
-            PlumCard {
-                SettingsRow("Export my data", onClick = { exportDialog = true }, trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("encrypted file", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium)
-                        Icon(SelvaneIcons.ArrowForward, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SelvaneIcons.IconSize))
-                    }
-                })
-                DividerLine()
-                SettingsRow("Import data") { importLauncher.launch(arrayOf("*/*")) }
-                DividerLine()
-                SettingsRow("PIN lock", trailing = {
-                    Switch(checked = pinSet, onCheckedChange = { pinDialog = true })
-                })
-                DividerLine()
-                SettingsRow("Delete everything", labelColor = Brand.Danger,
-                    onClick = { deleteDialog = true }, trailing = {
-                        Icon(SelvaneIcons.Delete, contentDescription = "Delete everything",
-                            tint = Brand.Danger, modifier = Modifier.size(SelvaneIcons.IconSize))
-                    })
-            }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                "${Brand.AppName} ${app.cycleoffline.BuildConfig.VERSION_NAME} — ${Brand.Tagline}",
-                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(28.dp))
         }
     }
 
@@ -1128,7 +1736,10 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         SelvaneChip("Due date", selected = !pregnancyStartByLmp) {
                             pregnancyStartByLmp = false; pickedDueDate = null
                         }
@@ -1202,7 +1813,7 @@ fun ProfileScreen(
                 }) { Text("Return to pregnancy") }
             },
             dismissButton = {
-                Row {
+                Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = {
                         confirmPregnancyReturn = false
                         showDueEdit = true
@@ -1312,12 +1923,19 @@ fun ProfileScreen(
                         ),
                     )
                 }
-                onSettings(settings.copy(
+                // "Just rest" turns every reminder off — daily and
+                // all preference types too, not just period/fertile.
+                val nextSettings = settings.copy(
                     mode = nextMode,
                     dueEpochDay = if (clearDue) null else settings.dueEpochDay,
                     remindPeriod = if (rest) false else settings.remindPeriod,
                     remindFertile = if (rest) false else settings.remindFertile,
-                ))
+                    remindDaily = if (rest) false else settings.remindDaily,
+                )
+                onSettings(
+                    if (rest) turnAllRemindersOff(context, nextSettings)
+                    else nextSettings,
+                )
             },
         )
     }
@@ -1359,7 +1977,9 @@ fun ProfileScreen(
             },
             supporting = when (target) {
                 ProfileDateTarget.APPOINTMENT ->
-                    "A reminder arrives the day before, at the same time."
+                    "A reminder arrives the day before at the same time — " +
+                        "or two hours before if you set it nearer the day. " +
+                        "Under two hours away, no reminder is scheduled."
                 ProfileDateTarget.EDIT_DUE, ProfileDateTarget.START_DUE ->
                     "Estimated from a 280-day count. Change it anytime."
                 ProfileDateTarget.EDIT_LMP, ProfileDateTarget.START_LMP ->
@@ -1370,7 +1990,9 @@ fun ProfileScreen(
                 dateTarget = null
                 when (target) {
                     ProfileDateTarget.APPOINTMENT -> {
-                        if (picked.isBefore(today)) {
+                        if (explorePaused()) {
+                            // Paused in explore; banner explains.
+                        } else if (picked.isBefore(today)) {
                             message = "That date has passed. Pick today or a future date."
                         } else {
                             val existing = pregReminders.appointment
@@ -1419,8 +2041,10 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(draft, { draft = it.take(30) },
-                        label = { Text("Name") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth())
+                        label = { Text("Name") },
+                        placeholder = { Text("Add your name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
                 }
             },
             confirmButton = {
@@ -1500,10 +2124,17 @@ fun ProfileScreen(
                                 pregReminders = ReminderPreferences.read(context)
                                 if (report.complete) {
                                     deleteDialog = false
+                                    // Wipe ends explore too: AppRoot's
+                                    // scope, answers and any open sheet
+                                    // must match the wiped pref at once.
+                                    onExploreChanged(false)
+                                    onAnswersErased()
+                                    sheet = null
+                                    subScreen = null
                                     // First-run, auto-download off. Demo data
                                     // cannot re-seed: explore mode is off and
                                     // seedIfEmpty seeds nothing without it.
-                                    onSettings(Settings(
+                                    onSettingsRaw(Settings(
                                         onboarded = false,
                                         darkTheme = settings.darkTheme,
                                         autoDownload = false,
@@ -1521,7 +2152,9 @@ fun ProfileScreen(
                 ) {
                     Text(
                         if (deleting) "Deleting…" else "Delete everything",
-                        color = Brand.Danger,
+                        // error role: Danger on dark, DangerOnLight on
+                        // light (5.42:1 on Ivory; raw Danger is 2.54:1).
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
@@ -1538,6 +2171,7 @@ fun ProfileScreen(
             pinSet = pinSet,
             onDismiss = { pinDialog = false },
             onSet = { pin ->
+                if (explorePaused()) { pinDialog = false; return@PinManageDialog }
                 scope.launch {
                     runCatching { pinStore.setPin(pin) }
                         .onSuccess {
@@ -1548,6 +2182,7 @@ fun ProfileScreen(
                 }
             },
             onRemove = { current ->
+                if (explorePaused()) { pinDialog = false; return@PinManageDialog }
                 scope.launch {
                     if (pinStore.verify(current)) {
                         pinStore.clearPin(); pinSet = false; pinDialog = false
@@ -1598,8 +2233,14 @@ fun ProfileScreen(
                         // Context writes embedded letter photos back to
                         // app storage and repoints the letters at them.
                         repo.restore(data, context)
-                        // A restored record is a real profile, never explore.
+                        // A restored record is a real profile, never
+                        // explore — tell AppRoot so its scope/UI match
+                        // the pref immediately, and close Profile's
+                        // sheet/sub-screen over the restored record.
                         ExploreModePrefs.setExplore(context, false)
+                        onExploreChanged(false)
+                        sheet = null
+                        subScreen = null
                         // Body-entered flags and pregnancy reminders ride in
                         // the backup map beside the Settings fields.
                         val restoredHeight = data.bodyProfile?.heightCm != null ||
@@ -1642,7 +2283,7 @@ fun ProfileScreen(
                             ReminderPreferences.clearAppointment(context)
                         }
                         pregReminders = ReminderPreferences.read(context)
-                        onSettings(settings.applyBackupMap(data.settings))
+                        onSettingsRaw(settings.applyBackupMap(data.settings))
                         message = "Backup imported. Welcome back."
                     } catch (e: Exception) {
                         message = "Import failed — wrong password or damaged file."
@@ -1662,15 +2303,10 @@ fun ProfileScreen(
     }
 }
 
-/**
- * Height, weight before pregnancy, current weight and BMI.
- *
- * Values are stored metric (body_profile via Repository.saveBodyMeasurements,
- * mirrored into Settings for legacy readers, and weight_logs via
- * Repository.saveWeight); imperial is display/input only.
- * BMI is shown only when height was actually entered and a real weight
- * exists — the 165 cm / 60 kg Settings defaults never produce a number.
- */
+private enum class ProfileSheet { MODE, CYCLE, BODY, ANSWERS, BACKUP, UNITS }
+
+private enum class ProfileSubScreen { REMINDERS, PRIVACY }
+
 private enum class ProfileDateTarget { START_DUE, START_LMP, EDIT_DUE, EDIT_LMP, APPOINTMENT }
 
 private enum class ProfilePregnancyEnding { ARRIVED, ENDED, EXPLORING }
@@ -1830,8 +2466,18 @@ private fun EndOfPregnancyDialog(
     )
 }
 
+/**
+ * Height, weight before pregnancy, current weight and BMI.
+ *
+ * Values are stored metric (body_profile via Repository.saveBodyMeasurements,
+ * mirrored into Settings for legacy readers, and weight_logs via
+ * Repository.saveWeight); imperial is display/input only.
+ * BMI is shown only when height was actually entered and a real weight
+ * exists — the 165 cm / 60 kg Settings defaults never produce a number.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BodyCard(
+private fun BodySheetContent(
     settings: Settings,
     heightCm: Double?,
     preWeightKg: Double?,
@@ -1839,7 +2485,6 @@ private fun BodyCard(
     latestWeightDay: Long?,
     expandedRow: String?,
     onToggleRow: (String) -> Unit,
-    onUnitsMetric: (Boolean) -> Unit,
     onSaveHeight: (Double) -> Unit,
     onRemoveHeight: () -> Unit,
     onSavePreWeight: (Double) -> Unit,
@@ -1866,304 +2511,279 @@ private fun BodyCard(
         return kg.takeIf { it in WEIGHT_MIN_KG..WEIGHT_MAX_KG }
     }
 
-    PlumCard {
-        Text("Your body",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelvaneChip("Metric", selected = metric) { onUnitsMetric(true) }
-            SelvaneChip("Imperial", selected = !metric) { onUnitsMetric(false) }
+    SettingsRow(
+        "Height",
+        heightCm?.let { formatHeight(it, metric) } ?: "Not set",
+    ) { onToggleRow("height") }
+    if (expandedRow == "height") {
+        var cmDraft by remember(metric, heightEntered) {
+            mutableStateOf(if (metric) heightCm?.let { decimalDraft(it) } ?: "" else "")
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (metric) "Centimetres and kilograms." else "Feet, inches and pounds.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        DividerLine()
-        SettingsRow(
-            "Height",
-            heightCm?.let { formatHeight(it, metric) } ?: "Not set",
-        ) { onToggleRow("height") }
-        if (expandedRow == "height") {
-            var cmDraft by remember(metric, heightEntered) {
-                mutableStateOf(if (metric) heightCm?.let { decimalDraft(it) } ?: "" else "")
-            }
-            var ftDraft by remember(metric, heightEntered) {
-                mutableStateOf(
-                    if (!metric) heightCm?.let {
-                        ((it / CM_PER_INCH).roundToInt() / 12).toString()
-                    } ?: "" else ""
+        var ftDraft by remember(metric, heightEntered) {
+            mutableStateOf(
+                if (!metric) heightCm?.let {
+                    ((it / CM_PER_INCH).roundToInt() / 12).toString()
+                } ?: "" else ""
+            )
+        }
+        var inDraft by remember(metric, heightEntered) {
+            mutableStateOf(
+                if (!metric) heightCm?.let {
+                    ((it / CM_PER_INCH).roundToInt() % 12).toString()
+                } ?: "" else ""
+            )
+        }
+        var error by remember(metric) { mutableStateOf<String?>(null) }
+        Column(Modifier.padding(bottom = 16.dp)) {
+            if (metric) {
+                OutlinedTextField(
+                    cmDraft, { cmDraft = cleanDecimal(it) },
+                    label = { Text("Height in centimetres") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 )
-            }
-            var inDraft by remember(metric, heightEntered) {
-                mutableStateOf(
-                    if (!metric) heightCm?.let {
-                        ((it / CM_PER_INCH).roundToInt() % 12).toString()
-                    } ?: "" else ""
-                )
-            }
-            var error by remember(metric) { mutableStateOf<String?>(null) }
-            Column(Modifier.padding(bottom = 16.dp)) {
-                if (metric) {
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
-                        cmDraft, { cmDraft = cleanDecimal(it) },
-                        label = { Text("Height in centimetres") },
+                        ftDraft, { ftDraft = it.filter { c -> c.isDigit() }.take(1) },
+                        label = { Text("Feet") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    )
+                    OutlinedTextField(
+                        inDraft, { inDraft = cleanDecimal(it) },
+                        label = { Text("Inches") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            ftDraft, { ftDraft = it.filter { c -> c.isDigit() }.take(1) },
-                            label = { Text("Feet") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        )
-                        OutlinedTextField(
-                            inDraft, { inDraft = cleanDecimal(it) },
-                            label = { Text("Inches") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        )
-                    }
                 }
-                error?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
-                        val cm = if (metric) parseDecimal(cmDraft)
-                        else {
-                            val ft = ftDraft.toIntOrNull()
-                            val inches = parseDecimal(inDraft)
-                            if (ft == null || inches == null || inches >= 12.0) null
-                            else (ft * 12 + inches) * CM_PER_INCH
-                        }
-                        if (cm == null || cm !in HEIGHT_MIN_CM..HEIGHT_MAX_CM) {
-                            error = if (metric)
-                                "Enter a height between ${HEIGHT_MIN_CM.roundToInt()} and " +
-                                    "${HEIGHT_MAX_CM.roundToInt()} cm."
-                            else "Enter a height between 3 ft 4 in and 7 ft 3 in, " +
-                                "with inches under 12."
-                        } else onSaveHeight(cm)
-                    }) { Text("Save height") }
-                    if (heightEntered) {
-                        TextButton(onClick = onRemoveHeight, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove") }
+            }
+            error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
+                    val cm = if (metric) parseDecimal(cmDraft)
+                    else {
+                        val ft = ftDraft.toIntOrNull()
+                        val inches = parseDecimal(inDraft)
+                        if (ft == null || inches == null || inches >= 12.0) null
+                        else (ft * 12 + inches) * CM_PER_INCH
                     }
+                    if (cm == null || cm !in HEIGHT_MIN_CM..HEIGHT_MAX_CM) {
+                        error = if (metric)
+                            "Enter a height between ${HEIGHT_MIN_CM.roundToInt()} and " +
+                                "${HEIGHT_MAX_CM.roundToInt()} cm."
+                        else "Enter a height between 3 ft 4 in and 7 ft 3 in, " +
+                            "with inches under 12."
+                    } else onSaveHeight(cm)
+                }) { Text("Save height") }
+                if (heightEntered) {
+                    TextButton(onClick = onRemoveHeight, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove") }
                 }
             }
         }
-        DividerLine()
-        SettingsRow(
-            "Weight before pregnancy",
-            preWeightKg?.let { formatWeight(it, metric) } ?: "Not set",
-        ) { onToggleRow("preWeight") }
-        if (expandedRow == "preWeight") {
-            var draft by remember(metric, preWeightEntered) {
-                mutableStateOf(
-                    preWeightKg?.let {
-                        decimalDraft(if (metric) it else it * LB_PER_KG)
-                    } ?: ""
-                )
-            }
-            var error by remember(metric) { mutableStateOf<String?>(null) }
-            Column(Modifier.padding(bottom = 16.dp)) {
-                Text(
-                    "Used only for BMI and pregnancy weight reference on this phone.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    draft, { draft = cleanDecimal(it) },
-                    label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                )
-                error?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
-                        val kg = parseWeightKg(draft)
-                        if (kg == null) error = "Enter a weight ${weightRangeText()}."
-                        else onSavePreWeight(kg)
-                    }) { Text("Save weight") }
-                    if (preWeightEntered) {
-                        TextButton(onClick = onRemovePreWeight, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove") }
-                    }
-                }
-            }
+    }
+    DividerLine()
+    SettingsRow(
+        "Weight before pregnancy",
+        preWeightKg?.let { formatWeight(it, metric) } ?: "Not set",
+    ) { onToggleRow("preWeight") }
+    if (expandedRow == "preWeight") {
+        var draft by remember(metric, preWeightEntered) {
+            mutableStateOf(
+                preWeightKg?.let {
+                    decimalDraft(if (metric) it else it * LB_PER_KG)
+                } ?: ""
+            )
         }
-        DividerLine()
-        SettingsRow(
-            "Current weight",
-            latestWeightKg?.let { kg ->
-                formatWeight(kg, metric) + (latestWeightDay?.let { day ->
-                    " · " + LocalDate.ofEpochDay(day).format(shortFmt)
-                } ?: "")
-            } ?: "Not logged",
-        ) { onToggleRow("currentWeight") }
-        if (expandedRow == "currentWeight") {
-            var draft by remember(metric, latestWeightKg) {
-                mutableStateOf(
-                    latestWeightKg?.let {
-                        decimalDraft(if (metric) it else it * LB_PER_KG)
-                    } ?: ""
-                )
+        var error by remember(metric) { mutableStateOf<String?>(null) }
+        Column(Modifier.padding(bottom = 16.dp)) {
+            Text(
+                "Used only for BMI and pregnancy weight reference on this phone.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                draft, { draft = cleanDecimal(it) },
+                label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            )
+            error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
             }
-            var error by remember(metric) { mutableStateOf<String?>(null) }
-            Column(Modifier.padding(bottom = 16.dp)) {
-                Text(
-                    "Logged for today. Logging again today replaces today's entry.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    draft, { draft = cleanDecimal(it) },
-                    label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                )
-                error?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
                     val kg = parseWeightKg(draft)
                     if (kg == null) error = "Enter a weight ${weightRangeText()}."
-                    else onLogCurrentWeight(kg)
-                }) { Text("Log today's weight") }
+                    else onSavePreWeight(kg)
+                }) { Text("Save weight") }
+                if (preWeightEntered) {
+                    TextButton(onClick = onRemovePreWeight, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove") }
+                }
             }
         }
-        DividerLine()
-        val bmiWeightKg = latestWeightKg ?: preWeightKg
-        val bmi = if (heightCm != null && bmiWeightKg != null) {
-            runCatching { BmiMath.bmi(bmiWeightKg, heightCm) }.getOrNull()
-        } else null
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = if (bmi != null)
-                        "BMI ${String.format(Locale.US, "%.1f", bmi)}"
-                    else "BMI not shown yet. Add your height and a weight."
-                },
-        ) {
-            Text("BMI", Modifier.weight(1f).alignByBaseline(),
-                style = MaterialTheme.typography.bodyLarge)
-            if (bmi != null) {
-                Text(
-                    String.format(Locale.US, "%.1f", bmi),
-                    Modifier.alignByBaseline(),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                )
-            } else {
-                Text(
-                    "Add height and a weight",
-                    Modifier.alignByBaseline(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-        Text(
-            if (bmi != null)
-                "From your height and " +
-                    (if (latestWeightKg != null) "latest logged weight. "
-                    else "weight before pregnancy. ") +
-                    "For reference only, not medical advice."
-            else "Selvane won't guess this from sample numbers. " +
-                "Add your height and a weight above and it will appear here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
+    DividerLine()
+    SettingsRow(
+        "Current weight",
+        latestWeightKg?.let { kg ->
+            formatWeight(kg, metric) + (latestWeightDay?.let { day ->
+                " · " + LocalDate.ofEpochDay(day).format(shortFmt)
+            } ?: "")
+        } ?: "Not logged",
+    ) { onToggleRow("currentWeight") }
+    if (expandedRow == "currentWeight") {
+        var draft by remember(metric, latestWeightKg) {
+            mutableStateOf(
+                latestWeightKg?.let {
+                    decimalDraft(if (metric) it else it * LB_PER_KG)
+                } ?: ""
+            )
+        }
+        var error by remember(metric) { mutableStateOf<String?>(null) }
+        Column(Modifier.padding(bottom = 16.dp)) {
+            Text(
+                "Logged for today. Logging again today replaces today's entry.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                draft, { draft = cleanDecimal(it) },
+                label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            )
+            error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
+                val kg = parseWeightKg(draft)
+                if (kg == null) error = "Enter a weight ${weightRangeText()}."
+                else onLogCurrentWeight(kg)
+            }) { Text("Log today's weight") }
+        }
+    }
+    DividerLine()
+    val bmiWeightKg = latestWeightKg ?: preWeightKg
+    val bmi = if (heightCm != null && bmiWeightKg != null) {
+        runCatching { BmiMath.bmi(bmiWeightKg, heightCm) }.getOrNull()
+    } else null
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (bmi != null)
+                    "BMI ${String.format(Locale.US, "%.1f", bmi)}"
+                else "BMI not shown yet. Add your height and a weight."
+            },
+    ) {
+        Text("BMI", Modifier.weight(1f).alignByBaseline(),
+            style = MaterialTheme.typography.bodyLarge)
+        if (bmi != null) {
+            Text(
+                String.format(Locale.US, "%.1f", bmi),
+                Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.titleMedium.tabular(),
+            )
+        } else {
+            Text(
+                // Short like every other row value; the line below
+                // the row already says what to add and why.
+                "Not set",
+                Modifier.alignByBaseline(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = RowTextStyles.value,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    Text(
+        if (bmi != null)
+            "From your height and " +
+                (if (latestWeightKg != null) "latest logged weight."
+                else "weight before pregnancy.")
+        else "Add your height and a weight to see BMI here.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
-/** Half-hour stepper for a wellbeing reminder time (48dp targets). */
+/**
+ * The one reminder-time grammar: Earlier / Later steppers under their
+ * toggle row, which already shows the time — so no repeated "At …"
+ * line here. [label] is only for a time shared by several rows (cycle)
+ * or easily confused with another (appointment). Default steps are
+ * half an hour, wrapping the day; [clampMinutes] instead stops at its
+ * ends (cycle time, hourly 5 AM–10 PM) and disables the dead button.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReminderTimeStepper(
     hour: Int,
     minute: Int,
+    label: String? = null,
+    stepMinutes: Int = 30,
+    clampMinutes: IntRange? = null,
+    // onChange stays last for trailing-lambda call sites.
     onChange: (hour: Int, minute: Int) -> Unit,
 ) {
+    val totalMinutes = hour * 60 + minute
     fun shift(deltaMinutes: Int) {
-        val total = ((hour * 60 + minute + deltaMinutes) % 1440 + 1440) % 1440
-        onChange(total / 60, total % 60)
+        val shifted = if (clampMinutes != null) {
+            (totalMinutes + deltaMinutes).coerceIn(clampMinutes)
+        } else {
+            ((totalMinutes + deltaMinutes) % 1440 + 1440) % 1440
+        }
+        onChange(shifted / 60, shifted % 60)
     }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            "At ${formatReminderTime(hour, minute)}",
-            style = MaterialTheme.typography.bodyMedium.tabular(),
-            modifier = Modifier.weight(1f),
-        )
-        OutlinedButton(
-            onClick = { shift(-30) },
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text("Earlier") }
-        OutlinedButton(
-            onClick = { shift(30) },
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text("Later") }
-    }
-}
-
-@Composable
-private fun ReminderToggle(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    explanation: String? = null,
-    // onChange stays last: call sites use trailing-lambda syntax.
-    onChange: (Boolean) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-            Spacer(Modifier.size(12.dp))
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        if (label != null) {
             Text(
                 label,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        if (explanation != null) {
-            Text(
-                explanation,
-                Modifier.padding(start = 64.dp),
+                style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(4.dp))
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = { shift(-stepMinutes) },
+                enabled = clampMinutes == null || totalMinutes > clampMinutes.first,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Earlier") }
+            OutlinedButton(
+                onClick = { shift(stepMinutes) },
+                enabled = clampMinutes == null || totalMinutes < clampMinutes.last,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Later") }
         }
     }
 }
@@ -2279,7 +2899,7 @@ private fun PinManageDialog(
             }) { Text("Save PIN") }
         },
         dismissButton = {
-            Row {
+            Column(horizontalAlignment = Alignment.End) {
                 if (pinSet) {
                     TextButton(onClick = {
                         if (valid(current)) onRemove(current) else error = "Enter your current PIN to remove it."
@@ -2300,18 +2920,22 @@ private fun DividerLine() {
 
 @Composable
 private fun VaultRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    // Stacked on purpose: vault values (permission lists) are long and
+    // must wrap in full, never ellipsise into a right-edge column.
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$label, $value"
+            },
     ) {
-        Icon(SelvaneIcons.CheckCircle, contentDescription = null,
-            tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium)
-        }
+        Text(
+            label, style = MaterialTheme.typography.bodyLarge,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = RowTextStyles.value,
+        )
     }
 }
 
@@ -2321,17 +2945,202 @@ private fun PrivacyToggle(
     explanation: String,
     checked: Boolean,
     enabled: Boolean = true,
+    // onChange stays last: call sites use trailing-lambda syntax.
     onChange: (Boolean) -> Unit,
 ) {
-    Column(Modifier.padding(vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(explanation, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.padding(vertical = 4.dp)) {
+        SelvaneToggleRow(label, checked, enabled = enabled, onChange = onChange)
+        Text(
+            explanation, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Quiet group header on Profile / Reminders — sentence case, not an eyebrow. */
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 24.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = RowTextStyles.section,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun SheetTitle(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.headlineMedium,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+/**
+ * Slider with its value beside the label, set in the same 15sp row-
+ * value style (and under the same 45% cap) as every other row value
+ * in Profile — one value size down the whole screen, not a larger
+ * serif number competing with the sheet title.
+ */
+@Composable
+private fun SliderBlock(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    // onChange stays last for trailing-lambda call sites.
+    onChange: (Float) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val valueMaxWidth = maxWidth * RowValueMaxFraction
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label, Modifier.weight(1f).alignByBaseline(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    valueText,
+                    Modifier.widthIn(max = valueMaxWidth)
+                        .alignByBaseline(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = RowTextStyles.value,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Slider(value, onChange, valueRange = valueRange, steps = steps)
+    }
+}
+
+/** Single-choice row (mode / units): label left, quiet value, check right. */
+@Composable
+private fun CheckRow(
+    label: String,
+    value: String? = null,
+    checked: Boolean,
+    // onClick stays last for trailing-lambda call sites.
+    onClick: () -> Unit,
+) {
+    // Check optical centre sits ~5dp above the text baseline (half
+    // the x-height), same rule as SettingsRow's chevron.
+    val checkBaselineOffset = with(LocalDensity.current) { 5.dp.roundToPx() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val valueMaxWidth = maxWidth * RowValueMaxFraction
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label +
+                    (value?.let { ", $it" } ?: "") +
+                    if (checked) ", selected" else ""
+                role = Role.RadioButton
+                selected = checked
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Label and value share the first line's baseline (the
+        // SettingsRow rule), so a wrapped label never leaves the
+        // value floating at the two-line block's centre.
+        Text(
+            label, Modifier.weight(1f).alignByBaseline(),
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        if (value != null) {
+            Text(
+                value,
+                // Same 45% cap as SettingsRow (was a fixed 140dp).
+                Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = RowTextStyles.value,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // Fixed check column at the right edge, present or not, so
+        // values end on one line down the sheet.
+        Box(
+            Modifier.size(SelvaneIcons.IconSize)
+                .alignBy { it.measuredHeight / 2 + checkBaselineOffset },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    SelvaneIcons.Check, contentDescription = null,
+                    // primary: RoseGold on dark (unchanged), RoseDeep
+                    // on light (5.24:1; raw RoseGold is 2.40:1 there).
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+        }
+    }
+    }
+}
+
+/**
+ * Collapsible section header for the privacy pane: the whole row is
+ * the 56dp toggle, TalkBack hears expanded/collapsed, chevron flips.
+ * Same section rhythm as [GroupLabel] (24dp above, 4dp below) so
+ * Profile and the privacy pane space their groups identically.
+ */
+@Composable
+private fun PaneSection(title: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clickable(onClick = onToggle)
+            .semantics(mergeDescendants = true) {
+                contentDescription = title
+                role = Role.Button
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }
+            .padding(top = 24.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        // Fixed chevron box/column, same as SettingsRow; tint through
+        // the scheme (IconDim is IvoryDim — 1.54:1 on ivory — while
+        // onSurfaceVariant is that same colour on dark and a deep
+        // plum, 6.81:1, on light).
+        Box(
+            Modifier.size(SelvaneIcons.IconSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                SelvaneIcons.ChevronDown, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SelvaneIcons.IconSize)
+                    .graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneText(text: String) {
+    Text(
+        text,
+        Modifier.padding(bottom = 12.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 private fun formatBytes(bytes: Long): String = when {

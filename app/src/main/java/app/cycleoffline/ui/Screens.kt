@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,16 +20,20 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,17 +43,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -85,7 +92,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import app.cycleoffline.R
-import app.cycleoffline.data.AffirmationStreak
 import app.cycleoffline.data.Articles
 import app.cycleoffline.data.ConsultGuide
 import app.cycleoffline.data.GuideCard
@@ -1942,30 +1948,112 @@ private fun sharePlainText(context: Context, subject: String, body: String) {
     }
 }
 
-/** Entry card for the offline consult guide (Discover + Wellbeing). */
+/** Plain section heading — the distilled screens spend no eyebrows. */
 @Composable
-private fun ConsultEntryCard(onOpen: () -> Unit) {
-    PlumCard(Modifier.clickable(onClick = onOpen)) {
-        Eyebrow("Written answers, kept offline")
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Questions at 2am, answered calmly",
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "${ConsultGuide.all.size} written answers across period, conceiving, " +
-                "pregnancy and wellbeing — searchable, offline, no paywall. " +
-                "General information only, not a clinician.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Open guide", color = Brand.RoseGold,
-            fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge,
-        )
+private fun SectionHeading(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge)
+}
+
+/** One slim navigation row: title, optional quiet meta, chevron-right. */
+@Composable
+private fun SlimNavRow(
+    title: String,
+    meta: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = Space.Sm)
+            .semantics(mergeDescendants = true) {
+                contentDescription = title
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (meta != null) {
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.size(Space.Sm))
+        ChevronRight()
     }
+    HairlineDivider()
+}
+
+/** "See all" / "+ N more" quiet expander row. */
+@Composable
+private fun SeeAllRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = Space.Sm)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            color = Brand.RoseSoft,
+            modifier = Modifier.weight(1f),
+        )
+        ChevronRight()
+    }
+}
+
+/** The consult entry, distilled to a single row. */
+@Composable
+private fun AskSelvaneRow(onOpen: () -> Unit) {
+    SlimNavRow("Ask Selvane — questions at 2am", onClick = onOpen)
+}
+
+/** Three drawn dots for overflow buttons — never a text glyph. */
+@Composable
+private fun MoreDots() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        repeat(3) {
+            Box(
+                Modifier.size(4.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverflowButton(description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) { MoreDots() }
 }
 
 @Composable
@@ -2043,11 +2131,17 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
 }
 
 /**
- * Discover — parity with selvane-discover.png: header, serif title,
- * 'Guides that work offline', raised-plum search (white-field flaw fixed),
- * scrollable category chips, featured night-garden card with bookmark,
- * editorial article rows with arrows, saved section, empty state.
+ * Discover, distilled: title, search, one row of five type chips, the
+ * Ask Selvane row, then capped shelves — stories (one featured, four
+ * rows), articles (eight), guides (four) — each with a way through to
+ * the full list. Tapping a type chip clears any search, and searching
+ * is scoped to the selected chip (For you searches everything, Saved
+ * searches saved articles and stories — never guides), so the chip
+ * selection always describes what is on screen. Inside Articles and
+ * Stories a single horizontal category chip row filters further
+ * (demoted, not deleted); both lists cap at twenty with Show more.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverScreen(
     repo: Repository,
@@ -2064,35 +2158,178 @@ fun DiscoverScreen(
     val states by repo.articleState.collectAsState(initial = emptyList())
     val savedStories by repo.savedStories.collectAsState(initial = emptyList())
     val allStories = remember { ResourcePacks.stories(context) }
+    // Category state kept from the chip-row era; the type chips drive it.
     var category by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf<String?>(null) }
+    var typeFilter by remember { mutableStateOf("For you") }
     var openStory by remember { mutableStateOf<StoryGuide?>(null) }
     var showConsult by rememberSaveable(initialConsult) { mutableStateOf(initialConsult) }
-    // Wave E long articles + guides.
     var openArticle by remember { mutableStateOf<LongArticle?>(null) }
+    // Related-article trail: back from a related article returns to
+    // the article it was opened from, not all the way to the list.
+    var articleHistory by remember { mutableStateOf<List<LongArticle>>(emptyList()) }
     var savedArticleIds by remember { mutableStateOf(SavedArticlesPrefs.load(context)) }
     var articleCategory by remember { mutableStateOf("All") }
+    // Exact phase filter from an article's "More on …" link: a slug
+    // held as state, never typed into the search box.
+    var phaseFilter by remember { mutableStateOf<String?>(null) }
     var openGuide by remember { mutableStateOf<GuideCard?>(null) }
+    var expandedSearchGroups by remember(query) { mutableStateOf<Set<String>>(emptySet()) }
+    // Articles/Stories type views start at twenty; Show more adds twenty.
+    var typeVisibleCount by remember(typeFilter, category, articleCategory, query, phaseFilter) {
+        mutableStateOf(20)
+    }
 
     val savedStoryIds = remember(savedStories) { savedStories.map { it.storyId }.toSet() }
-    val categories = remember(allStories) {
-        (listOf("All", "Saved") + allStories.map { it.category }).distinct()
+    // Mode-relevant story categories, most relevant first. No story is
+    // tagged postpartum/baby, so those modes fall back to this curated
+    // set (feeding, mood, nourishment…) — never all 221, never acne.
+    val storyCategoryPriority = when (settings.mode) {
+        Mode.PERIOD -> listOf(
+            "Menstrual Health", "Mental Health", "Emotional Wellness",
+            "Nutrition", "Hydration", "Intimacy & Relationships",
+            "Body & Intimate Health", "Personal Development",
+            "Birth Control", "Fertility",
+        )
+        Mode.TTC -> listOf(
+            "Fertility", "Menstrual Health", "Mental Health",
+            "Emotional Wellness", "Nutrition", "Hydration",
+            "Intimacy & Relationships", "Pregnancy Test", "Pregnancy",
+            "Personal Development",
+        )
+        Mode.PREGNANCY -> listOf(
+            "Pregnancy", "Birth Preparation", "Breastfeeding",
+            "Mental Health", "Emotional Wellness", "Nutrition",
+            "Hydration", "Intimacy & Relationships",
+            "Body & Intimate Health", "Personal Development",
+        )
+        Mode.POSTPARTUM -> listOf(
+            "Breastfeeding", "Mental Health", "Emotional Wellness",
+            "Nutrition", "Hydration", "Intimacy & Relationships",
+            "Body & Intimate Health", "Personal Development",
+        )
+        Mode.BABY -> listOf(
+            "Breastfeeding", "Mental Health", "Emotional Wellness",
+            "Nutrition", "Hydration", "Intimacy & Relationships",
+            "Personal Development",
+        )
     }
-    val visibleStories = remember(allStories, category, query, settings.mode, savedStoryIds) {
-        allStories.filter { story ->
-            val inCategory = when (category) {
-                "All" -> settings.mode.key in story.modes ||
-                    settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY
-                "Saved" -> story.id in savedStoryIds
-                else -> story.category.equals(category, ignoreCase = true)
-            }
-            inCategory && (query.isBlank() ||
-                story.title.contains(query, true) ||
-                story.category.contains(query, true) ||
-                story.slides.any { it.text.contains(query, true) })
+    val storyPool = remember(allStories, settings.mode) {
+        if (settings.mode == Mode.POSTPARTUM || settings.mode == Mode.BABY) {
+            allStories.filter { it.category in storyCategoryPriority }
+        } else {
+            allStories.filter { settings.mode.key in it.modes }
         }
     }
+    val visibleStories = remember(storyPool, allStories, category, query, savedStoryIds) {
+        // Browsing stays in the mode pool; searching is global — a
+        // story outside this mode's pool is still findable by name.
+        // The explicit Saved/category selections still bound the
+        // search, and mode-pool hits rank first.
+        val base = when {
+            category == "Saved" -> allStories.filter { it.id in savedStoryIds }
+            query.isBlank() && category == "All" -> storyPool
+            query.isBlank() ->
+                storyPool.filter { it.category.equals(category, ignoreCase = true) }
+            category == "All" -> allStories
+            else -> allStories.filter { it.category.equals(category, ignoreCase = true) }
+        }
+        if (query.isBlank()) {
+            base
+        } else {
+            val poolIds = storyPool.map { it.id }.toSet()
+            base.filter { story ->
+                story.title.contains(query, true) ||
+                    story.category.contains(query, true) ||
+                    story.slides.any { it.text.contains(query, true) }
+            }.sortedByDescending { it.id in poolIds }
+        }
+    }
+    // Featured rotates daily through the best-ranked stories
+    // (popular first, then mode-category relevance) instead of
+    // pinning the same one forever; skin and weight stories are
+    // never featured even when flagged popular.
+    val todayEpochDay = LocalDate.now().toEpochDay()
+    val featuredStory = remember(visibleStories, storyCategoryPriority, query, todayEpochDay) {
+        if (query.isNotBlank()) {
+            null
+        } else {
+            val ranked = visibleStories
+                .filter {
+                    it.category !in setOf(
+                        "Acne Management", "Skincare", "Facial Yoga", "Weight Loss",
+                    )
+                }
+                .sortedWith(
+                    compareBy<StoryGuide> { if (it.popular) 0 else 1 }
+                        .thenBy {
+                            storyCategoryPriority.indexOf(it.category)
+                                .let { i -> if (i < 0) Int.MAX_VALUE else i }
+                        },
+                )
+                .take(14)
+            if (ranked.isEmpty()) {
+                visibleStories.firstOrNull()
+            } else {
+                ranked[(todayEpochDay % ranked.size).toInt()]
+            }
+        }
+    }
+    val phaseTagForMode = when (settings.mode) {
+        Mode.PREGNANCY -> "pregnancy"
+        Mode.POSTPARTUM -> "postpartum"
+        Mode.TTC -> "ttc"
+        Mode.BABY -> "postpartum"
+        Mode.PERIOD -> "period"
+    }
+    // A phase link shows exactly the articles tagged for that phase
+    // (Articles.byPhase), not a text search that also matches the
+    // slug mentioned in bodies. Typing a search or tapping a chip
+    // clears it (below), so it never silently bounds other views.
+    val activePhase = phaseFilter?.takeIf { query.isBlank() }
+    val visibleArticles = if (activePhase != null) {
+        Articles.byPhase(activePhase)
+    } else {
+        Articles.search(query)
+            .filter { article ->
+                when (articleCategory) {
+                    "All" -> true
+                    "Saved" -> article.id in savedArticleIds
+                    else -> article.category.equals(articleCategory, ignoreCase = true)
+                }
+            }
+            .sortedByDescending { phaseTagForMode in it.phaseTags }
+    }
+    val visibleGuides = Guides.search(query)
+    val searching = query.isNotBlank()
+    // Search is scoped to the selected chip, so the chip on screen
+    // always describes the results under it. Saved never shows guides
+    // (guides cannot be saved); For you searches every group.
+    val searchArticles = if (typeFilter in listOf("For you", "Articles", "Saved")) {
+        visibleArticles
+    } else {
+        emptyList()
+    }
+    val searchStories = if (typeFilter in listOf("For you", "Stories", "Saved")) {
+        visibleStories
+    } else {
+        emptyList()
+    }
+    val searchGuides = if (typeFilter in listOf("For you", "Guides")) {
+        visibleGuides
+    } else {
+        emptyList()
+    }
+
+    fun selectType(type: String) {
+        // A chip tap is a fresh view: any search text goes with it.
+        query = ""
+        phaseFilter = null
+        typeFilter = type
+        category = if (type == "Saved") "Saved" else "All"
+        articleCategory = if (type == "Saved") "Saved" else "All"
+    }
+
     // One-pane reading: App hides the bottom tab bar while any reader
     // (article, story, guide, consult) is open; hoisted list state
     // restores the exact Discover scroll position on back.
@@ -2108,6 +2345,37 @@ fun DiscoverScreen(
         if (legacySaved.isNotEmpty() && !savedArticleIds.containsAll(legacySaved)) {
             savedArticleIds = savedArticleIds + legacySaved
             SavedArticlesPrefs.save(context, savedArticleIds)
+        }
+    }
+
+    // Opening from a list starts a fresh trail; opening a related
+    // article pushes the current one onto it.
+    fun openArticleFromList(article: LongArticle) {
+        articleHistory = emptyList()
+        openArticle = article
+    }
+    fun backFromArticle() {
+        openArticle = articleHistory.lastOrNull()
+        articleHistory = articleHistory.dropLast(1)
+    }
+
+    // System back closes whichever reader is open (same order the
+    // readers render in) instead of leaving Discover. Consult and
+    // the article/guide readers register their own handlers inside,
+    // which win while they are composed; this covers the story
+    // reader and is the fallback for the rest.
+    BackHandler(
+        enabled = openGuide != null || openStory != null ||
+            showConsult || openArticle != null,
+    ) {
+        when {
+            openGuide != null -> openGuide = null
+            openStory != null -> openStory = null
+            showConsult -> {
+                showConsult = false
+                onConsultClosed()
+            }
+            else -> backFromArticle()
         }
     }
 
@@ -2147,213 +2415,366 @@ fun DiscoverScreen(
                     savedArticleIds - article.id else savedArticleIds + article.id
                 SavedArticlesPrefs.save(context, savedArticleIds)
             },
-            onOpenRelated = { openArticle = it },
+            onOpenRelated = { next ->
+                if (next.id != article.id) articleHistory = articleHistory + article
+                openArticle = next
+            },
             onPhaseTag = { tag ->
-                articleCategory = "All"
-                query = phaseTagLabel(tag)
+                // Exact phase list under a labelled heading; the slug
+                // stays in state, never in the search box.
+                selectType("Articles")
+                phaseFilter = tag
+                articleHistory = emptyList()
                 openArticle = null
             },
-            onBack = { openArticle = null },
+            onBack = { backFromArticle() },
         )
         return
     }
 
-    LazyColumn(state = discoverListState, modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    LazyColumn(state = discoverListState, modifier = Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
         item {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.Lg))
             SelvaneHeader(settings, onMode, onProfile)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.Lg))
             Text(
                 stringResource(R.string.tab_discover),
                 style = MaterialTheme.typography.headlineLarge,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when (settings.mode) {
-                    Mode.POSTPARTUM -> "Recovery reading, guides and quick stories, kept on this phone"
-                    Mode.BABY -> "Baby reading, guides and quick stories, kept on this phone"
-                    else -> "Articles, guides and ${allStories.size} quick stories, kept on this phone"
+            Spacer(Modifier.height(Space.Md))
+            SearchPill(
+                query,
+                {
+                    query = it
+                    if (it.isNotBlank()) phaseFilter = null
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge.tabular(),
+                "Search articles, stories, guides",
             )
-            Spacer(Modifier.height(20.dp))
-            SearchPill(query, { query = it }, "Search guides & stories")
-            Spacer(Modifier.height(16.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            Spacer(Modifier.height(Space.Sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                verticalArrangement = Arrangement.spacedBy(Space.Xs),
             ) {
-                categories.forEach { c ->
-                    SelvaneChip(c, selected = category == c) { category = c }
+                listOf("For you", "Articles", "Stories", "Guides", "Saved").forEach { type ->
+                    SelvaneChip(type, selected = typeFilter == type) { selectType(type) }
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            ConsultEntryCard { showConsult = true }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.Md))
         }
-        if (visibleStories.isNotEmpty()) {
+
+        // Demoted category filter: one horizontal chip row, only
+        // inside the Articles / Stories views it filters.
+        if (typeFilter == "Articles" || typeFilter == "Stories") {
             item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Eyebrow("Quick stories · ${visibleStories.size}")
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "Tap to read",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                    )
+                val categories = if (typeFilter == "Articles") {
+                    listOf("All") + Articles.categories
+                } else {
+                    listOf("All") + storyPool.map { it.category }.distinct()
+                        .sortedBy {
+                            storyCategoryPriority.indexOf(it)
+                                .let { i -> if (i < 0) Int.MAX_VALUE else i }
+                        }
                 }
-                Spacer(Modifier.height(12.dp))
+                val selectedCategory =
+                    if (typeFilter == "Articles") articleCategory else category
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Space.Xs),
                 ) {
-                    visibleStories.take(24).forEach { story ->
-                        val isSaved = story.id in savedStoryIds
-                        Card(
-                            Modifier.width(236.dp).clickable { openStory = story },
-                            shape = Radius.Panel,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        ) {
-                            Column(Modifier.padding(Space.Card)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        story.category,
-                                        color = Brand.RoseGold,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                    )
-                                    if (isSaved) {
-                                        Icon(
-                                            SelvaneIcons.Heart,
-                                            contentDescription = "Saved",
-                                            tint = Brand.RoseGold,
-                                            modifier = Modifier.size(SelvaneIcons.IconSize),
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    story.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 3,
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    story.slides.first().text,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 2,
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    "${story.slides.size} card" +
-                                        (if (story.slides.size == 1) "" else "s") +
-                                        " · ${story.minutes} min",
-                                    color = Brand.Apricot,
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                )
+                    categories.forEach { cat ->
+                        SelvaneChip(cat, selected = selectedCategory == cat) {
+                            if (typeFilter == "Articles") {
+                                articleCategory = cat
+                                phaseFilter = null
+                            } else {
+                                category = cat
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Space.Md))
             }
         }
-        if (visibleStories.isEmpty() && category == "Saved") {
-            item {
-                EmptyState(
-                    "Nothing saved yet",
-                    "Tap the heart on any story, or save an article from its reader, and it will wait for you here, offline.",
-                )
-                Spacer(Modifier.height(16.dp))
+
+        if (searching) {
+            if (searchArticles.isEmpty() && searchStories.isEmpty() && searchGuides.isEmpty()) {
+                item {
+                    EmptyState(
+                        "Nothing matches that yet",
+                        "Try a shorter search.",
+                    )
+                }
             }
-        }
-        // Wave E long articles: search + category filter + saved shelf,
-        // opening the full reader. Phase-relevant reading sorts first.
-        item {
-            Spacer(Modifier.height(Space.Lg))
-            Eyebrow(
-                stringResource(R.string.discover_articles) +
-                    " · ${Articles.all.size} long reads",
-            )
-            Spacer(Modifier.height(Space.Sm))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.Sm),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                (listOf("All", "Saved") + Articles.categories).forEach { c ->
-                    SelvaneChip(c, selected = articleCategory == c) {
-                        articleCategory = c
+            if (searchArticles.isNotEmpty()) {
+                val expanded = "articles" in expandedSearchGroups
+                val shown = if (expanded) searchArticles else searchArticles.take(5)
+                item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
+                items(shown, key = { "article-" + it.id }) { article ->
+                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                }
+                if (!expanded && searchArticles.size > 5) {
+                    item {
+                        SeeAllRow("+ ${searchArticles.size - 5} more articles") {
+                            expandedSearchGroups = expandedSearchGroups + "articles"
+                        }
+                        Spacer(Modifier.height(Space.Lg))
+                    }
+                } else {
+                    item { Spacer(Modifier.height(Space.Lg)) }
+                }
+            }
+            if (searchStories.isNotEmpty()) {
+                val expanded = "stories" in expandedSearchGroups
+                val shown = if (expanded) searchStories else searchStories.take(5)
+                item { SectionHeading("Stories"); Spacer(Modifier.height(Space.Xs)) }
+                items(shown, key = { "story-" + it.id }) { story ->
+                    SlimNavRow(
+                        story.title,
+                        "${story.category} · ${story.minutes} min",
+                    ) { openStory = story }
+                }
+                if (!expanded && searchStories.size > 5) {
+                    item {
+                        SeeAllRow("+ ${searchStories.size - 5} more stories") {
+                            expandedSearchGroups = expandedSearchGroups + "stories"
+                        }
+                        Spacer(Modifier.height(Space.Lg))
+                    }
+                } else {
+                    item { Spacer(Modifier.height(Space.Lg)) }
+                }
+            }
+            if (searchGuides.isNotEmpty()) {
+                val expanded = "guides" in expandedSearchGroups
+                val shown = if (expanded) searchGuides else searchGuides.take(5)
+                item { SectionHeading("Guides"); Spacer(Modifier.height(Space.Xs)) }
+                items(shown, key = { "guide-" + it.id }) { guide ->
+                    GuideCardView(
+                        guide = guide,
+                        expanded = false,
+                        onToggle = { openGuide = guide },
+                    )
+                }
+                if (!expanded && searchGuides.size > 5) {
+                    item {
+                        SeeAllRow("+ ${searchGuides.size - 5} more guides") {
+                            expandedSearchGroups = expandedSearchGroups + "guides"
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(Space.Xs))
-        }
-        val phaseTagForMode = when (settings.mode) {
-            Mode.PREGNANCY -> "pregnancy"
-            Mode.POSTPARTUM -> "postpartum"
-            Mode.TTC -> "ttc"
-            Mode.BABY -> "postpartum"
-            Mode.PERIOD -> "period"
-        }
-        val visibleArticles = Articles.search(query)
-            .filter { article ->
-                when (articleCategory) {
-                    "All" -> true
-                    "Saved" -> article.id in savedArticleIds
-                    else -> article.category.equals(articleCategory, ignoreCase = true)
+        } else when (typeFilter) {
+            "Articles" -> {
+                if (activePhase != null) {
+                    item {
+                        SectionHeading(phaseTagLabel(activePhase))
+                        Spacer(Modifier.height(Space.Xs))
+                        Text(
+                            "Articles for this phase",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        SeeAllRow("All articles") { phaseFilter = null }
+                        Spacer(Modifier.height(Space.Sm))
+                    }
+                }
+                if (visibleArticles.isEmpty()) {
+                    item {
+                        EmptyState(
+                            "No articles here yet",
+                            "Try another category.",
+                        )
+                    }
+                }
+                items(
+                    visibleArticles.take(typeVisibleCount),
+                    key = { "article-" + it.id },
+                ) { article ->
+                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                }
+                if (visibleArticles.size > typeVisibleCount) {
+                    item {
+                        SeeAllRow("Show more") { typeVisibleCount += 20 }
+                    }
                 }
             }
-            .sortedByDescending { phaseTagForMode in it.phaseTags }
-        if (visibleArticles.isEmpty()) {
-            item {
-                EmptyState(
-                    if (articleCategory == "Saved") "No saved articles yet"
-                    else "No articles match",
-                    if (articleCategory == "Saved")
-                        "Save an article from its reader and it will wait for you here, offline."
-                    else "Try another search or category — every article here is bundled in the app.",
-                )
-                Spacer(Modifier.height(Space.Md))
+            "Stories" -> {
+                if (visibleStories.isEmpty()) {
+                    item {
+                        EmptyState(
+                            "No stories here yet",
+                            "Try another category.",
+                        )
+                    }
+                }
+                val featured = featuredStory
+                if (featured != null) {
+                    item {
+                        FeaturedStory(
+                            story = featured,
+                            saved = featured.id in savedStoryIds,
+                        ) { openStory = featured }
+                        Spacer(Modifier.height(Space.Sm))
+                    }
+                    // Cap counts the featured card: twenty in total.
+                    items(
+                        visibleStories.filter { it.id != featured.id }
+                            .take((typeVisibleCount - 1).coerceAtLeast(0)),
+                        key = { "story-" + it.id },
+                    ) { story ->
+                        SlimNavRow(
+                            story.title,
+                            "${story.category} · ${story.minutes} min",
+                        ) { openStory = story }
+                    }
+                    if (visibleStories.size > typeVisibleCount) {
+                        item {
+                            SeeAllRow("Show more") { typeVisibleCount += 20 }
+                        }
+                    }
+                }
             }
-        } else {
-            items(visibleArticles, key = { "article-" + it.id }) { article ->
-                ArticleRow(article = article, onClick = { openArticle = article })
+            "Guides" -> {
+                items(visibleGuides, key = { "guide-" + it.id }) { guide ->
+                    GuideCardView(
+                        guide = guide,
+                        expanded = false,
+                        onToggle = { openGuide = guide },
+                    )
+                }
+            }
+            "Saved" -> {
+                if (visibleArticles.isEmpty() && visibleStories.isEmpty()) {
+                    item {
+                        EmptyState(
+                            "Nothing saved yet",
+                            "Save an article or story and it will wait for you here.",
+                        )
+                    }
+                }
+                if (visibleArticles.isNotEmpty()) {
+                    item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
+                    items(visibleArticles, key = { "article-" + it.id }) { article ->
+                        ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                    }
+                    item { Spacer(Modifier.height(Space.Lg)) }
+                }
+                if (visibleStories.isNotEmpty()) {
+                    item { SectionHeading("Stories"); Spacer(Modifier.height(Space.Xs)) }
+                    items(visibleStories, key = { "story-" + it.id }) { story ->
+                        SlimNavRow(
+                            story.title,
+                            "${story.category} · ${story.minutes} min",
+                        ) { openStory = story }
+                    }
+                }
+            }
+            else -> {
+                item {
+                    AskSelvaneRow { showConsult = true }
+                    Spacer(Modifier.height(Space.Lg))
+                }
+                val featured = featuredStory
+                if (featured != null) {
+                    item {
+                        SectionHeading("Stories")
+                        Spacer(Modifier.height(Space.Sm))
+                        FeaturedStory(
+                            story = featured,
+                            saved = featured.id in savedStoryIds,
+                        ) { openStory = featured }
+                        Spacer(Modifier.height(Space.Sm))
+                    }
+                    items(
+                        visibleStories.filter { it.id != featured.id }.take(4),
+                        key = { "story-" + it.id },
+                    ) { story ->
+                        SlimNavRow(
+                            story.title,
+                            "${story.category} · ${story.minutes} min",
+                        ) { openStory = story }
+                    }
+                    if (visibleStories.size > 5) {
+                        item { SeeAllRow("All stories") { selectType("Stories") } }
+                    }
+                    item { Spacer(Modifier.height(Space.Lg)) }
+                }
+                if (visibleArticles.isNotEmpty()) {
+                    item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
+                    items(visibleArticles.take(8), key = { "article-" + it.id }) { article ->
+                        ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                    }
+                    if (visibleArticles.size > 8) {
+                        item { SeeAllRow("See all articles") { selectType("Articles") } }
+                    }
+                    item { Spacer(Modifier.height(Space.Lg)) }
+                }
+                if (visibleGuides.isNotEmpty()) {
+                    item { SectionHeading("Guides"); Spacer(Modifier.height(Space.Xs)) }
+                    items(visibleGuides.take(4), key = { "guide-" + it.id }) { guide ->
+                        GuideCardView(
+                            guide = guide,
+                            expanded = false,
+                            onToggle = { openGuide = guide },
+                        )
+                    }
+                    if (visibleGuides.size > 4) {
+                        item { SeeAllRow("See all guides") { selectType("Guides") } }
+                    }
+                }
             }
         }
-        // Wave E guides shelf: short step-by-step cards, one open at a time.
-        val visibleGuides = Guides.search(query)
-        if (visibleGuides.isNotEmpty()) {
-            item {
-                Spacer(Modifier.height(Space.Lg))
-                Eyebrow(
-                    stringResource(R.string.discover_guides) +
-                        " · ${visibleGuides.size} step-by-step",
+        item { Spacer(Modifier.height(Space.Section)) }
+    }
+}
+
+/** The one featured story: category, title, one meta line. */
+@Composable
+private fun FeaturedStory(story: StoryGuide, saved: Boolean, onClick: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Read story: ${story.title}"
+                role = Role.Button
+            },
+        shape = Radius.Panel,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(Modifier.padding(Space.Card)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    story.category,
+                    color = Brand.RoseGold,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
                 )
-                Spacer(Modifier.height(Space.Sm))
+                if (saved) {
+                    Icon(
+                        SelvaneIcons.Heart,
+                        contentDescription = "Saved",
+                        tint = Brand.RoseGold,
+                        modifier = Modifier.size(SelvaneIcons.IconSize),
+                    )
+                }
             }
-            items(visibleGuides, key = { "guide-" + it.id }) { guide ->
-                GuideCardView(
-                    guide = guide,
-                    expanded = false,
-                    onToggle = { openGuide = guide },
-                )
-                Spacer(Modifier.height(Space.Sm))
-            }
-        }
-        item {
-            Spacer(Modifier.height(20.dp))
-            PlumCard {
-                Eyebrow("Small rituals")
-                Spacer(Modifier.height(12.dp))
-                Text("Affirmations, breath, habits and gentle yoga — kept in your night garden.",
-                    style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(16.dp))
-                RosePillButton("Open Wellbeing") { onWellbeing() }
-            }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                story.title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Xs))
+            Text(
+                "${story.slides.size} card" +
+                    (if (story.slides.size == 1) "" else "s") +
+                    " · ${story.minutes} min",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+            )
         }
     }
 }
@@ -2366,37 +2787,45 @@ private fun StoryReaderScreen(
     onBack: () -> Unit,
 ) {
     var slideIndex by rememberSaveable(story.id) { mutableStateOf(0) }
+    var referencesOpen by remember(story.id) { mutableStateOf(false) }
     val safeIdx = slideIndex.coerceIn(0, (story.slides.size - 1).coerceAtLeast(0))
     val slide = story.slides[safeIdx]
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
         item {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.Lg))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BackLink(onBack)
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .clickable(onClick = onToggleSave),
+                        .clickable(onClick = onToggleSave)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = if (saved) "Saved. Tap to remove" else "Save story"
+                            role = Role.Button
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         if (saved) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
-                        contentDescription = if (saved) "Saved" else "Save story",
+                        contentDescription = null,
                         tint = Brand.RoseGold,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Eyebrow("${story.category} · ${safeIdx + 1} of ${story.slides.size}")
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "${story.category} · ${safeIdx + 1} of ${story.slides.size}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+            )
+            Spacer(Modifier.height(Space.Sm))
             Text(story.title, style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.Md))
             if (story.slides.size > 1) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.Xs),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     story.slides.indices.forEach { idx ->
@@ -2409,67 +2838,85 @@ private fun StoryReaderScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Space.Lg))
             }
-            Card(
-                Modifier.fillMaxWidth(),
-                shape = Radius.Panel,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Box(
-Modifier.background(Brand.PlumDeep) // unslop: no gradients
-                ) {
-                    Column(Modifier.padding(Space.Card)) {
-                        Text(slide.title, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(12.dp))
-                        Text(slide.text, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+            // Flattened: the slide is plain text on the page, no card.
+            Text(slide.title, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(Space.Sm))
+            Text(slide.text, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(Space.Lg))
             if (story.slides.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.Sm), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { if (safeIdx > 0) slideIndex = safeIdx - 1 },
                         enabled = safeIdx > 0,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) { Text("Previous") }
                     Button(
                         onClick = {
                             if (safeIdx < story.slides.lastIndex) slideIndex = safeIdx + 1 else onBack()
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) { Text(if (safeIdx < story.slides.lastIndex) "Next card" else "Done") }
                 }
-                Spacer(Modifier.height(16.dp))
+            } else {
+                RosePillButton("Done") { onBack() }
             }
+            Spacer(Modifier.height(Space.Md))
             if (story.references.isNotEmpty()) {
-                PlumCard {
-                    Eyebrow("Clinical references (${story.references.size})")
-                    Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { referencesOpen = !referencesOpen }
+                        .padding(vertical = Space.Sm)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                if (referencesOpen) "Collapse references" else "References"
+                            role = Role.Button
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "References",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        SelvaneIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(SelvaneIcons.IconSize)
+                            .rotate(if (referencesOpen) 180f else 0f),
+                    )
+                }
+                if (referencesOpen) {
                     story.references.forEach { ref ->
                         Text(
-                            "• ${ref.title}",
+                            ref.title,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 4.dp),
+                            modifier = Modifier.padding(vertical = Space.Xxs),
                         )
                     }
+                    Spacer(Modifier.height(Space.Sm))
                 }
-                Spacer(Modifier.height(16.dp))
+                HairlineDivider()
             }
-            Spacer(Modifier.height(24.dp))
+            // Always visible at the end of the story.
+            Spacer(Modifier.height(Space.Md))
+            DisclaimerLine()
+            Spacer(Modifier.height(Space.Section))
         }
     }
 }
 
 /**
- * Wellbeing — parity with selvane-wellbeing.png: serif title + moon dots,
- * affirmation hero (gradient, heart, New affirmation), breath card with
- * ring + Begin pill, habits card (real streak/progress/checklist),
- * gentle yoga + ambient sounds tiles. Ambient plays generated on-device
- * noise (rain / night garden / ocean) — no files, no network.
+ * Wellbeing today, distilled: title, the affirmation (quote, heart,
+ * refresh, theme sheet), compact breath, habits as check + name, and
+ * Yoga / Soundscapes rows that open their own screens. No chip wall,
+ * no counts, no streak, no consult card, no back link.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun WellbeingScreen(
     repo: Repository,
@@ -2490,28 +2937,27 @@ fun WellbeingScreen(
     val allAffirmations = remember(affirmationCategories) {
         affirmationCategories.flatMap { it.items }.ifEmpty { Content.affirmations }
     }
-    var selectedAffCategory by rememberSaveable { mutableStateOf("All") }
+    // Default is the mode-curated pool ("For you"), never all 2,373.
+    var selectedAffCategory by rememberSaveable { mutableStateOf("For you") }
     var habitInput by remember { mutableStateOf("") }
     var breathing by remember { mutableStateOf(false) }
     var breathSoundOn by rememberSaveable { mutableStateOf(true) }
     var breathPhase by remember { mutableStateOf("Ready") }
-    var breathCycle by remember { mutableStateOf(0) }
     var affirmationIndex by rememberSaveable {
         mutableStateOf((LocalDate.now().toEpochDay() % allAffirmations.size.coerceAtLeast(1)).toInt())
     }
     var yogaOpen by remember { mutableStateOf(false) }
-    var affirmationSeenDays by remember {
-        mutableStateOf(ReminderPreferences.affirmationSeenDays(context))
-    }
     var editingHabit by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var deletingHabit by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var habitMenu by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var themeSheet by remember { mutableStateOf(false) }
+    var allThemesExpanded by remember { mutableStateOf(false) }
+    var addHabitSheet by remember { mutableStateOf(false) }
     // Seeing today's affirmation counts, kindly: record once per open.
     LaunchedEffect(Unit) {
         ReminderPreferences.recordAffirmationSeen(context)
-        affirmationSeenDays = ReminderPreferences.affirmationSeenDays(context)
     }
     var soundscapesOpen by remember { mutableStateOf(false) }
-    var showConsult by rememberSaveable { mutableStateOf(false) }
     // Prefix "synth:" for built-in offline noise, "r2:<id>" for downloaded studio tracks.
     var activeSoundKey by remember { mutableStateOf<String?>(null) }
     var activeSoundLabel by remember { mutableStateOf<String?>(null) }
@@ -2546,7 +2992,6 @@ fun WellbeingScreen(
             breathPhase = "Breathe out"
             if (breathSoundOn) SoundEffects.playExhale(context)
             delay(6000)
-            breathCycle++
         }
     }
     DisposableEffect(Unit) {
@@ -2558,22 +3003,81 @@ fun WellbeingScreen(
     }
 
     val likedIds = remember(liked) { liked.filter { it.liked }.map { it.affirmationId }.toSet() }
-    val activeAffirmations = remember(allAffirmations, affirmationCategories, selectedAffCategory, likedIds) {
+    // The themes curated for where she is — the default pool.
+    val curatedThemeNames = remember(settings.mode) {
+        when (settings.mode) {
+            Mode.PERIOD -> listOf(
+                "Find Calm", "Self Care", "Body Positivity",
+                "Love Yourself", "Start Your Day", "Ending of Day",
+            )
+            Mode.TTC -> listOf(
+                "Manifest Fertility", "Find Calm", "Self Care",
+                "Grow as a Couple", "Practice Gratitude", "Think Positive",
+            )
+            Mode.PREGNANCY -> listOf(
+                "Enjoy Your Pregnancy", "Find Calm", "Self Care",
+                "Body Positivity", "Focus on Your Health", "Practice Gratitude",
+            )
+            Mode.POSTPARTUM, Mode.BABY -> listOf(
+                "Navigate Postpartum", "Self Care", "Find Calm",
+                "Love Yourself", "Ending of Day", "Practice Gratitude",
+            )
+        }
+    }
+    val curatedAffirmations = remember(affirmationCategories, curatedThemeNames, allAffirmations) {
+        affirmationCategories
+            .filter { it.category in curatedThemeNames }
+            .flatMap { it.items }
+            .ifEmpty { allAffirmations }
+    }
+    // A theme from another mode (e.g. Enjoy Your Pregnancy after
+    // switching to Period) is an orphan: reset to the curated pool.
+    // "All affirmations" and "Liked" are mode-independent and survive
+    // the switch; a restored legacy "All" resets to curated too.
+    LaunchedEffect(settings.mode) {
+        if (selectedAffCategory !in listOf("For you", "All affirmations", "Liked") &&
+            selectedAffCategory !in curatedThemeNames
+        ) {
+            selectedAffCategory = "For you"
+            affirmationIndex = 0
+        }
+    }
+    // Unliking the last liked affirmation empties "Liked": fall back
+    // to the curated pool AND say so — the theme label must not keep
+    // reading "Liked" over curated affirmations.
+    LaunchedEffect(likedIds) {
+        if (selectedAffCategory == "Liked" && likedIds.isEmpty()) {
+            selectedAffCategory = "For you"
+            affirmationIndex = 0
+        }
+    }
+    val activeAffirmations = remember(
+        allAffirmations, affirmationCategories, curatedAffirmations,
+        selectedAffCategory, likedIds,
+    ) {
         when (selectedAffCategory) {
-            "All" -> allAffirmations
-            "Liked" -> allAffirmations.filter { it.id in likedIds }.ifEmpty { allAffirmations }
-            else -> affirmationCategories.firstOrNull { it.category == selectedAffCategory }?.items
-                ?: allAffirmations
+            "For you" -> curatedAffirmations
+            "All affirmations" -> allAffirmations
+            "Liked" -> allAffirmations.filter { it.id in likedIds }
+                .ifEmpty { curatedAffirmations }
+            else -> affirmationCategories
+                .firstOrNull { it.category == selectedAffCategory }?.items
+                ?: curatedAffirmations
         }
     }
     val affirmation = activeAffirmations[affirmationIndex.mod(activeAffirmations.size.coerceAtLeast(1))]
     val isLiked = affirmation.id in likedIds
     val doneToday = habits.count { h -> history.any { it.taskId == h.id && it.dateEpochDay == today } }
-    val streak = run {
-        val days = history.map { it.dateEpochDay }.toSet()
-        var s = 0; var d = if (today in days) today else today - 1
-        while (d in days) { s++; d-- }
-        s
+    // At most eight themes in the sheet's first view, curated for
+    // where she is; the full list lives behind "All themes".
+    val themes = remember(affirmationCategories, curatedThemeNames, likedIds.isNotEmpty()) {
+        val available = affirmationCategories.map { it.category }
+        buildList {
+            add("For you")
+            if (likedIds.isNotEmpty()) add("Liked")
+            addAll(curatedThemeNames.filter { it in available })
+            if (size < 3) addAll(available.filter { it !in this })
+        }.take(8)
     }
     val reducedMotion = rememberReducedMotion()
     val breathScale by animateFloatAsState(
@@ -2587,44 +3091,100 @@ fun WellbeingScreen(
         label = "breathScale",
     )
 
-    if (showConsult) {
-        ConsultScreen(initialTopic = "Wellbeing", onBack = { showConsult = false })
+    BackHandler(enabled = yogaOpen || soundscapesOpen) {
+        yogaOpen = false
+        soundscapesOpen = false
+    }
+    if (yogaOpen) {
+        YogaUnitsPanel(settings = settings, onBack = { yogaOpen = false })
+        return
+    }
+    if (soundscapesOpen) {
+        SoundscapesPanel(
+            activeSoundKey = activeSoundKey,
+            r2Soundscapes = r2Soundscapes,
+            downloadedIds = downloadedIds,
+            downloadingId = downloadingId,
+            cdnStatus = cdnStatus,
+            onBack = { soundscapesOpen = false },
+            onPlayOffline = { name ->
+                val key = "synth:$name"
+                if (activeSoundKey == key) {
+                    stopAllAmbient()
+                } else {
+                    FileAmbientPlayer.stop()
+                    AmbientNoise.play(name)
+                    activeSoundKey = key
+                    activeSoundLabel = name
+                }
+            },
+            onPlayOrDownloadR2 = { track ->
+                val key = "r2:${track.id}"
+                if (activeSoundKey == key) {
+                    stopAllAmbient()
+                } else if (track.id in downloadedIds) {
+                    AmbientNoise.stop()
+                    val ok = FileAmbientPlayer.play(RemotePackStore.cachedAudioFile(context, track.id), track.loop)
+                    if (ok) {
+                        activeSoundKey = key
+                        activeSoundLabel = track.title
+                        cdnStatus = null
+                    } else {
+                        cdnStatus = "Could not play ${track.title}. Try downloading again."
+                    }
+                } else {
+                    downloadingId = track.id
+                    cdnStatus = "Downloading ${track.title}…"
+                    scope.launch {
+                        val res = RemotePackStore.downloadSoundscape(context, track)
+                        downloadingId = null
+                        res.onSuccess { file ->
+                            downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
+                            AmbientNoise.stop()
+                            if (FileAmbientPlayer.play(file, track.loop)) {
+                                activeSoundKey = key
+                                activeSoundLabel = track.title
+                            }
+                            cdnStatus = null
+                        }.onFailure { err ->
+                            cdnStatus = err.message ?: "Download unavailable right now."
+                        }
+                    }
+                }
+            },
+            onRemoveR2 = { track ->
+                if (activeSoundKey == "r2:${track.id}") stopAllAmbient()
+                RemotePackStore.deleteSoundscape(context, track.id)
+                downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
+            },
+            onRefreshCdn = {
+                cdnStatus = "Checking the catalog…"
+                scope.launch {
+                    RemotePackStore.fetchManifest(context)
+                        .onSuccess { manifest ->
+                            if (manifest.soundscapes.isNotEmpty()) {
+                                r2Soundscapes = manifest.soundscapes
+                            }
+                            // Also refresh bundled content packs (OTA);
+                            // failures here don't fail the catalog refresh.
+                            RemotePackStore.syncBundledContentPacks(context)
+                            cdnStatus = null
+                        }
+                        .onFailure { err ->
+                            cdnStatus = err.message ?: "Could not reach the catalog."
+                        }
+                }
+            },
+        )
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
         item {
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BackLink(onBack)
-                Spacer(Modifier.weight(1f))
-                            }
+            Spacer(Modifier.height(Space.Lg))
             Text("Wellbeing", style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(8.dp))
-            Text("Small rituals, only for you",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(16.dp))
-            // Affirmation category chips
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                val affChips = remember(affirmationCategories, likedIds.size) {
-                    buildList {
-                        add("All")
-                        if (likedIds.isNotEmpty()) add("Liked")
-                        addAll(affirmationCategories.map { it.category })
-                    }
-                }
-                affChips.forEach { chip ->
-                    SelvaneChip(chip, selected = selectedAffCategory == chip) {
-                        selectedAffCategory = chip
-                        affirmationIndex = 0
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            // Affirmation hero
+            Spacer(Modifier.height(Space.Md))
+            // Affirmation: quote, heart, refresh, theme.
             Card(
                 Modifier.fillMaxWidth(), shape = Radius.Panel,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -2632,69 +3192,83 @@ fun WellbeingScreen(
             ) {
                 Box(Modifier.background(Brand.PlumDeep)) {
                     Column(Modifier.padding(Space.Card)) {
-                        Eyebrow("Today's affirmation · ${activeAffirmations.size} in set")
-                        Spacer(Modifier.height(Space.Xs))
-                        Text(
-                            AffirmationStreak.message(
-                                affirmationSeenDays, LocalDate.now(),
-                            ),
-                            color = Brand.Apricot,
-                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                        )
-                        Spacer(Modifier.height(16.dp))
                         Text("“${affirmation.text}”", style = MaterialTheme.typography.headlineMedium)
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(Space.Md))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape)
                                     .background(Brand.PlumInk.copy(alpha = 0.45f))
                                     .clickable {
                                         scope.launch { repo.setAffirmationLiked(affirmation.id, !isLiked) }
+                                    }
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription =
+                                            if (isLiked) "Liked. Tap to unlike" else "Like affirmation"
+                                        role = Role.Button
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     if (isLiked) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
-                                    contentDescription = if (isLiked) "Liked" else "Like affirmation",
+                                    contentDescription = null,
                                     tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
                                 )
                             }
-                            Spacer(Modifier.weight(1f))
-                            Row(
-                                Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
+                            Spacer(Modifier.size(Space.Xs))
+                            Box(
+                                Modifier.size(48.dp).clip(CircleShape)
                                     .background(Brand.PlumInk.copy(alpha = 0.45f))
                                     .clickable { affirmationIndex++ }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = "New affirmation"
+                                        role = Role.Button
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Icon(SelvaneIcons.Refresh, contentDescription = null,
-                                    tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize))
-                                Text("New affirmation", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                                Icon(
+                                    SelvaneIcons.Refresh, contentDescription = null,
+                                    tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize),
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(
+                                onClick = { themeSheet = true },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    when {
+                                        // Liked-but-empty shows the curated
+                                        // pool; label it as such.
+                                        selectedAffCategory == "For you" ||
+                                            (selectedAffCategory == "Liked" &&
+                                                likedIds.isEmpty()) -> "Theme"
+                                        selectedAffCategory == "All affirmations" ->
+                                            "Theme · All themes"
+                                        else -> "Theme · $selectedAffCategory"
+                                    },
+                                    color = Brand.RoseSoft,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            // Breath card
+            Spacer(Modifier.height(Space.Lg))
+            // Breath, compact: title, pattern, ring, one filled CTA.
+            // The cues toggle is visible (quietly) before Begin too,
+            // so sound is a choice made before starting, not during.
             PlumCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Breathe with the moon", style = MaterialTheme.typography.headlineMedium)
-                        Spacer(Modifier.height(8.dp))
-                        Text("In for 4 · hold 4 · out for 6" +
-                            if (breathCycle > 0) " · $breathCycle cycles done" else "",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                    }
-                    SelvaneChip(
-                        if (breathSoundOn) "Cues on" else "Cues off",
-                        selected = breathSoundOn,
-                    ) { breathSoundOn = !breathSoundOn }
-                }
-                Spacer(Modifier.height(24.dp))
+                Text("Breathe", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    "In 4 · hold 4 · out 6",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+                Spacer(Modifier.height(Space.Md))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(192.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawCircle(
                                 Brand.PlumDeep.copy(alpha = 0.5f),
@@ -2706,246 +3280,314 @@ fun WellbeingScreen(
                                 style = Stroke(1.5.dp.toPx()),
                             )
                         }
-                        Text(breathPhase, color = Brand.RoseGold, style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium)
+                        Text(
+                            breathPhase, color = Brand.RoseGold,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Space.Md))
                 RosePillButton(if (breathing) "Stop" else "Begin") { breathing = !breathing }
-            }
-            Spacer(Modifier.height(24.dp))
-            // Habits card
-            PlumCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Today's habits", style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.weight(1f))
-                    if (streak > 0) {
-                        Text("$streak day streak", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium.tabular())
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                if (habits.isEmpty()) {
-                    Text("No habits yet. Add one small ritual below — a walk, vitamins, lights out early.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Row(Modifier.fillMaxWidth()) {
-                        Text("$doneToday of ${habits.size} completed",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.tabular(),
-                            modifier = Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(
-                        progress = { if (habits.isEmpty()) 0f else doneToday.toFloat() / habits.size },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                        color = Brand.RoseGold,
-                        trackColor = Brand.PlumDeep,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    habits.forEach { habit ->
-                        val done = history.any { it.taskId == habit.id && it.dateEpochDay == today }
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clickable {
-                                    val becomingDone = !done
-                                    scope.launch { repo.setHabitDone(habit.id, LocalDate.now(), becomingDone) }
-                                    if (becomingDone) {
-                                        if (doneToday + 1 >= habits.size) SoundEffects.playHabitComplete(context)
-                                        else SoundEffects.playSmallSuccess(context)
-                                    }
-                                }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier.size(32.dp).clip(CircleShape)
-                                    .background(if (done) Brand.RoseGold else androidx.compose.ui.graphics.Color.Transparent)
-                                    .border(1.4.dp,
-                                        if (done) Brand.RoseGold else Brand.MutedPlum, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (done) Icon(SelvaneIcons.Check, contentDescription = "Done",
-                                    tint = Brand.PlumInk, modifier = Modifier.size(SelvaneIcons.IconSize))
-                            }
-                            Spacer(Modifier.size(16.dp))
-                            Text(
-                                habit.name, style = MaterialTheme.typography.bodyLarge,
-                                color = if (done) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                onClick = { editingHabit = habit.id to habit.name },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Edit", style = MaterialTheme.typography.labelMedium) }
-                            TextButton(
-                                onClick = { deletingHabit = habit.id to habit.name },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(
-                                    "Delete",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                // Expanded habit options: one tap adds, completion persists
-                // in habit history like every other habit.
-                val habitSuggestions = listOf(
-                    "Drink a glass of water", "Ten-minute walk", "Vitamins",
-                    "Stretch before bed", "Lights out by ten", "Morning daylight",
-                    "Pelvic floor set", "Write one line", "No phone for an hour",
-                    "Eat a proper breakfast",
-                ).filter { suggestion ->
-                    habits.none { it.name.equals(suggestion, ignoreCase = true) }
-                }
-                if (habitSuggestions.isNotEmpty()) {
-                    Text(
-                        "Small rituals to try",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                run {
                     Spacer(Modifier.height(Space.Xs))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { breathSoundOn = !breathSoundOn }
+                            .semantics(mergeDescendants = true) {
+                                contentDescription =
+                                    if (breathSoundOn) "Breath cues on. Tap to turn off"
+                                    else "Breath cues off. Tap to turn on"
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        habitSuggestions.forEach { suggestion ->
-                            SelvaneChip(suggestion, selected = false) {
-                                scope.launch { repo.addHabit(suggestion) }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(Space.Sm))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(habitInput, { habitInput = it }, label = { Text("New habit") },
-                        shape = Radius.Control, modifier = Modifier.weight(1f))
-                    Button(onClick = {
-                        if (habitInput.isNotBlank()) {
-                            scope.launch { repo.addHabit(habitInput.trim()) }; habitInput = ""
-                        }
-                    }) { Text("Add") }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ToolCard(
-                    icon = SelvaneIcons.Leaf, title = "Gentle yoga",
-                    sub = "${YogaUnits.all.size} short units · with cautions",
-                    modifier = Modifier.weight(1f),
-                ) { yogaOpen = !yogaOpen }
-                ToolCard(
-                    icon = SelvaneIcons.Sound, title = "Soundscapes",
-                    sub = activeSoundLabel?.let { "Playing: $it" } ?: "Offline & studio audio",
-                    modifier = Modifier.weight(1f),
-                ) { soundscapesOpen = !soundscapesOpen }
-            }
-            if (soundscapesOpen) {
-                Spacer(Modifier.height(16.dp))
-                SoundscapesPanel(
-                    activeSoundKey = activeSoundKey,
-                    r2Soundscapes = r2Soundscapes,
-                    downloadedIds = downloadedIds,
-                    downloadingId = downloadingId,
-                    cdnStatus = cdnStatus,
-                    onPlayOffline = { name ->
-                        val key = "synth:$name"
-                        if (activeSoundKey == key) {
-                            stopAllAmbient()
-                        } else {
-                            FileAmbientPlayer.stop()
-                            AmbientNoise.play(name)
-                            activeSoundKey = key
-                            activeSoundLabel = name
-                        }
-                    },
-                    onPlayOrDownloadR2 = { track ->
-                        val key = "r2:${track.id}"
-                        if (activeSoundKey == key) {
-                            stopAllAmbient()
-                        } else if (track.id in downloadedIds) {
-                            AmbientNoise.stop()
-                            val ok = FileAmbientPlayer.play(RemotePackStore.cachedAudioFile(context, track.id), track.loop)
-                            if (ok) {
-                                activeSoundKey = key
-                                activeSoundLabel = track.title
-                                cdnStatus = null
+                        Text(
+                            "Cues",
+                            style = if (breathing) {
+                                MaterialTheme.typography.bodyLarge
                             } else {
-                                cdnStatus = "Could not play ${track.title}. Try downloading again."
-                            }
-                        } else {
-                            downloadingId = track.id
-                            cdnStatus = "Downloading ${track.title}…"
-                            scope.launch {
-                                val res = RemotePackStore.downloadSoundscape(context, track)
-                                downloadingId = null
-                                res.onSuccess { file ->
-                                    downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
-                                    AmbientNoise.stop()
-                                    if (FileAmbientPlayer.play(file, track.loop)) {
-                                        activeSoundKey = key
-                                        activeSoundLabel = track.title
-                                    }
-                                    cdnStatus = "${track.title} saved for offline playback."
-                                }.onFailure { err ->
-                                    cdnStatus = err.message ?: "Download unavailable right now."
-                                }
-                            }
-                        }
-                    },
-                    onRemoveR2 = { track ->
-                        if (activeSoundKey == "r2:${track.id}") stopAllAmbient()
-                        RemotePackStore.deleteSoundscape(context, track.id)
-                        downloadedIds = RemotePackStore.downloadedSoundscapeIds(context)
-                    },
-                    onRefreshCdn = {
-                        cdnStatus = "Checking the catalog…"
-                        scope.launch {
-                            RemotePackStore.fetchManifest(context)
-                                .onSuccess { manifest ->
-                                    if (manifest.soundscapes.isNotEmpty()) {
-                                        r2Soundscapes = manifest.soundscapes
-                                    }
-                                    // Also refresh bundled content packs (OTA),
-                                    // previously dead code; failures here don't
-                                    // fail the catalog refresh.
-                                    val updated = RemotePackStore.syncBundledContentPacks(context)
-                                        .getOrDefault(0)
-                                    cdnStatus = "Catalog up to date (${manifest.soundscapes.size} studio tracks" +
-                                        if (updated > 0) ", $updated content pack(s) updated)." else ")."
-                                }
-                                .onFailure { err ->
-                                    cdnStatus = err.message ?: "Could not reach the catalog."
-                                }
-                        }
-                    },
+                                MaterialTheme.typography.bodyMedium
+                            },
+                            color = if (breathing) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            if (breathSoundOn) "On" else "Off",
+                            color = Brand.RoseSoft,
+                            style = if (breathing) {
+                                MaterialTheme.typography.bodyLarge
+                            } else {
+                                MaterialTheme.typography.bodyMedium
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(Space.Lg))
+            // Habits: check + name. Edit/delete live in the overflow sheet.
+            SectionHeading("Habits")
+            Spacer(Modifier.height(Space.Xs))
+            if (habits.isEmpty()) {
+                Text(
+                    "No habits yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
+                Spacer(Modifier.height(Space.Xs))
             }
-            if (yogaOpen) {
-                Spacer(Modifier.height(16.dp))
-                YogaUnitsPanel(settings = settings)
-            }
-            if (activeSoundLabel != null) {
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            habits.forEach { habit ->
+                val done = history.any { it.taskId == habit.id && it.dateEpochDay == today }
+                // Semantics are split: the check+name area is one merged
+                // button, the overflow is its own separate button — a
+                // merged outer row would swallow the overflow node.
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Space.Xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Row(
+                    Modifier.weight(1f)
+                        .heightIn(min = 48.dp)
+                        .combinedClickable(
+                            onClick = {
+                                val becomingDone = !done
+                                scope.launch { repo.setHabitDone(habit.id, LocalDate.now(), becomingDone) }
+                                if (becomingDone) {
+                                    if (doneToday + 1 >= habits.size) SoundEffects.playHabitComplete(context)
+                                    else SoundEffects.playSmallSuccess(context)
+                                }
+                            },
+                            onLongClick = { habitMenu = habit.id to habit.name },
+                        )
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                if (done) "${habit.name}, done. Tap to undo"
+                                else "${habit.name}. Tap to mark done"
+                            role = Role.Button
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .background(if (done) Brand.RoseGold else androidx.compose.ui.graphics.Color.Transparent)
+                            .border(
+                                1.4.dp,
+                                if (done) Brand.RoseGold else Brand.MutedPlum, CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (done) Icon(
+                            SelvaneIcons.Check, contentDescription = null,
+                            tint = Brand.PlumInk, modifier = Modifier.size(SelvaneIcons.IconSize),
+                        )
+                    }
+                    Spacer(Modifier.size(Space.Md))
                     Text(
-                        "Playing: $activeSoundLabel",
-                        color = Brand.RoseGold,
-                        style = MaterialTheme.typography.bodyMedium,
+                        habit.name, style = MaterialTheme.typography.bodyLarge,
+                        color = if (done) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { stopAllAmbient() }) { Text("Stop", color = Brand.RoseSoft) }
+                  }
+                    OverflowButton("More for ${habit.name}") {
+                        habitMenu = habit.id to habit.name
+                    }
                 }
+                HairlineDivider()
             }
-            Spacer(Modifier.height(16.dp))
-            ConsultEntryCard { showConsult = true }
-            Spacer(Modifier.height(28.dp))
+            SlimNavRow("Add habit") { addHabitSheet = true }
+            Spacer(Modifier.height(Space.Lg))
+            // Opening Yoga/Soundscapes stops the breath session:
+            // its cues must not keep sounding over the next screen,
+            // and returning shows Ready/Begin, never a surprise
+            // auto-resume. Flipping [breathing] cancels the loop;
+            // stopping the cues here silences one already playing.
+            SlimNavRow(
+                "Yoga",
+                meta = "Gentle units for where you are",
+            ) {
+                breathing = false
+                breathPhase = "Ready"
+                SoundEffects.stop()
+                yogaOpen = true
+            }
+            SlimNavRow(
+                "Soundscapes",
+                meta = activeSoundLabel?.let { "Playing $it" }
+                    ?: "Rain, ocean and studio tracks",
+            ) {
+                breathing = false
+                breathPhase = "Ready"
+                SoundEffects.stop()
+                soundscapesOpen = true
+            }
+            Spacer(Modifier.height(Space.Section))
+        }
+    }
+
+    if (themeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                themeSheet = false
+                allThemesExpanded = false
+            },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.Page),
+            ) {
+                Text("Theme", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Sm))
+                // One row style for curated, escape and full-list rows.
+                // [value] is what gets selected; [label] is what she sees.
+                val themeRow: @Composable (String, String) -> Unit = { value, label ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                selectedAffCategory = value
+                                affirmationIndex = 0
+                                themeSheet = false
+                                allThemesExpanded = false
+                            }
+                            .padding(vertical = Space.Sm)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = label
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        if (selectedAffCategory == value) {
+                            Icon(
+                                SelvaneIcons.Check, contentDescription = "Selected",
+                                tint = Brand.RoseGold,
+                                modifier = Modifier.size(SelvaneIcons.IconSize),
+                            )
+                        }
+                    }
+                    HairlineDivider()
+                }
+                themes.forEach { theme -> themeRow(theme, theme) }
+                if (!allThemesExpanded) {
+                    // Escape hatch: the curated eight are the default
+                    // view, not a cage — every theme is one tap further.
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { allThemesExpanded = true }
+                            .padding(vertical = Space.Sm)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "All themes"
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "All themes",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Brand.RoseSoft,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ChevronRight()
+                    }
+                    HairlineDivider()
+                } else {
+                    themeRow("All affirmations", "All affirmations")
+                    affirmationCategories
+                        .map { it.category }
+                        .filter { it !in themes }
+                        .forEach { theme -> themeRow(theme, theme) }
+                }
+                Spacer(Modifier.height(Space.Section))
+            }
+        }
+    }
+
+    if (addHabitSheet) {
+        val habitSuggestions = listOf(
+            "Drink a glass of water", "Ten-minute walk", "Vitamins",
+            "Stretch before bed", "Lights out by ten", "Morning daylight",
+            "Pelvic floor set", "Write one line", "No phone for an hour",
+            "Eat a proper breakfast",
+        ).filter { suggestion ->
+            habits.none { it.name.equals(suggestion, ignoreCase = true) }
+        }.take(6)
+        ModalBottomSheet(
+            onDismissRequest = { addHabitSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+                Text("Add habit", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Md))
+                habitSuggestions.forEach { suggestion ->
+                    SlimNavRow(suggestion) {
+                        scope.launch { repo.addHabit(suggestion) }
+                        addHabitSheet = false
+                    }
+                }
+                Spacer(Modifier.height(Space.Md))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Space.Sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        habitInput, { habitInput = it },
+                        label = { Text("Your own habit") },
+                        singleLine = true,
+                        shape = Radius.Control,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = {
+                            if (habitInput.isNotBlank()) {
+                                scope.launch { repo.addHabit(habitInput.trim()) }
+                                habitInput = ""
+                                addHabitSheet = false
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Add") }
+                }
+                Spacer(Modifier.height(Space.Section))
+            }
+        }
+    }
+
+    habitMenu?.let { (habitId, habitName) ->
+        ModalBottomSheet(
+            onDismissRequest = { habitMenu = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+                Text(habitName, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Sm))
+                SlimNavRow("Edit habit") {
+                    habitMenu = null
+                    editingHabit = habitId to habitName
+                }
+                SlimNavRow("Delete habit") {
+                    habitMenu = null
+                    deletingHabit = habitId to habitName
+                }
+                Spacer(Modifier.height(Space.Section))
+            }
         }
     }
 
@@ -2987,7 +3629,7 @@ fun WellbeingScreen(
             title = { Text("Delete this habit?") },
             text = {
                 Text(
-                    "\u201C$habitName\u201D and its completion history will be " +
+                    "“$habitName” and its completion history will be " +
                         "removed from this phone. Nothing else changes.",
                 )
             },
@@ -3010,9 +3652,14 @@ fun WellbeingScreen(
     }
 }
 
-/** Wave C yoga units: tag-filtered list, pose-by-pose timer and cautions. */
+/**
+ * Yoga as its own screen: back + title, one safety line, focus behind
+ * a Change sheet (not a chip wall), units as plain rows. Per-pose
+ * cautions stay exactly where they were.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun YogaUnitsPanel(settings: Settings) {
+private fun YogaUnitsPanel(settings: Settings, onBack: () -> Unit) {
     val defaultTag = remember(settings.mode, settings.dueEpochDay) {
         when (settings.mode) {
             Mode.POSTPARTUM, Mode.BABY -> "postpartum"
@@ -3035,6 +3682,7 @@ private fun YogaUnitsPanel(settings: Settings) {
     var poseIndex by remember { mutableStateOf(0) }
     var secondsLeft by remember { mutableStateOf(0) }
     var timerRunning by remember { mutableStateOf(false) }
+    var focusSheet by remember { mutableStateOf(false) }
 
     fun tagLabel(t: String): String = when (t) {
         "trimester1" -> "First trimester"
@@ -3056,32 +3704,47 @@ private fun YogaUnitsPanel(settings: Settings) {
         }
     }
 
-    PlumCard {
-        Eyebrow("Gentle yoga · ${YogaUnits.all.size} units")
-        Spacer(Modifier.height(Space.Sm))
-        Text(
-            "Gentle movement and breathing, not medical treatment. Every " +
-                "pose carries its caution — stop with pain, dizziness, " +
-                "bleeding, fluid loss or reduced baby movements, and " +
-                "contact a clinician.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(Space.Md))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            YogaUnits.tags.forEach { t ->
-                SelvaneChip(tagLabel(t), selected = tag == t) {
-                    tag = t
-                    openUnitId = null
-                    timerRunning = false
-                }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
+        item {
+            Spacer(Modifier.height(Space.Lg))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackLink(onBack)
+                Spacer(Modifier.size(Space.Sm))
+                Text("Yoga", style = MaterialTheme.typography.titleLarge)
             }
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "Stop with pain, dizziness, bleeding, fluid loss or reduced " +
+                    "baby movements — and contact a clinician.",
+                color = Brand.Apricot,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { focusSheet = true }
+                    .padding(vertical = Space.Sm)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Focus: ${tagLabel(tag)}. Tap to change"
+                        role = Role.Button
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Focus · ${tagLabel(tag)}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Change",
+                    color = Brand.RoseSoft,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            HairlineDivider()
         }
-        Spacer(Modifier.height(Space.Md))
-        YogaUnits.forTag(tag).forEach { unit ->
+        items(YogaUnits.forTag(tag), key = { it.id }) { unit ->
             YogaUnitRow(
                 unit = unit,
                 expanded = openUnitId == unit.id,
@@ -3111,7 +3774,53 @@ private fun YogaUnitsPanel(settings: Settings) {
                     timerRunning = !timerRunning
                 },
             )
-            Spacer(Modifier.height(Space.Sm))
+        }
+        item { Spacer(Modifier.height(Space.Section)) }
+    }
+
+    if (focusSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { focusSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+                Text("Focus", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Sm))
+                YogaUnits.tags.forEach { t ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                tag = t
+                                openUnitId = null
+                                timerRunning = false
+                                focusSheet = false
+                            }
+                            .padding(vertical = Space.Sm)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = tagLabel(t)
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            tagLabel(t),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (tag == t) {
+                            Icon(
+                                SelvaneIcons.Check, contentDescription = "Selected",
+                                tint = Brand.RoseGold,
+                                modifier = Modifier.size(SelvaneIcons.IconSize),
+                            )
+                        }
+                    }
+                    HairlineDivider()
+                }
+                Spacer(Modifier.height(Space.Section))
+            }
         }
     }
 }
@@ -3127,16 +3836,13 @@ private fun YogaUnitRow(
     onPose: (Int) -> Unit,
     onTimerToggle: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(Radius.Card)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(Space.Card),
-    ) {
+    var allPosesOpen by remember(unit.id, expanded) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clickable(onClick = onToggle)
+                .padding(vertical = Space.Sm)
                 .semantics(mergeDescendants = true) {
                     contentDescription =
                         if (expanded) "Collapse ${unit.title}" else "Open ${unit.title}"
@@ -3145,24 +3851,41 @@ private fun YogaUnitRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(unit.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${unit.minutes} minutes · ${unit.poses.size} poses",
+                    unit.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    "${unit.minutes} min · ${unit.poses.size} poses",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
-            Icon(
-                SelvaneIcons.ChevronDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SelvaneIcons.IconSize),
-            )
+            Spacer(Modifier.size(Space.Sm))
+            if (expanded) {
+                Icon(
+                    SelvaneIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
+                )
+            } else {
+                ChevronRight()
+            }
         }
         if (expanded) {
             val pose = unit.poses.getOrNull(poseIndex) ?: unit.poses.first()
-            Spacer(Modifier.height(Space.Md))
-            Eyebrow("Pose ${poseIndex + 1} of ${unit.poses.size}")
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "Pose ${poseIndex + 1} of ${unit.poses.size}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+            )
             Spacer(Modifier.height(Space.Xs))
             Text(pose.name, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(Space.Xs))
@@ -3188,7 +3911,7 @@ private fun YogaUnitRow(
                     selected = timerRunning,
                 ) { onTimerToggle() }
             }
-            Spacer(Modifier.height(Space.Sm))
+            Spacer(Modifier.height(Space.Xs))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                 TextButton(
                     onClick = { onPose((poseIndex - 1).coerceAtLeast(0)) },
@@ -3203,33 +3926,73 @@ private fun YogaUnitRow(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text("Next pose") }
             }
-            Spacer(Modifier.height(Space.Sm))
-            unit.poses.forEachIndexed { index, p ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable { onPose(index) }
-                        .padding(vertical = Space.Xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${index + 1}. ${p.name}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (index == poseIndex) Brand.RoseSoft
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "${p.seconds}s",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium.tabular(),
-                    )
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { allPosesOpen = !allPosesOpen }
+                    .padding(vertical = Space.Sm)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription =
+                            if (allPosesOpen) "Collapse all poses" else "All poses"
+                        role = Role.Button
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "All poses",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Brand.RoseSoft,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    SelvaneIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(SelvaneIcons.IconSize)
+                        .rotate(if (allPosesOpen) 180f else 0f),
+                )
+            }
+            if (allPosesOpen) {
+                unit.poses.forEachIndexed { index, p ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onPose(index) }
+                            .padding(vertical = Space.Xs)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Pose ${index + 1}: ${p.name}"
+                                role = Role.Button
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${index + 1}. ${p.name}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (index == poseIndex) Brand.RoseSoft
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "${p.seconds}s",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
+                        )
+                    }
                 }
             }
+            Spacer(Modifier.height(Space.Sm))
         }
     }
+    HairlineDivider()
 }
 
+/**
+ * Soundscapes as its own screen: title, one meta line (size shown
+ * before any download tap), play. Refresh and remove live in
+ * overflow sheets. No duplicate "Playing" row — the playing row
+ * shows pause.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SoundscapesPanel(
     activeSoundKey: String?,
@@ -3237,92 +4000,217 @@ private fun SoundscapesPanel(
     downloadedIds: Set<String>,
     downloadingId: String?,
     cdnStatus: String?,
+    onBack: () -> Unit,
     onPlayOffline: (String) -> Unit,
     onPlayOrDownloadR2: (RemoteSoundscape) -> Unit,
     onRemoveR2: (RemoteSoundscape) -> Unit,
     onRefreshCdn: () -> Unit,
 ) {
-    PlumCard {
-        Eyebrow("On this phone")
-        Spacer(Modifier.height(12.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+    var catalogMenu by remember { mutableStateOf(false) }
+    var trackMenu by remember { mutableStateOf<RemoteSoundscape?>(null) }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.Page)) {
+        item {
+            Spacer(Modifier.height(Space.Lg))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackLink(onBack)
+                Spacer(Modifier.size(Space.Sm))
+                Text(
+                    "Soundscapes",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                if (RemotePackStore.isCdnConfigured) {
+                    OverflowButton("Catalog options") { catalogMenu = true }
+                }
+            }
+            if (!cdnStatus.isNullOrBlank()) {
+                Spacer(Modifier.height(Space.Xs))
+                Text(
+                    cdnStatus,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.height(Space.Md))
+        }
+        items(listOf("Rain", "Night garden", "Ocean"), key = { it }) { name ->
+            val playing = activeSoundKey == "synth:$name"
+            SoundscapeRow(
+                title = name,
+                meta = "On this phone",
+                playing = playing,
+                busy = false,
+                playDescription = if (playing) "Stop $name" else "Play $name",
+                onPlay = { onPlayOffline(name) },
+                onOverflow = null,
+            )
+        }
+        if (r2Soundscapes.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Space.Lg))
+                SectionHeading("Studio")
+                Spacer(Modifier.height(Space.Xs))
+            }
+            items(r2Soundscapes, key = { it.id }) { track ->
+                val downloaded = track.id in downloadedIds
+                val playing = activeSoundKey == "r2:${track.id}"
+                val busy = downloadingId == track.id
+                SoundscapeRow(
+                    title = track.title,
+                    // Size up front, before the download tap — not
+                    // only inside the overflow sheet.
+                    meta = listOf(
+                        soundscapeSizeLabel(track.bytes),
+                        if (downloaded) "On this phone" else track.subtitle,
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                    playing = playing,
+                    busy = busy,
+                    playDescription = when {
+                        busy -> "Getting ${track.title}"
+                        playing -> "Stop ${track.title}"
+                        downloaded -> "Play ${track.title}"
+                        else -> "Get and play ${track.title}"
+                    },
+                    onPlay = { onPlayOrDownloadR2(track) },
+                    onOverflow = { trackMenu = track },
+                )
+            }
+        } else if (!RemotePackStore.isCdnConfigured) {
+            item {
+                Spacer(Modifier.height(Space.Lg))
+                Text(
+                    "Studio tracks will appear here when downloads are available.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        item { Spacer(Modifier.height(Space.Section)) }
+    }
+
+    if (catalogMenu) {
+        ModalBottomSheet(
+            onDismissRequest = { catalogMenu = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
         ) {
-            listOf("Rain", "Night garden", "Ocean").forEach { name ->
-                val playing = activeSoundKey == "synth:$name"
-                SelvaneChip(
-                    name,
-                    selected = playing,
-                    leadingIcon = if (playing) SelvaneIcons.Pause else SelvaneIcons.Play,
-                ) { onPlayOffline(name) }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow("Studio soundscapes")
-            Spacer(Modifier.weight(1f))
-            if (RemotePackStore.isCdnConfigured) {
-                TextButton(onClick = onRefreshCdn, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Refresh", color = Brand.RoseSoft, style = MaterialTheme.typography.labelLarge)
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+                Text("Catalog", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Sm))
+                SlimNavRow("Refresh catalog") {
+                    catalogMenu = false
+                    onRefreshCdn()
                 }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (RemotePackStore.isCdnConfigured)
-                "Downloaded once, then kept on this phone for offline listening."
-            else
-                "Studio tracks will appear here when downloads are available.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (!cdnStatus.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(cdnStatus, color = Brand.Apricot, style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(Modifier.height(12.dp))
-        r2Soundscapes.forEach { track ->
-            val downloaded = track.id in downloadedIds
-            val playing = activeSoundKey == "r2:${track.id}"
-            val busy = downloadingId == track.id
-            val sizeLabel = if (track.bytes >= 1_000_000L) "%.1f MB".format(track.bytes / 1_048_576.0)
-            else "${(track.bytes / 1024L).coerceAtLeast(1)} KB"
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${track.subtitle} · $sizeLabel" + if (downloaded) " · On this phone" else "",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium.tabular(),
-                    )
-                }
-                if (downloaded) {
-                    TextButton(onClick = { onRemoveR2(track) }) {
-                        Text("Remove", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                SelvaneChip(
-                    when {
-                        busy -> "Getting"
-                        playing -> "Stop"
-                        downloaded -> "Play"
-                        else -> "Get"
-                    },
-                    selected = playing,
-                    leadingIcon = when {
-                        busy -> null
-                        playing -> SelvaneIcons.Pause
-                        else -> SelvaneIcons.Play
-                    },
-                    enabled = !busy,
-                ) { onPlayOrDownloadR2(track) }
+                Spacer(Modifier.height(Space.Section))
             }
         }
     }
+
+    trackMenu?.let { track ->
+        val downloaded = track.id in downloadedIds
+        val sizeLabel = soundscapeSizeLabel(track.bytes)
+        ModalBottomSheet(
+            onDismissRequest = { trackMenu = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.Page)) {
+                Text(track.title, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(Space.Xs))
+                Text(
+                    listOf(track.subtitle, sizeLabel, if (downloaded) "On this phone" else null)
+                        .filterNotNull()
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+                Spacer(Modifier.height(Space.Sm))
+                if (downloaded) {
+                    SlimNavRow("Remove download") {
+                        trackMenu = null
+                        onRemoveR2(track)
+                    }
+                }
+                Spacer(Modifier.height(Space.Section))
+            }
+        }
+    }
+}
+
+private fun soundscapeSizeLabel(bytes: Long): String =
+    if (bytes >= 1_000_000L) {
+        "%.1f MB".format(bytes / 1_048_576.0)
+    } else {
+        "${(bytes / 1024L).coerceAtLeast(1)} KB"
+    }
+
+@Composable
+private fun SoundscapeRow(
+    title: String,
+    meta: String? = null,
+    playing: Boolean,
+    busy: Boolean,
+    playDescription: String,
+    onPlay: () -> Unit,
+    onOverflow: (() -> Unit)?,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(vertical = Space.Xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (playing) Brand.RoseSoft else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (!meta.isNullOrBlank()) {
+                Spacer(Modifier.height(Space.Xxs))
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (busy) {
+            Text(
+                "Getting…",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.size(Space.Sm))
+        }
+        Box(
+            Modifier.size(48.dp)
+                .clip(CircleShape)
+                .clickable(enabled = !busy, onClick = onPlay)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = playDescription
+                    role = Role.Button
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (playing) SelvaneIcons.Pause else SelvaneIcons.Play,
+                contentDescription = null,
+                tint = if (playing) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+        }
+        if (onOverflow != null) {
+            OverflowButton("More for $title", onOverflow)
+        }
+    }
+    HairlineDivider()
 }
 
 /** On-device generated ambient noise (filtered pink-ish noise). No files, no network. */

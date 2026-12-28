@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,12 +23,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -51,16 +56,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -394,7 +402,12 @@ fun PhaseLegendItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PhaseMarker(kind, size = 12.dp)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label, Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -657,29 +670,53 @@ fun NightGarden(
     }
 }
 
-/** Avatar initial disc (design: 'A' disc). Real initial from the user's name. Decorative. */
+/**
+ * Avatar initial disc. Real initial from the user's name; with no name
+ * yet, Selvane's moon — never a hardcoded letter pretending to be hers.
+ * Decorative (the row/header beside it carries the label).
+ */
 @Composable
 fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
-    val initial = name.trim().firstOrNull()?.uppercase() ?: "S"
+    val initial = name.trim().firstOrNull()?.uppercase()
     Box(
         modifier.size(size.dp).clip(CircleShape)
-            .background(Brand.PlumDeep)
-            .border(1.dp, Brand.RoseGold.copy(alpha = 0.45f), CircleShape)
+            // Scheme roles, not raw Brand: in light mode the disc is
+            // LightVariant with a RoseDeep initial (4.82:1); dark keeps
+            // PlumDeep (primaryContainer there) with RoseGold (5.42:1).
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                CircleShape,
+            )
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            initial, color = Brand.RoseSoft, textAlign = TextAlign.Center,
-            style = if (size >= 64) MaterialTheme.typography.displayMedium
-            else MaterialTheme.typography.titleLarge,
-        )
+        if (initial != null) {
+            Text(
+                initial, color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                style = if (size >= 64) MaterialTheme.typography.displayMedium
+                else MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+            )
+        } else {
+            Icon(
+                SelvaneIcons.Moon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size((size / 2).dp),
+            )
+        }
     }
 }
 
 /**
- * App header: avatar + Selvane wordmark + mode pill showing the CURRENT mode
- * (design flaw fix — pregnancy header must not say 'Period'). Pill is a real
- * mode switcher dropdown. 48dp touch targets throughout.
+ * App header (distill): avatar + mode pill only — no wordmark. The pill
+ * shows the CURRENT mode (pregnancy header must not say 'Period') and is a
+ * real mode switcher dropdown. 48dp touch targets throughout.
+ *
+ * [centeredWordmark] is kept for call-site compatibility and ignored:
+ * there is no wordmark to centre any more.
  */
 @Composable
 fun SelvaneHeader(
@@ -690,7 +727,10 @@ fun SelvaneHeader(
 ) {
     var menu by remember { mutableStateOf(false) }
     val haptic = rememberHapticTick()
-    val avatar: @Composable () -> Unit = {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
@@ -700,31 +740,10 @@ fun SelvaneHeader(
         ) {
             AvatarDisc(settings.userName)
         }
-    }
-    val wordmark: @Composable () -> Unit = {
-        Text(
-            Brand.AppName, style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (centeredWordmark) {
-            avatar()
-            wordmark()
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                avatar()
-                wordmark()
-            }
-        }
-        Box {
+        Spacer(Modifier.weight(1f))
+        // Weight budget: the pill may take the leftover width but never
+        // push the avatar off screen; its label ellipsizes first.
+        Box(Modifier.weight(2f, fill = false)) {
             Row(
                 Modifier.clip(Radius.Pill)
                     .background(MaterialTheme.colorScheme.surface)
@@ -758,10 +777,15 @@ fun SelvaneHeader(
                             Mode.BABY -> R.string.mode_baby
                         },
                     ),
-                    color = Brand.RoseSoft,
+                    Modifier.weight(1f, fill = false),
+                    // primary, not raw RoseSoft (1.85:1 on the light
+                    // card): RoseGold on dark, RoseDeep on light
+                    // (5.75:1 on LightCard) — text-grade both themes.
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
+                Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(SelvaneIcons.IconSize))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 Mode.values().forEach { m ->
@@ -776,9 +800,22 @@ fun SelvaneHeader(
                                         Mode.POSTPARTUM -> R.string.mode_postpartum
                                         Mode.BABY -> R.string.mode_baby
                                     },
-                                ) + if (m == settings.mode) "  ✓" else "",
+                                ),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         },
+                        // Separate trailing icon: the check can never be
+                        // ellipsized away with a long mode label.
+                        trailingIcon = if (m == settings.mode) {
+                            {
+                                Icon(
+                                    SelvaneIcons.Check,
+                                    contentDescription = "Selected",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                                )
+                            }
+                        } else null,
                         onClick = { menu = false; haptic(); onMode(m) },
                     )
                 }
@@ -820,8 +857,11 @@ fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = Brand.OnCta, style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,        )
+            text, Modifier.padding(horizontal = 16.dp),
+            color = Brand.OnCta, style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -841,7 +881,9 @@ fun SearchPill(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(SelvaneIcons.Search, contentDescription = null, tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize))
+        // onSurfaceVariant, not IconDim/IvoryDim (1.54:1 on ivory):
+        // same colour on dark, deep plum on light.
+        Icon(SelvaneIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SelvaneIcons.IconSize))
         Spacer(Modifier.size(12.dp))
         androidx.compose.foundation.text.BasicTextField(
             value = value,
@@ -850,7 +892,7 @@ fun SearchPill(
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
             ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Brand.Cta),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.weight(1f)
                 .heightIn(min = 48.dp)
                 .padding(vertical = 12.dp)
@@ -859,7 +901,12 @@ fun SearchPill(
                 Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) {
                     Text(
-                        placeholder, color = Brand.MutedPlum, style = MaterialTheme.typography.bodyLarge,
+                        // outline, not raw MutedPlum (2.98:1 on the
+                        // light card): MutedPlum on dark (unchanged),
+                        // OutlineOnLight on light (5.70:1 on LightCard)
+                        // — quieter than entered text, still readable.
+                        placeholder, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 inner()
@@ -883,15 +930,28 @@ fun SearchPill(
     }
 }
 
-/** Section label: sentence case, quiet rose. The moon dot carries the signature. */
+/**
+ * Section label, kept quiet (distill): sentence case, small moon dot,
+ * labelMedium. Use at most once per screen — group headers in lists are
+ * plain muted text, not eyebrows.
+ */
 @Composable
-fun Eyebrow(text: String, color: Color = Brand.RoseGold) {
+fun Eyebrow(text: String, color: Color? = null) {
+    // Default through the scheme, not raw RoseGold (2.40:1 on ivory):
+    // primary is RoseGold on dark (unchanged) and RoseDeep on light
+    // (5.24:1). Callers passing a colour pass a scheme role too
+    // (e.g. secondary for violet), never a raw Brand colour.
+    val resolved = color ?: MaterialTheme.colorScheme.primary
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
+        // tertiary, not raw Apricot (1.39:1 on ivory): Apricot on
+        // dark (unchanged), deepened apricot on light.
+        Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)))
         Text(
             text,
-            color = color,
-            style = MaterialTheme.typography.labelLarge,
+            Modifier.weight(1f, fill = false),
+            color = resolved,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -910,6 +970,10 @@ fun SelvaneChip(
     modifier: Modifier = Modifier,
     leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     enabled: Boolean = true,
+    // Navigation/action chips (e.g. a table-of-contents jump) pass
+    // selectable = false: [selected] then only styles the chip and
+    // TalkBack must not announce a selection state it doesn't have.
+    selectable: Boolean = true,
     onClick: () -> Unit,
 ) {
     val haptic = rememberHapticTick()
@@ -917,10 +981,18 @@ fun SelvaneChip(
         modifier
             .heightIn(min = 48.dp)
             .clip(Radius.Pill)
-            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            // Selected fill/border through the scheme: raw PlumDeep in
+            // light mode put plum-ink label text on a plum ground
+            // (1.21:1). primaryContainer is PlumDeep in dark (unchanged)
+            // and LightVariant in light; the primary border is >=4.8:1
+            // on both grounds, so selection never rests on a faint edge.
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface,
+            )
             .border(
                 1.dp,
-                if (selected) Brand.RoseSoft.copy(alpha = 0.7f)
+                if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
                 Radius.Pill,
             )
@@ -929,7 +1001,7 @@ fun SelvaneChip(
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 role = Role.Button
-                stateDescription = if (selected) "Selected" else "Not selected"
+                if (selectable) this.selected = selected
                 if (!enabled) disabled()
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -938,16 +1010,19 @@ fun SelvaneChip(
         if (leadingIcon != null) {
             Icon(
                 leadingIcon, contentDescription = null,
-                tint = if (selected) Brand.RoseGold else Brand.IconDim,
+                tint = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(SelvaneIcons.IconSize),
             )
         }
         Text(
             label,
+            Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             color = if (selected) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -968,11 +1043,19 @@ fun BackLink(onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // primary, not raw RoseSoft (1.69:1 on ivory): RoseGold on dark
+        // (5.94:1 on RaisedPlum), RoseDeep on light (5.24:1 on Ivory) —
+        // text-grade in both themes, icon well over the 3:1 floor.
         Icon(
             SelvaneIcons.ChevronLeft, contentDescription = null,
-            tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(SelvaneIcons.IconSize),
         )
-        Text("Back", color = Brand.RoseSoft, style = MaterialTheme.typography.labelLarge)
+        Text(
+            "Back", color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -996,11 +1079,13 @@ fun StepperRow(
             Text(
                 label, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 valueText, fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.bodyLarge.tabular(),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         StepperDisc("−", "Decrease $label", minusEnabled, onMinus)
@@ -1035,17 +1120,27 @@ private fun StepperDisc(
     }
 }
 
-/** Privacy caption with lock (design footer on Home / Pregnancy). */
+/**
+ * Privacy caption with lock — one quiet line (distill). Long text
+ * ellipsizes visually; TalkBack still hears the whole line. Prefer the
+ * default short form; most screens should not repeat it at all.
+ */
 @Composable
 fun PrivacyNote(text: String = "Only on this phone") {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = text },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Icon(
             SelvaneIcons.Lock, contentDescription = null,
             tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
         )
         Text(
-            text, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text, Modifier.weight(1f, fill = false),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1147,7 +1242,28 @@ fun NightGardenArt(
 }
 
 /**
- * Chevron row used across Profile (design: label … value ›). 48dp minimum height.
+ * The one value-column cap for every settings-style row (SettingsRow,
+ * SelvaneToggleRow, and Profile's CheckRow/SliderBlock): a value may
+ * take at most 45% of the row width, so the label always keeps the
+ * majority and can wrap to two full lines instead of ellipsising
+ * behind a long value at 360dp / fontScale 1.3. A row whose label is
+ * short and wrappable while its value is the data (Cycle & dates)
+ * may pass a larger fraction explicitly — the label's two-line wrap
+ * is then the guarantee instead of the cap.
+ */
+internal const val RowValueMaxFraction = 0.45f
+
+/**
+ * Chevron row used across Profile: label left, then value + quiet
+ * chevron as ONE group pinned to the right edge, so every chevron sits
+ * in the same column whatever the value's length. The label is the only
+ * weighted child — it takes the leftover width and may wrap to two
+ * lines; the value is capped at [RowValueMaxFraction] of the row
+ * (one line, ellipsised), so at 360dp / fontScale 1.3 the two can
+ * never overlap or push the chevron off-row, and the label keeps
+ * enough width to wrap in full rather than truncate.
+ * ~56dp tall, whole row clickable, TalkBack hears "label, value" as
+ * one button ([valueDescription] spells out a shortened value).
  *
  * PARAMETER ORDER IS LOAD-BEARING: [onClick] must stay LAST. Call sites use
  * trailing-lambda syntax — `SettingsRow("Cycle length", "28 days") { toggle() }`
@@ -1162,48 +1278,181 @@ fun SettingsRow(
     label: String,
     value: String? = null,
     labelColor: Color? = null,
+    valueDescription: String? = null,
+    valueMaxFraction: Float = RowValueMaxFraction,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    // Chevron optical centre sits ~5dp above the text baseline (half
+    // the x-height), so it lines up with the first line of a wrapped
+    // label instead of floating at the two-line block's centre.
+    val chevronBaselineOffset = with(LocalDensity.current) { 5.dp.roundToPx() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val valueMaxWidth = maxWidth * valueMaxFraction
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(
                 if (onClick != null) {
                     Modifier.semantics(mergeDescendants = true) {
-                        contentDescription = if (value != null) "$label, $value" else label
+                        contentDescription = if (value != null) {
+                            "$label, ${valueDescription ?: value}"
+                        } else {
+                            label
+                        }
                         role = Role.Button
                     }
                 } else {
-                    Modifier
+                    Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = if (value != null) {
+                            "$label, ${valueDescription ?: value}"
+                        } else {
+                            label
+                        }
+                    }
                 },
             )
-            .padding(vertical = 12.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Label and value share a baseline (different type sizes would
-        // otherwise float against each other); trailing controls stay centred.
+        // Label, value and chevron share the first line's baseline
+        // (different type sizes would otherwise float against each
+        // other, and a centred chevron drifts when the label wraps).
         Text(
             label, Modifier.weight(1f).alignByBaseline(),
             style = MaterialTheme.typography.bodyLarge,
             color = labelColor ?: MaterialTheme.colorScheme.onSurface,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         if (value != null) {
+            Spacer(Modifier.width(12.dp))
             Text(
-                value, Modifier.alignByBaseline(),
+                value,
+                Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium.tabular(),
+                style = RowTextStyles.value,
                 textAlign = TextAlign.End,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.size(8.dp))
         }
-        if (trailing != null) trailing()
-        else if (onClick != null) {
-            Icon(
-                SelvaneIcons.ArrowForward, contentDescription = null,
-                tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        } else if (onClick != null) {
+            Spacer(Modifier.width(8.dp))
+            // Fixed 20dp box at the row's right edge: one chevron column
+            // down the whole screen, aligned with the identity row's.
+            // alignBy puts its optical centre on the label's first
+            // baseline, wrapped label or not.
+            Box(
+                Modifier.size(SelvaneIcons.IconSize)
+                    .alignBy { it.measuredHeight / 2 + chevronBaselineOffset },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    SelvaneIcons.ChevronRight, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+        }
+    }
+    }
+}
+/**
+ * The one toggle grammar (distill): label left (takes the leftover width,
+ * may wrap to two lines rather than truncating a setting's name), an
+ * optional quiet value (e.g. a reminder time) right-aligned before the
+ * switch, and a standard Material switch (52×32dp track) pinned to the
+ * right edge. ~56dp tall; the WHOLE row toggles (the switch itself is
+ * display-only, onCheckedChange = null), and TalkBack hears one switch
+ * named "label, value" with its on/off state ([valueDescription]
+ * spells out a shortened value, and is spoken even when [value] is
+ * hidden because the toggle is off). The optional sublabel sits under
+ * the whole row, so label and value can share the first line's
+ * baseline exactly as in [SettingsRow] instead of the value floating
+ * at the centre of a label+sublabel block. Explanations live in
+ * Privacy & terms, not under the row.
+ *
+ * [onChange] stays LAST for trailing-lambda call sites, same rule as
+ * [SettingsRow].
+ */
+@Composable
+fun SelvaneToggleRow(
+    label: String,
+    checked: Boolean,
+    value: String? = null,
+    enabled: Boolean = true,
+    sublabel: String? = null,
+    valueDescription: String? = null,
+    onChange: (Boolean) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val valueMaxWidth = maxWidth * RowValueMaxFraction
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .toggleable(
+                value = checked, enabled = enabled, role = Role.Switch,
+                onValueChange = onChange,
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = when {
+                    valueDescription != null -> "$label, $valueDescription"
+                    value != null -> "$label, $value"
+                    else -> label
+                }
+            }
+            .padding(vertical = 8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Label and value share the first line's baseline (the
+            // SettingsRow rule): different type sizes would otherwise
+            // float against each other, and a wrapped label would
+            // leave the value centred on the two-line block.
+            Text(
+                label, Modifier.weight(1f).alignByBaseline(),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (value != null) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    value,
+                    Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = RowTextStyles.value,
+                    textAlign = TextAlign.End,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            // Standard switch size, right edge: 52×32dp track centred
+            // in a 48dp-tall slot so the row rhythm matches the
+            // chevron rows.
+            Box(
+                Modifier.size(width = 52.dp, height = 48.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Switch(
+                    checked = checked, onCheckedChange = null, enabled = enabled,
+                    modifier = Modifier.size(width = 52.dp, height = 32.dp),
+                )
+            }
+        }
+        if (sublabel != null) {
+            Text(
+                sublabel,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }
+}
 }

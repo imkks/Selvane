@@ -186,6 +186,11 @@ object SelvaneIcons {
         moveTo(14.5f, 5f); lineTo(8f, 12f); lineTo(14.5f, 19f)
     }
 
+    /** Quiet row chevron (Profile rows): same stroke/grid as ChevronLeft. */
+    val ChevronRight: ImageVector = lineIcon("SelvaneChevronRight") {
+        moveTo(9.5f, 5f); lineTo(16f, 12f); lineTo(9.5f, 19f)
+    }
+
     /** Play triangle — outline only, same stroke as the rest of the set. */
     val Play: ImageVector = lineIcon("SelvanePlay") {
         moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()

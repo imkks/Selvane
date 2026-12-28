@@ -131,6 +131,32 @@ object Brand {
 
     /** Hairline border on light: plum ink at 8%. */
     val HairlineLight = PlumInk.copy(alpha = 0.08f)
+
+    /**
+     * Light-mode outline. MutedPlum is only 2.71:1 on Ivory — below the
+     * 3:1 floor for meaningful borders/icons — so light outlines take
+     * this deeper plum: 5.20:1 on Ivory, 5.70:1 on LightCard,
+     * 4.78:1 on LightVariant. (Dark keeps MutedPlum, 4.79:1+ there.)
+     */
+    val OutlineOnLight = Color(0xFF6E5A7E)
+
+    // ---- Surface containers (Moonphase Plum ladder) ----------------------
+    // Menus, sheets, dialogs and other Material surfaces read
+    // surfaceContainer*, which otherwise fall back to the stock
+    // Material purple-grey tonal palette — off-brand in both themes.
+    // Dark ladder steps up from PlumInk through RaisedPlum/PlumDeep;
+    // Ivory on the highest step is 11.53:1, IvoryDim 7.47:1.
+    val ContainerDarkLowest = Color(0xFF120B18)
+    val ContainerDarkLow = Color(0xFF1D1329)
+    val ContainerDarkHigh = PlumDeep
+    val ContainerDarkHighest = Color(0xFF38264A)
+
+    // Light ladder steps down from warm white through LightCard to
+    // LightVariant and one step deeper; PlumInk on the deepest step
+    // is 13.0:1, onSurfaceVariant (#5C4A63) 5.62:1.
+    val ContainerLightLowest = Color(0xFFFFFBF5)
+    val ContainerLight = Color(0xFFF6EEE3)
+    val ContainerLightHighest = Color(0xFFE6D5C6)
 }
 
 /**
@@ -206,6 +232,11 @@ private val DarkScheme = darkColorScheme(
     onSurface = Brand.Ivory,
     surfaceVariant = Brand.PlumDeep,
     onSurfaceVariant = Brand.IvoryDim,
+    surfaceContainerLowest = Brand.ContainerDarkLowest,
+    surfaceContainerLow = Brand.ContainerDarkLow,
+    surfaceContainer = Brand.RaisedPlum,
+    surfaceContainerHigh = Brand.ContainerDarkHigh,
+    surfaceContainerHighest = Brand.ContainerDarkHighest,
     outline = Brand.MutedPlum,
     outlineVariant = Brand.HairlineDark,
 )
@@ -229,7 +260,12 @@ private val LightScheme = lightColorScheme(
     onSurface = Brand.PlumInk,
     surfaceVariant = Brand.LightVariant,
     onSurfaceVariant = Color(0xFF5C4A63),
-    outline = Brand.MutedPlum,
+    surfaceContainerLowest = Brand.ContainerLightLowest,
+    surfaceContainerLow = Brand.LightCard,
+    surfaceContainer = Brand.ContainerLight,
+    surfaceContainerHigh = Brand.LightVariant,
+    surfaceContainerHighest = Brand.ContainerLightHighest,
+    outline = Brand.OutlineOnLight,
     outlineVariant = Brand.HairlineLight,
 )
 
@@ -306,6 +342,24 @@ private val AppTypography = Typography(
         fontFeatureSettings = "tnum",
     ),
 )
+
+/**
+ * Settings-row text steps (v0.7.1, Profile alignment pass): the value
+ * sitting at the right edge of a row is 15sp — one step under the 16sp
+ * bodyLarge label, one over 14sp bodyMedium prose — and a quiet group
+ * header is 13sp. Defined here so raw sizes stay in Theme.kt; rows take
+ * these roles instead of hand-picking sizes per screen.
+ */
+object RowTextStyles {
+    val value = TextStyle(
+        fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Normal,
+        fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum",
+    )
+    val section = TextStyle(
+        fontFamily = SelvaneFonts.UiSans, fontWeight = FontWeight.Medium,
+        fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum",
+    )
+}
 
 /**
  * One-pane reader text steps (v0.6.1): three persisted sizes for long

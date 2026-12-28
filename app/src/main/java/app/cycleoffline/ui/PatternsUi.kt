@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +34,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,13 +42,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cycleoffline.data.Content
+import app.cycleoffline.data.ExploreModePrefs
 import app.cycleoffline.data.PeriodCycleEntity
 import app.cycleoffline.data.SymptomLogEntity
 import app.cycleoffline.data.FlowNote
@@ -64,7 +70,6 @@ import app.cycleoffline.data.toDayLog
 import app.cycleoffline.health.CyclePhase
 import app.cycleoffline.health.CyclePrediction
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
@@ -74,6 +79,14 @@ import java.time.LocalDate
  * claims, no invented defaults, every insight shows its n-count.
  */
 
+/** Evening flow chip -> symptom label Log stores (one shared record). */
+private val FLOW_SYMPTOM_LABELS = mapOf(
+    "Spotting" to "Spotting",
+    "Light" to "Light flow",
+    "Medium" to "Medium flow",
+    "Heavy" to "Heavy flow",
+)
+
 private val MOOD_CHIPS = listOf(
     "Calm", "Happy", "Good energy", "Sensitive", "Irritable", "Anxious", "Low", "Fatigue",
 )
@@ -81,33 +94,53 @@ private val MOOD_CHIPS = listOf(
 // ------------------------------------------------------------ BodySaidCard
 
 @Composable
-fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePrediction) {
+fun BodySaidCard(
+    repo: Repository,
+    settings: Settings,
+    prediction: CyclePrediction,
+    // True when the host row already expanded this card: show the detail
+    // directly, without repeating the eyebrow or a second toggle.
+    hostExpanded: Boolean = false,
+) {
+    // Patterns read the REAL profile only, even while exploring: demo
+    // rows must never become a pattern claim (Round 3 invariant).
     // initial = null distinguishes "still loading" from "genuinely empty",
     // so the card never flashes a false cold-start claim.
     val cycles by repo.cycles.collectAsState(initial = null)
     val symptomLogs by repo.symptoms.collectAsState(initial = null)
     var expanded by remember { mutableStateOf(false) }
+    val showDetail = hostExpanded || expanded
 
     Column(
         Modifier.fillMaxWidth()
             .clip(Radius.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .clickable { expanded = !expanded }
             .padding(Space.Card),
     ) {
-        Row(
+        if (!hostExpanded) Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Eyebrow("Your body said")
-            Text(
-                if (expanded) "Show less" else "How this was worked out",
-                color = Brand.RoseSoft,
-                style = MaterialTheme.typography.labelLarge,
-            )
+            TextButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .semantics {
+                        contentDescription =
+                            if (expanded) "Show less" else "See more patterns"
+                        role = Role.Button
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    },
+            ) {
+                Text(
+                    if (expanded) "Show less" else "See more ›",
+                    color = Brand.RoseSoft,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
 
         val cycleRows = cycles
         val symptomRows = symptomLogs
@@ -117,6 +150,12 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
             Text(
                 "Listening to your logs…",
                 style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Patterns, not medical advice.",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@Column
@@ -137,52 +176,86 @@ fun BodySaidCard(repo: Repository, settings: Settings, prediction: CyclePredicti
         // recap of the last cycle still speak honestly.
         val visibleInsights = report.insights.filter { insight ->
             insight.kind != InsightKind.CYCLE_RECAP &&
+                // Zero logged cycles: no phase/prediction claims from
+                // a fallback cycle that was never hers.
+                (cycleRows.isNotEmpty() ||
+                    insight.kind == InsightKind.SLEEP_MOOD ||
+                    insight.kind == InsightKind.MOST_LOGGED) &&
                 (settings.mode != Mode.PREGNANCY ||
                     insight.kind == InsightKind.SLEEP_MOOD ||
                     insight.kind == InsightKind.MOST_LOGGED)
         }
 
+        // Distill: collapsed is one headline + its n. Detail, recap and
+        // cold-start moons live only in the expanded view, never both.
         if (visibleInsights.isEmpty()) {
-            // Designed cold-start: progress moons + what logging unlocks.
-            ProgressMoons(report)
-            Spacer(Modifier.height(16.dp))
             Text(
                 report.coldStart?.message
                     ?: "No strong pattern stands out yet — Selvane would rather wait than guess.",
                 style = MaterialTheme.typography.titleLarge,
             )
-        } else {
-            visibleInsights.take(3).forEachIndexed { i, insight ->
-                if (i > 0) Spacer(Modifier.height(16.dp))
-                InsightBlock(insight, hero = i == 0)
-            }
-            report.coldStart?.let { cold ->
+            if (showDetail) {
                 Spacer(Modifier.height(16.dp))
                 ProgressMoons(report)
+            }
+        } else {
+            val first = visibleInsights.first()
+            Text(first.headline, style = MaterialTheme.typography.headlineMedium)
+            if (!showDetail) {
                 Spacer(Modifier.height(8.dp))
+                EvidenceChip(shortEvidence(first))
+            }
+            if (showDetail) {
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    cold.message,
-                    style = MaterialTheme.typography.bodyMedium,
+                    first.detail,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(8.dp))
+                EvidenceChip(first.evidence)
+                visibleInsights.drop(1).take(2).forEach { insight ->
+                    Spacer(Modifier.height(16.dp))
+                    InsightBlock(insight, hero = false)
+                }
+                report.coldStart?.let { cold ->
+                    Spacer(Modifier.height(16.dp))
+                    ProgressMoons(report)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        cold.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                report.recap?.let { recap ->
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        recap.line(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Brand.Apricot,
+                    )
+                }
             }
         }
 
-        report.recap?.let { recap ->
-            Spacer(Modifier.height(16.dp))
-            Text(
-                recap.line(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Brand.Apricot,
-            )
-        }
-
-        if (expanded) {
+        if (showDetail) {
             Spacer(Modifier.height(20.dp))
-            ExpandedEvidence(report, visibleInsights.drop(3), settings)
+            ExpandedEvidence(report, visibleInsights, settings, cycleRows.isNotEmpty())
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Patterns, not medical advice.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
+
+/** Collapsed evidence: just the n, nothing else. */
+private fun shortEvidence(insight: PatternInsight): String =
+    "n=${insight.sampleSize}"
 
 @Composable
 private fun InsightBlock(insight: PatternInsight, hero: Boolean) {
@@ -248,17 +321,22 @@ private fun ProgressMoons(report: PatternReport) {
 @Composable
 private fun ExpandedEvidence(
     report: PatternReport,
-    extraInsights: List<PatternInsight>,
+    visibleInsights: List<PatternInsight>,
     settings: Settings,
+    hasCycles: Boolean,
 ) {
     Column {
-        extraInsights.forEach { insight ->
+        // Insights past the first three, then lists only where they do not
+        // repeat an insight already shown (dedupe).
+        visibleInsights.drop(3).forEach { insight ->
             InsightBlock(insight, hero = false)
             Spacer(Modifier.height(16.dp))
         }
 
-        if (report.mostLogged.isNotEmpty()) {
-            Eyebrow("Most mentioned", Brand.Violet)
+        if (report.mostLogged.isNotEmpty() &&
+            visibleInsights.none { it.kind == InsightKind.MOST_LOGGED }
+        ) {
+            Eyebrow("Most mentioned", MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.height(8.dp))
             report.mostLogged.forEach { item ->
                 Text(
@@ -271,8 +349,10 @@ private fun ExpandedEvidence(
         }
 
         val averages = report.phaseAverages.filter { it.sleepN > 0 || it.waterN > 0 }
-        if (averages.isNotEmpty() && settings.mode != Mode.PREGNANCY) {
-            Eyebrow("Averages by phase", Brand.Violet)
+        if (averages.isNotEmpty() && settings.mode != Mode.PREGNANCY &&
+            visibleInsights.none { it.kind == InsightKind.PHASE_AVERAGES }
+        ) {
+            Eyebrow("Averages by phase", MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.height(8.dp))
             averages.forEach { avg ->
                 val sleep = avg.sleepAvgHours?.let { "sleep ${fmt1(it)}h (n=${avg.sleepN})" }
@@ -297,21 +377,21 @@ private fun ExpandedEvidence(
             Spacer(Modifier.height(16.dp))
         }
 
-        Eyebrow("How predictions learn", Brand.Violet)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            report.predictionNote.text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            report.streak.message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Brand.Apricot,
-        )
-        Spacer(Modifier.height(12.dp))
+        // Once only: when the prediction-learning insight is already
+        // shown above (its detail is this same note), don't repeat it.
+        // Zero cycles: no prediction copy at all — there is no estimate
+        // based on her settings to explain yet.
+        if (hasCycles &&
+            visibleInsights.none { it.kind == InsightKind.PREDICTION_LEARNING }) {
+            Eyebrow("How predictions learn", MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                report.predictionNote.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         PrivacyNote("Computed on your phone from your logs only. Patterns, not medical advice.")
     }
 }
@@ -326,13 +406,25 @@ fun EveningCheckInSheet(
     prediction: CyclePrediction,
     onDismiss: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val today = remember { LocalDate.now() }
+    // Explore reads/writes the demo record only (repository stamps the
+    // scope); a real profile reads real rows only.
+    val exploreMode = remember { ExploreModePrefs.isExplore(context) }
 
-    val symptomLogs by repo.symptoms.collectAsState(initial = null)
-    val cycles by repo.cycles.collectAsState(initial = emptyList())
-    val periodLogs by repo.periodLogs.collectAsState(initial = emptyList())
+    val realSymptoms by repo.symptoms.collectAsState(initial = null)
+    val demoSymptoms by repo.symptomsIncludingDemo.collectAsState(initial = null)
+    val symptomLogs = (if (exploreMode) demoSymptoms else realSymptoms)
+        ?.filter { it.isDemo == exploreMode }
+    val realCycles by repo.cycles.collectAsState(initial = emptyList())
+    val demoCycles by repo.cyclesIncludingDemo.collectAsState(initial = emptyList())
+    val cycles = (if (exploreMode) demoCycles else realCycles)
+        .filter { it.isDemo == exploreMode }
+    val realPeriodLogs by repo.periodLogs.collectAsState(initial = null)
+    val demoPeriodLogs by repo.periodLogsIncludingDemo.collectAsState(initial = null)
+    val periodLogs = (if (exploreMode) demoPeriodLogs else realPeriodLogs)
+        ?.filter { it.isDemo == exploreMode }
 
     var hydrated by remember { mutableStateOf(false) }
     var mood by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -345,22 +437,46 @@ fun EveningCheckInSheet(
     var touched by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
 
-    // Hydrate once from today's existing log (re-opening edits, never wipes).
-    LaunchedEffect(symptomLogs) {
+    // Hydrate once from today's existing log (re-opening edits, never
+    // wipes). Waits for both stores: flow is one record, and PeriodLog
+    // (Home) is canonical when a row exists — including flow cleared.
+    LaunchedEffect(symptomLogs, periodLogs) {
         val rows = symptomLogs ?: return@LaunchedEffect
+        val periodRows = periodLogs ?: return@LaunchedEffect
         if (hydrated) return@LaunchedEffect
         val existing = rows.firstOrNull { it.dateEpochDay == today.toEpochDay() }
-        if (existing != null) {
-            val symptoms = parseSymptomsCsv(existing.symptomsCsv)
-            mood = symptoms.intersect(MOOD_CHIPS.toSet())
-            otherSymptoms = symptoms - MOOD_CHIPS.toSet()
-            val (savedFlow, savedNote) = FlowNote.decode(existing.note)
-            flow = savedFlow
-            note = savedNote
-            hydratedNote = savedNote
-            water = existing.waterGlasses.coerceIn(0, 12)
-            sleep = existing.sleepHours?.takeIf { it > 0f && it <= 24f }
+        val periodLog = periodRows.firstOrNull {
+            it.dateEpochDay == today.toEpochDay()
         }
+        val symptoms = existing?.let { parseSymptomsCsv(it.symptomsCsv) }
+            ?: emptySet()
+        mood = symptoms.intersect(MOOD_CHIPS.toSet())
+        // Legacy "Flow: …" note prefix is only a fallback read.
+        val (legacyFlow, savedNote) = FlowNote.decode(existing?.note)
+        // A flow level wins the chip; Spotting can coexist with it
+        // (Log allows both), so it stays in otherSymptoms then.
+        val symptomFlow = FLOW_SYMPTOM_LABELS.entries
+            .firstOrNull { it.key != "Spotting" && it.value in symptoms }?.key
+            ?: FLOW_SYMPTOM_LABELS.entries
+                .firstOrNull { it.value in symptoms }?.key
+            ?: legacyFlow
+        flow = if (periodLog != null) {
+            periodLog.flow?.replaceFirstChar { it.uppercase() }
+                ?.takeIf { it in FLOW_SYMPTOM_LABELS }
+        } else {
+            symptomFlow
+        }
+        otherSymptoms = symptoms - MOOD_CHIPS.toSet() -
+            setOfNotNull(FLOW_SYMPTOM_LABELS[flow]) -
+            // Cleared/spotting PeriodLog drops a stale level label; a
+            // level keeps a coexisting Spotting (handled above).
+            if (periodLog != null && flow != "Light" && flow != "Medium" &&
+                flow != "Heavy"
+            ) setOf("Light flow", "Medium flow", "Heavy flow") else emptySet()
+        note = savedNote
+        hydratedNote = savedNote
+        water = existing?.waterGlasses?.coerceIn(0, 12) ?: 0
+        sleep = existing?.sleepHours?.takeIf { it > 0f && it <= 24f }
         hydrated = true
     }
 
@@ -370,14 +486,35 @@ fun EveningCheckInSheet(
         noteNow: String = note,
         waterNow: Int = water,
         sleepNow: Float? = sleep,
+        clearSpotting: Boolean = false,
     ) {
         touched = true
-        val symptoms = otherSymptoms + moodNow
-        val encodedNote = FlowNote.encode(flowNow, noteNow).ifBlank { null }
-        scope.launch { repo.saveSymptoms(today, symptoms, encodedNote, waterNow, sleepNow) }
+        // Exactly one flow level survives; a coexisting Spotting stays
+        // beside a level — but clearing flow clears it too, so it
+        // cannot resurrect as the day's flow after she cleared it.
+        val flowLevels = setOf("Light flow", "Medium flow", "Heavy flow")
+        val base = if (clearSpotting) otherSymptoms - "Spotting" else otherSymptoms
+        val symptoms = (base - flowLevels) + moodNow +
+            listOfNotNull(FLOW_SYMPTOM_LABELS[flowNow])
+        val cleanNote = FlowNote.decode(noteNow).second.ifBlank { null }
+        // Repository scope, not composition scope: dismissing the sheet
+        // can never cancel a flush-on-dismiss save (note race). The
+        // repository mirrors the flow label into PeriodLog atomically.
+        repo.saveSymptomsAsync(today, symptoms, cleanNote, waterNow, sleepNow)
     }
 
-    // Note autosaves after a short pause in typing; chips/steppers save instantly.
+    // Note autosaves after a short pause in typing; chips/steppers save
+    // instantly. Every exit flushes a pending note synchronously first.
+    fun flushNote() {
+        if (hydrated && note != hydratedNote) {
+            autosave(noteNow = note)
+            hydratedNote = note
+        }
+    }
+    fun dismissFlushing() {
+        flushNote()
+        onDismiss()
+    }
     LaunchedEffect(note, hydrated) {
         if (!hydrated || note == hydratedNote) return@LaunchedEffect
         delay(700)
@@ -385,27 +522,26 @@ fun EveningCheckInSheet(
         hydratedNote = note
     }
 
+    // Zero logged cycles: the fallback prediction's phase must not
+    // offer flow logging for an invented period. An actually logged
+    // flow today still shows, so she can clear what is really there.
     val flowApplicable = settings.mode != Mode.PREGNANCY &&
-        (prediction.phase == CyclePhase.PERIOD ||
-            prediction.phase == CyclePhase.LATE ||
-            periodLogs.any { it.dateEpochDay == today.toEpochDay() } ||
+        ((cycles.isNotEmpty() &&
+            (prediction.phase == CyclePhase.PERIOD ||
+                prediction.phase == CyclePhase.LATE)) ||
+            periodLogs?.any {
+                it.dateEpochDay == today.toEpochDay() && it.flow != null
+            } == true ||
             flow != null)
-
-    val stepsTotal = 4 + if (flowApplicable) 1 else 0 // mood, sleep, water, note (+flow)
-    val stepsDone = listOf(
-        mood.isNotEmpty(),
-        sleep != null,
-        water > 0,
-        note.isNotBlank(),
-        if (flowApplicable) flow != null else false,
-    ).count { it }
-    val moonFraction = if (completed) 1f
-        else stepsDone.toFloat() / stepsTotal.coerceAtLeast(1)
 
     val affirmation = Content.affirmations.takeIf { it.isNotEmpty() }?.let { list ->
         list[((today.toEpochDay() % list.size) + list.size).toInt() % list.size]
     }
-    val forecast = if (settings.mode == Mode.PREGNANCY) {
+    val forecast = if (settings.mode != Mode.PREGNANCY && cycles.isEmpty()) {
+        // No logged cycle yet: tomorrow gets no invented phase or date.
+        "Tomorrow is unwritten — no cycle logged yet, so no estimate. " +
+            "Log a period start when it comes and Selvane can begin."
+    } else if (settings.mode == Mode.PREGNANCY) {
         "Tomorrow: another day of growing. Rest when your body asks; " +
             "a steady day is a good day."
     } else {
@@ -427,12 +563,12 @@ fun EveningCheckInSheet(
     )
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { dismissFlushing() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
@@ -444,18 +580,13 @@ fun EveningCheckInSheet(
                     affirmation = affirmation?.text,
                     forecast = forecast,
                     streakMessage = streak.message,
-                    onClose = onDismiss,
+                    onClose = { dismissFlushing() },
                 )
                 return@Column
             }
 
             Eyebrow("Evening check-in")
             Spacer(Modifier.height(16.dp))
-            FillingMoon(
-                fraction = moonFraction,
-                description = "Moon $stepsDone of $stepsTotal steps complete",
-            )
-            Spacer(Modifier.height(12.dp))
             Text(
                 "Sixty seconds, then rest.",
                 style = MaterialTheme.typography.headlineMedium,
@@ -480,7 +611,7 @@ fun EveningCheckInSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(24.dp))
-                TextButton(onClick = onDismiss) { Text("Not tonight", color = Brand.RoseSoft) }
+                TextButton(onClick = { dismissFlushing() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not tonight", color = Brand.RoseSoft) }
                 return@Column
             }
 
@@ -499,9 +630,10 @@ fun EveningCheckInSheet(
                 ChipGrid(FlowNote.OPTIONS, flow?.let { setOf(it) } ?: emptySet()) { chip ->
                     val next = if (flow == chip) null else chip
                     flow = next
-                    autosave(flowNow = next)
+                    if (next == null) otherSymptoms = otherSymptoms - "Spotting"
+                    autosave(flowNow = next, clearSpotting = next == null)
                 }
-                if (prediction.phase == CyclePhase.LATE) {
+                if (cycles.isNotEmpty() && prediction.phase == CyclePhase.LATE) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "If your period has started, marking it from Home helps " +
@@ -560,53 +692,33 @@ fun EveningCheckInSheet(
             // One-line note
             Spacer(Modifier.height(20.dp))
             SectionLabel("One line for tonight")
+            // Generous cap, never a silent 140-char truncation; a longer
+            // note written in Log is never cut down here either.
+            val noteCap = maxOf(2000, hydratedNote.length)
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it.take(140) },
+                onValueChange = { note = it.take(noteCap) },
                 placeholder = { Text("Tonight, in a line…") },
-                singleLine = true,
+                singleLine = false,
+                maxLines = 4,
+                supportingText = if (note.length > noteCap - 200) {
+                    { Text("${note.length} / $noteCap") }
+                } else {
+                    null
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = Radius.Panel,
-            )
-
-            affirmation?.let {
-                Spacer(Modifier.height(24.dp))
-                Eyebrow("To keep tonight", Brand.Violet)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "“${it.text}”",
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Text(
-                forecast,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Brand.Apricot,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                streak.message,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
 
             Spacer(Modifier.height(24.dp))
             RosePillButton("Rest now") {
                 // Flush any pending note before the bloom.
-                if (note != hydratedNote) {
-                    autosave(noteNow = note)
-                    hydratedNote = note
-                }
+                flushNote()
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 completed = true
             }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { dismissFlushing() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Not tonight", color = Brand.RoseSoft)
             }
         }
@@ -719,9 +831,10 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
                     )
                     .clickable { onTap(option) }
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .semantics {
-                        contentDescription =
-                            "$option${if (isSelected) ", selected" else ""}"
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = option
+                        role = Role.Button
+                        stateDescription = if (isSelected) "Selected" else "Not selected"
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -729,6 +842,7 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
                     option,
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -762,15 +876,21 @@ private fun RitualStepper(
             Spacer(Modifier.height(4.dp))
             Text(valueText, style = MaterialTheme.typography.titleMedium)
             if (clearLabel != null) {
-                Text(
-                    "Clear",
-                    color = Brand.RoseSoft,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier
+                Box(
+                    Modifier.heightIn(min = 48.dp)
                         .clickable(onClick = onClear)
-                        .padding(top = 4.dp)
-                        .semantics { contentDescription = clearLabel },
-                )
+                        .semantics {
+                            contentDescription = clearLabel
+                            role = Role.Button
+                        },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        "Clear",
+                        color = Brand.RoseSoft,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
         StepperDisc("−", "Decrease $label", minusEnabled, onMinus)

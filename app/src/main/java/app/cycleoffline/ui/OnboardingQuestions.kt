@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +38,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cycleoffline.R
 import app.cycleoffline.data.PersonalAnswers
 import app.cycleoffline.data.PersonalizationQuestions
 import app.cycleoffline.data.planSummary
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /**
@@ -86,6 +89,15 @@ fun PersonalizationQuestions(
     var answers by remember(initial) { mutableStateOf(initial) }
     // step == questions.size is the plan summary.
     var step by remember(modeKey) { mutableStateOf(0) }
+    // Single-select auto-advance waits a beat so the selected chip is
+    // actually seen before the next question replaces it.
+    var pendingAdvanceFrom by remember(modeKey) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pendingAdvanceFrom) {
+        val from = pendingAdvanceFrom ?: return@LaunchedEffect
+        delay(250)
+        if (pendingAdvanceFrom == from && step == from) step++
+        pendingAdvanceFrom = null
+    }
     val today = remember { LocalDate.now().toEpochDay() }
 
     fun settled(): PersonalAnswers =
@@ -95,53 +107,61 @@ fun PersonalizationQuestions(
         modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.Page, vertical = Space.Lg),
+            .padding(vertical = Space.Lg),
     ) {
-        Eyebrow(stringResource(R.string.onboarding_eyebrow))
-        Spacer(Modifier.height(Space.Md))
-
         if (step < questions.size) {
             val question = questions[step]
             val selected = PersonalizationQuestions.selectedKeys(answers, question.id)
 
-            // Quiet progress: dots + plain words, no percentage pressure.
+            // Quiet progress, said in words; the one exit is labelled.
             Row(
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-                modifier = Modifier.semantics {
-                    contentDescription =
-                        "Question ${step + 1} of ${questions.size}, optional"
-                },
             ) {
-                questions.indices.forEach { index ->
-                    Box(
-                        Modifier
-                            .size(if (index == step) 8.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (index <= step) Brand.RoseGold
-                                else MaterialTheme.colorScheme.outlineVariant,
-                            ),
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "${step + 1} of ${questions.size} · optional",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(Space.Xs))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                        modifier = Modifier.semantics {
+                            contentDescription =
+                                "Question ${step + 1} of ${questions.size}, optional"
+                        },
+                    ) {
+                        questions.indices.forEach { index ->
+                            Box(
+                                Modifier
+                                    .size(if (index == step) 8.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (index <= step) Brand.RoseGold
+                                        else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.width(Space.Xs))
-                Text(
-                    stringResource(
-                        R.string.onboarding_progress, step + 1, questions.size,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                QuietTextButton("Skip all") {
+                    pendingAdvanceFrom = null
+                    onSkipAll(settled())
+                }
             }
             Spacer(Modifier.height(Space.Lg))
 
             Text(question.prompt, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(Space.Xs))
-            Text(
-                question.helper,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (question.helper.isNotBlank()) {
+                Text(
+                    question.helper,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(Space.Lg))
 
             FlowRow(
@@ -151,37 +171,59 @@ fun PersonalizationQuestions(
                 question.options.forEach { option ->
                     val isSelected = option.key in selected
                     SelvaneChip(label = option.label, selected = isSelected) {
-                        val next = when {
-                            question.multiSelect && isSelected -> selected - option.key
-                            question.multiSelect -> selected + option.key
-                            isSelected -> emptySet() // tap again to un-answer
-                            else -> setOf(option.key)
+                        if (question.multiSelect) {
+                            val next = if (isSelected) {
+                                selected - option.key
+                            } else {
+                                selected + option.key
+                            }
+                            answers = PersonalizationQuestions.applyAnswer(
+                                answers, question.id, next,
+                            )
+                        } else if (pendingAdvanceFrom != null) {
+                            // Advance already queued; ignore extra taps
+                            // during the 250ms selected-state beat.
+                            Unit
+                        } else if (isSelected) {
+                            // Revisiting and tapping the current answer
+                            // clears it and stays — no forced re-answer.
+                            answers = PersonalizationQuestions.applyAnswer(
+                                answers, question.id, emptySet(),
+                            )
+                        } else {
+                            // Single-select advances on tap (after the
+                            // beat above); Back revisits, Skip clears.
+                            answers = PersonalizationQuestions.applyAnswer(
+                                answers, question.id, setOf(option.key),
+                            )
+                            pendingAdvanceFrom = step
                         }
-                        answers = PersonalizationQuestions.applyAnswer(
-                            answers, question.id, next,
-                        )
                     }
                 }
             }
             Spacer(Modifier.height(Space.Section))
 
-            RosePillButton(
-                text = stringResource(
-                    if (step == questions.lastIndex) {
-                        R.string.onboarding_see_plan
-                    } else {
-                        R.string.action_continue
-                    },
-                ),
-            ) { step++ }
-            Spacer(Modifier.height(Space.Xs))
+            if (question.multiSelect) {
+                RosePillButton(
+                    text = stringResource(
+                        if (step == questions.lastIndex) {
+                            R.string.onboarding_see_plan
+                        } else {
+                            R.string.action_continue
+                        },
+                    ),
+                ) { pendingAdvanceFrom = null; step++ }
+                Spacer(Modifier.height(Space.Xs))
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (step > 0) {
-                    QuietTextButton(stringResource(R.string.action_back)) { step-- }
+                    QuietTextButton(stringResource(R.string.action_back)) {
+                        pendingAdvanceFrom = null; step--
+                    }
                 } else {
                     Spacer(Modifier.width(Space.Xs))
                 }
@@ -190,13 +232,8 @@ fun PersonalizationQuestions(
                     answers = PersonalizationQuestions.applyAnswer(
                         answers, question.id, emptySet(),
                     )
+                    pendingAdvanceFrom = null
                     step++
-                }
-            }
-            Spacer(Modifier.height(Space.Md))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                QuietTextButton(stringResource(R.string.onboarding_skip_all)) {
-                    onSkipAll(settled())
                 }
             }
         } else {
@@ -205,12 +242,6 @@ fun PersonalizationQuestions(
             Text(
                 stringResource(R.string.onboarding_plan_title),
                 style = MaterialTheme.typography.headlineMedium,
-            )
-            Spacer(Modifier.height(Space.Xs))
-            Text(
-                stringResource(R.string.onboarding_plan_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(Space.Lg))
             Column(
@@ -222,7 +253,7 @@ fun PersonalizationQuestions(
                     .padding(Space.Card),
                 verticalArrangement = Arrangement.spacedBy(Space.Md),
             ) {
-                planSummary(answers, modeKey).forEach { line ->
+                honestPlanLines(answers, modeKey).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                         Box(
                             Modifier
@@ -231,7 +262,11 @@ fun PersonalizationQuestions(
                                 .clip(CircleShape)
                                 .background(Brand.Apricot),
                         )
-                        Text(line, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            line,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -240,7 +275,6 @@ fun PersonalizationQuestions(
                 onFinish(settled())
             }
             Spacer(Modifier.height(Space.Md))
-            PrivacyNote(stringResource(R.string.privacy_only_on_this_phone))
         }
     }
 }
@@ -265,8 +299,52 @@ private fun QuietTextButton(text: String, onClick: () -> Unit) {
             text,
             style = MaterialTheme.typography.labelLarge,
             color = Brand.RoseSoft,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * The plan, trimmed to what the app actually does today. Focus is saved
+ * and shown on Home; it does not reorder content yet, so the plan must
+ * not promise surfacing. Reminder preferences never switch anything on
+ * by themselves — except "no reminders", which App honours by turning
+ * every reminder toggle off when these answers are saved.
+ */
+private fun honestPlanLines(answers: PersonalAnswers, modeKey: String): List<String> {
+    val unwiredPromises = listOf(
+        "In the days before your period, Selvane will surface",
+        "Evenings will lean quiet",
+        "Check-ins will stay short and kind, and calm content will surface",
+        "Movement ideas will stay gentle",
+    )
+    val lines = planSummary(answers, modeKey).mapNotNull { line ->
+        when {
+            unwiredPromises.any { line.startsWith(it) } -> null
+            line.startsWith("If you'd like, a quiet daily reminder") ->
+                "A supplement reminder can be switched on in Profile, " +
+                    "if you'd like one."
+            line.startsWith("Reminders will be gentle nudges") ->
+                "Gentle nudges are welcome — switch on the ones you want " +
+                    "in Profile. Nothing starts on its own."
+            line.startsWith("Only the important reminders will reach you") ->
+                "Only the important ones, then — switch on period, " +
+                    "fertile-window or appointment reminders in Profile. " +
+                    "Nothing starts on its own."
+            else -> line
+        }
+    }.toMutableList()
+    if (answers.focus.isNotEmpty()) {
+        // Keep the reminder + privacy lines last, as planSummary does.
+        val insertAt = (lines.size - 2).coerceAtLeast(0)
+        lines.add(
+            insertAt,
+            "Your focus is saved and shown on Home, so Selvane keeps " +
+                "what matters to you in view.",
+        )
+    }
+    return lines
 }
 
 // ---- Home setup checklist ---------------------------------------------------
@@ -290,6 +368,9 @@ fun HomeSetupChecklist(
     onItemClick: (SetupChecklistItem) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    // False when the host row already says the title (Home's expander),
+    // so expanding never repeats it.
+    showTitle: Boolean = true,
 ) {
     if (items.isEmpty()) return
     val haptic = rememberHapticTick()
@@ -301,7 +382,7 @@ fun HomeSetupChecklist(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Radius.Card)
             .padding(Space.Card),
     ) {
-        Row(
+        if (showTitle) Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -329,12 +410,7 @@ fun HomeSetupChecklist(
                 )
             }
         }
-        Text(
-            stringResource(R.string.home_setup_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Space.Md))
+        if (showTitle) Spacer(Modifier.height(Space.Sm))
         items.forEachIndexed { index, item ->
             if (index > 0) Spacer(Modifier.height(Space.Xs))
             Row(
@@ -345,8 +421,11 @@ fun HomeSetupChecklist(
                     .clickable(enabled = !item.done) { haptic(); onItemClick(item) }
                     .padding(vertical = Space.Xs)
                     .semantics(mergeDescendants = true) {
-                        contentDescription =
-                            if (item.done) "${item.title}, done" else item.title
+                        contentDescription = buildString {
+                            append(item.title)
+                            if (item.subtitle.isNotBlank()) append(". ${item.subtitle}")
+                            if (item.done) append(", done")
+                        }
                         role = Role.Button
                     },
                 verticalAlignment = Alignment.CenterVertically,
@@ -368,12 +447,16 @@ fun HomeSetupChecklist(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        item.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (item.subtitle.isNotBlank()) {
+                        Text(
+                            item.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (!item.done) {
                     Icon(
@@ -384,6 +467,10 @@ fun HomeSetupChecklist(
                     )
                 }
             }
+        }
+        if (!showTitle) {
+            Spacer(Modifier.height(Space.Xs))
+            QuietTextButton("Dismiss checklist") { onDismiss() }
         }
     }
 }
@@ -437,7 +524,6 @@ fun StoryInsightRail(
                         },
                     verticalArrangement = Arrangement.spacedBy(Space.Xs),
                 ) {
-                    Eyebrow(card.eyebrow)
                     Text(card.title, style = MaterialTheme.typography.titleMedium)
                     if (card.subtitle.isNotBlank()) {
                         Text(
