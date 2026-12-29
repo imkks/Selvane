@@ -351,6 +351,8 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     var offerQuestionsAfterBegin by remember { mutableStateOf(false) }
     var switchNote by remember { mutableStateOf<String?>(null) }
     var discoverConsult by remember { mutableStateOf(false) }
+    // Home's Read today deep link: article to open in Discover cards.
+    var discoverArticleId by remember { mutableStateOf<String?>(null) }
 
     // Actual logged starts only — predictions never invent a cycle.
     val cycleStarts = remember(cycles) {
@@ -576,6 +578,8 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     repo, s,
                     initialConsult = discoverConsult,
                     onConsultClosed = { discoverConsult = false },
+                    initialArticleId = discoverArticleId,
+                    onInitialArticleConsumed = { discoverArticleId = null },
                     onMode = ::requestMode,
                     onProfile = { tab = Tab.PROFILE },
                     onWellbeing = { tab = Tab.WELLBEING },
@@ -670,7 +674,10 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                     onWellbeing = { tab = Tab.WELLBEING },
                     onCalendar = { tab = Tab.CALENDAR },
                     onProfile = { tab = Tab.PROFILE },
-                    onDiscover = { tab = Tab.DISCOVER },
+                    onReadToday = { articleId ->
+                        discoverArticleId = articleId
+                        tab = Tab.DISCOVER
+                    },
                     onBabyMom = { tab = Tab.BABY_MOM },
                     onPregnancyEnded = { endFlowTarget = null; showEndFlow = true },
                     onPositiveTest = { showPositiveTest = true },

@@ -13,8 +13,8 @@ import kotlin.math.ceil
 class ArticlesFullLengthTest {
 
     @Test
-    fun corpusIs64UnifiedArticles() {
-        assertEquals(64, Articles.all.size)
+    fun corpusIs74UnifiedArticles() {
+        assertEquals(74, Articles.all.size)
         val ids = Articles.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
         for (legacy in listOf("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10")) {

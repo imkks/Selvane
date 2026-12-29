@@ -1,9 +1,15 @@
 package app.cycleoffline.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,40 +20,57 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.cycleoffline.data.Blog
+import app.cycleoffline.data.BlogCategory
 import app.cycleoffline.data.ConsultContent
 import app.cycleoffline.data.ConsultGroup
 import app.cycleoffline.data.ConsultNode
 import app.cycleoffline.data.GuideCard
-import android.content.Context
 import app.cycleoffline.data.LongArticle
+import app.cycleoffline.data.ReadingStatePrefs
+import app.cycleoffline.data.StatusCard
+import app.cycleoffline.data.StatusDecks
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Wave E reader surfaces: article reader, guide cards, and consult
@@ -197,6 +220,416 @@ internal fun DisclaimerLine() {
     )
 }
 
+/** Bundled hero art for a blog category — one visual family per deck. */
+internal fun blogArtId(category: BlogCategory): String = when (category) {
+    BlogCategory.PERIOD -> "hero_menstrual"
+    BlogCategory.TTC -> "hero_ovulation"
+    BlogCategory.PREGNANCY -> "hero_trimester2"
+    BlogCategory.POSTPARTUM -> "hero_trimester3"
+    BlogCategory.WELLBEING -> "onboarding_welcome"
+    BlogCategory.NUTRITION -> "hero_follicular"
+    BlogCategory.MYTHS -> "hero_luteal"
+    BlogCategory.RELATIONSHIPS -> "hero_follicular"
+}
+
+internal fun articleArtId(article: LongArticle): String =
+    blogArtId(Blog.categoryOf(article))
+
+/** Share title + dek through the system sheet; nothing else leaves. */
+internal fun shareArticle(context: Context, article: LongArticle) {
+    runCatching {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, article.title)
+            putExtra(
+                Intent.EXTRA_TEXT,
+                article.title + "\n\n" + Blog.dek(article) + "\n\nShared from Selvane",
+            )
+        }
+        context.startActivity(Intent.createChooser(send, "Share article"))
+    }
+}
+
+/**
+ * Status-card reader: the primary way an article is read. Short cards
+ * over the category art, story-style progress segments, tap left third
+ * for the previous card and the right two-thirds for the next, swipe
+ * either way, swipe down / close / back to leave. User-paced only —
+ * nothing auto-advances. The end card leads to the full one-pane
+ * article and a related deck. Progress persists as a fraction so
+ * reopening resumes at the nearest card.
+ */
+@Composable
+fun StatusCardReader(
+    article: LongArticle,
+    related: List<LongArticle> = emptyList(),
+    saved: Boolean = false,
+    onToggleSaved: (() -> Unit)? = null,
+    onOpenRelated: (LongArticle) -> Unit = {},
+    onReadFull: () -> Unit = {},
+    onBack: () -> Unit,
+    initialProgress: Float = 0f,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
+    val deck = remember(article.id) { StatusDecks.deckFor(article) }
+    val startPage = remember(article.id) {
+        if (initialProgress > 0f && initialProgress < 0.95f && deck.size > 1) {
+            // Nearest card, but never straight onto the end card:
+            // finishing is something she does, not a resume artefact.
+            (initialProgress * (deck.size - 1)).roundToInt()
+                .coerceIn(0, (deck.size - 2).coerceAtLeast(0))
+        } else {
+            0
+        }
+    }
+    val pagerState = rememberPagerState(initialPage = startPage) { deck.size }
+    val page = pagerState.currentPage.coerceIn(0, (deck.size - 1).coerceAtLeast(0))
+    val art = rememberArtBitmap(articleArtId(article))
+
+    LaunchedEffect(article.id) { ReadingStatePrefs.recordOpened(context, article.id) }
+    LaunchedEffect(article.id, page) {
+        if (deck.size > 1 && page > 0) {
+            ReadingStatePrefs.saveProgress(
+                context, article.id, page.toFloat() / (deck.size - 1),
+            )
+        }
+        if (page == deck.lastIndex && deck.size > 1) {
+            ReadingStatePrefs.recordFinished(context)
+        }
+    }
+    BackHandler { onBack() }
+
+    fun goTo(target: Int) {
+        val clamped = target.coerceIn(0, deck.lastIndex)
+        if (clamped == page) return
+        scope.launch {
+            if (reducedMotion) pagerState.scrollToPage(clamped)
+            else pagerState.animateScrollToPage(clamped)
+        }
+    }
+
+    var dragDown by remember(article.id) { mutableStateOf(0f) }
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brand.PlumInk)
+            .pointerInput(article.id) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragDown = 0f },
+                    onDragEnd = { if (dragDown > 140.dp.toPx()) onBack() },
+                    onDragCancel = { dragDown = 0f },
+                ) { _, amount -> if (amount > 0f) dragDown += amount }
+            },
+    ) {
+        Spacer(Modifier.height(Space.Md))
+        // Story-style segments: filled up to the card she is on.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.Page)
+                .semantics {
+                    contentDescription = "Card ${page + 1} of ${deck.size}"
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        if (deck.size <= 1) 1f else page.toFloat() / (deck.size - 1),
+                        0f..1f,
+                    )
+                },
+            horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+        ) {
+            deck.indices.forEach { index ->
+                Box(
+                    Modifier.weight(1f).height(Space.Xxs).clip(Radius.Pill)
+                        .background(
+                            if (index <= page) Brand.RoseGold
+                            else Brand.Ivory.copy(alpha = 0.25f),
+                        ),
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ReaderIconButton("Close article", onBack) {
+                Icon(
+                    SelvaneIcons.Close,
+                    contentDescription = null,
+                    tint = Brand.Ivory,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+            }
+            Text(
+                "Card ${page + 1} of ${deck.size}",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = Brand.IvoryDim,
+                modifier = Modifier.weight(1f)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Box(
+                Modifier.heightIn(min = 48.dp)
+                    .clip(Radius.Pill)
+                    .clickable { shareArticle(context, article) }
+                    .padding(horizontal = Space.Sm)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Share article"
+                        role = Role.Button
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Share",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Brand.IvoryDim,
+                )
+            }
+            if (onToggleSaved != null) {
+                ReaderIconButton(
+                    if (saved) "Saved. Tap to remove" else "Save article",
+                    onClick = onToggleSaved,
+                ) { BookmarkIcon(saved) }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+            ) { index ->
+                StatusCardPage(
+                    card = deck[index],
+                    article = article,
+                    related = related,
+                    art = art,
+                    onReadFull = onReadFull,
+                    onOpenRelated = onOpenRelated,
+                )
+            }
+            // Tap zones over the card only (never the bars): left
+            // third back, right two-thirds forward, like a status.
+            // The end card keeps its buttons, so no zones there.
+            if (page < deck.lastIndex) {
+                Row(Modifier.fillMaxSize()) {
+                    if (page > 0) {
+                        Box(
+                            Modifier.weight(1f).fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember {
+                                        MutableInteractionSource()
+                                    },
+                                    indication = null,
+                                ) { goTo(page - 1) }
+                                .semantics {
+                                    contentDescription = "Previous card"
+                                    role = Role.Button
+                                },
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Box(
+                        Modifier.weight(2f).fillMaxSize()
+                            .clickable(
+                                interactionSource = remember {
+                                    MutableInteractionSource()
+                                },
+                                indication = null,
+                            ) { goTo(page + 1) }
+                            .semantics {
+                                contentDescription = "Next card"
+                                role = Role.Button
+                            },
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = Space.Page, vertical = Space.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusBarButton(
+                label = "Previous",
+                enabled = page > 0,
+                modifier = Modifier.weight(1f),
+            ) { goTo(page - 1) }
+            StatusBarButton(
+                label = "Read in full",
+                enabled = true,
+                modifier = Modifier.weight(1f),
+            ) { onReadFull() }
+            StatusBarButton(
+                label = if (page >= deck.lastIndex) "Done" else "Next",
+                enabled = true,
+                modifier = Modifier.weight(1f),
+            ) { if (page >= deck.lastIndex) onBack() else goTo(page + 1) }
+        }
+        Spacer(Modifier.height(Space.Sm))
+    }
+}
+
+/** Quiet 48dp text button for the status reader's bottom bar. */
+@Composable
+private fun StatusBarButton(
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.heightIn(min = 48.dp)
+            .clip(Radius.Pill)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) Brand.RoseSoft else Brand.IvoryDim.copy(alpha = 0.4f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** One status card: category art under a plum scrim, words on calm space. */
+@Composable
+private fun StatusCardPage(
+    card: StatusCard,
+    article: LongArticle,
+    related: List<LongArticle>,
+    art: androidx.compose.ui.graphics.ImageBitmap?,
+    onReadFull: () -> Unit,
+    onOpenRelated: (LongArticle) -> Unit,
+) {
+    val category = Blog.categoryOf(article)
+    Box(
+        Modifier.fillMaxSize()
+            .padding(horizontal = Space.Md, vertical = Space.Xs)
+            .clip(Radius.Panel)
+            .background(Brand.PlumDeep),
+    ) {
+        if (art != null) {
+            Image(
+                bitmap = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // Hook lets the art breathe at the top; reading cards sit
+        // deeper in the plum so the words stay calm and legible.
+        val topAlpha = if (card.kind == StatusCard.Kind.HOOK) 0.30f else 0.72f
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(
+                        Brand.PlumInk.copy(alpha = topAlpha),
+                        Brand.PlumInk.copy(alpha = 0.94f),
+                    ),
+                ),
+            ),
+        )
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            val eyebrow = when (card.kind) {
+                StatusCard.Kind.HOOK, StatusCard.Kind.SECTION -> category.label
+                StatusCard.Kind.PRACTICAL -> "In practice"
+                StatusCard.Kind.CLINICIAN -> "When to get care"
+                StatusCard.Kind.END -> "The short version"
+            }
+            Text(
+                eyebrow,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (card.kind == StatusCard.Kind.CLINICIAN) {
+                    Brand.Apricot
+                } else {
+                    Brand.RoseSoft
+                },
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                card.heading,
+                style = if (card.kind == StatusCard.Kind.HOOK) {
+                    MaterialTheme.typography.headlineLarge
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
+                color = Brand.Ivory,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                card.text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Brand.IvoryDim,
+            )
+            Spacer(Modifier.height(Space.Md))
+            when (card.kind) {
+                StatusCard.Kind.HOOK -> Text(
+                    "${article.minutes} min in full · tap or swipe through the short version",
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = Brand.IvoryDim,
+                )
+                StatusCard.Kind.CLINICIAN -> DisclaimerLine()
+                StatusCard.Kind.END -> {
+                    RosePillButton("Read in full") { onReadFull() }
+                    if (related.isNotEmpty()) {
+                        Spacer(Modifier.height(Space.Lg))
+                        Text(
+                            "Keep reading",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Brand.Ivory,
+                        )
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Sm),
+                        ) {
+                            items(related.take(4), key = { it.id }) { next ->
+                                Column(
+                                    Modifier.width(176.dp)
+                                        .clip(Radius.Card)
+                                        .background(Brand.Ivory.copy(alpha = 0.10f))
+                                        .clickable { onOpenRelated(next) }
+                                        .padding(Space.Md)
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription =
+                                                "Read article: ${next.title}"
+                                            role = Role.Button
+                                        },
+                                ) {
+                                    Text(
+                                        next.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Brand.Ivory,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(Space.Xs))
+                                    Text(
+                                        "${next.minutes} min · " +
+                                            Blog.categoryOf(next).label,
+                                        style = MaterialTheme.typography.bodySmall
+                                            .tabular(),
+                                        color = Brand.IvoryDim,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
 /**
  * One-pane article reader: Back / Aa / bookmark icon buttons, title,
  * one meta line, continuous body, one phase link, collapsed About,
@@ -232,6 +665,19 @@ fun ArticleReader(
             else (listState.firstVisibleItemIndex.toFloat() / (total - 1)).coerceIn(0f, 1f)
         }
     }
+    // Persist reading progress (throttled to 5% steps) so Discover's
+    // continue deck and the card reader resume where she left off.
+    var finishedRecorded by remember(article.id) { mutableStateOf(false) }
+    LaunchedEffect(article.id) { ReadingStatePrefs.recordOpened(context, article.id) }
+    LaunchedEffect(article.id, (progress * 20).roundToInt()) {
+        if (progress > 0.02f) {
+            ReadingStatePrefs.saveProgress(context, article.id, progress)
+        }
+        if (progress >= 0.95f && !finishedRecorded) {
+            finishedRecorded = true
+            ReadingStatePrefs.recordFinished(context)
+        }
+    }
     // System back is the top-bar back: the caller decides whether
     // that pops a related-article trail or closes the reader.
     BackHandler { onBack() }
@@ -262,6 +708,23 @@ fun ArticleReader(
                 )
             }
             Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.heightIn(min = 48.dp)
+                    .clip(Radius.Pill)
+                    .clickable { shareArticle(context, article) }
+                    .padding(horizontal = Space.Sm)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Share article"
+                        role = Role.Button
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Share",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             ReaderIconButton(
                 "Text size: " + when (textStep) {
                     0 -> "small"; 2 -> "large"; else -> "medium"

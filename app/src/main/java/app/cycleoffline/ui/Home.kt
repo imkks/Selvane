@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cycleoffline.data.Articles
+import app.cycleoffline.data.Blog
 import app.cycleoffline.data.DailyContent
 import app.cycleoffline.data.DailyNote
 import app.cycleoffline.data.LongArticle
@@ -108,7 +109,7 @@ fun HomeScreen(
     onWellbeing: () -> Unit,
     onCalendar: () -> Unit,
     onProfile: () -> Unit,
-    onDiscover: () -> Unit,
+    onReadToday: (String) -> Unit = {},
     onBabyMom: () -> Unit,
     onPregnancyEnded: () -> Unit,
     onPositiveTest: () -> Unit,
@@ -191,23 +192,41 @@ fun HomeScreen(
     // One-pane reading: report reader state so App hides the tab bar;
     // hoisted list state restores exact scroll position on back.
     val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var readingFull by remember { mutableStateOf(false) }
     LaunchedEffect(openArticle) { onReaderOpenChanged(openArticle != null) }
     openArticle?.let { article ->
         // System Back closes the reader and returns to Home (scroll
         // restored by the hoisted list state) instead of exiting.
-        BackHandler { openArticle = null }
-        ArticleReader(
-            article = article,
-            related = Articles.related(article),
-            saved = article.id in savedArticleIds,
-            onToggleSaved = {
-                savedArticleIds = if (article.id in savedArticleIds)
-                    savedArticleIds - article.id else savedArticleIds + article.id
-                SavedArticlesPrefs.save(homeContext, savedArticleIds)
-            },
-            onOpenRelated = { openArticle = it },
-            onBack = { openArticle = null },
-        )
+        // Cards first, like Discover; the full article is secondary.
+        val toggleSaved = {
+            savedArticleIds = if (article.id in savedArticleIds)
+                savedArticleIds - article.id else savedArticleIds + article.id
+            SavedArticlesPrefs.save(homeContext, savedArticleIds)
+        }
+        if (readingFull) {
+            BackHandler { readingFull = false }
+            ArticleReader(
+                article = article,
+                related = Articles.related(article),
+                saved = article.id in savedArticleIds,
+                onToggleSaved = toggleSaved,
+                onOpenRelated = { readingFull = false; openArticle = it },
+                onBack = { readingFull = false },
+            )
+        } else {
+            BackHandler { openArticle = null }
+            StatusCardReader(
+                article = article,
+                related = Articles.related(article),
+                saved = article.id in savedArticleIds,
+                onToggleSaved = toggleSaved,
+                onOpenRelated = { openArticle = it },
+                onReadFull = { readingFull = true },
+                onBack = { openArticle = null },
+                initialProgress = app.cycleoffline.data.ReadingStatePrefs
+                    .loadProgress(homeContext)[article.id] ?: 0f,
+            )
+        }
         return
     }
 
@@ -740,6 +759,52 @@ fun HomeScreen(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+            }
+            // One quiet reading entry: today's read opens its status
+            // cards in Discover. Everything else to read lives there.
+            val todaysRead = remember(settings.mode) {
+                Blog.todaysRead(settings.mode.key)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { onReadToday(todaysRead.id) }
+                    .padding(vertical = 8.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Read today: ${todaysRead.title}, " +
+                            "${todaysRead.minutes} minutes"
+                        role = Role.Button
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    SelvaneIcons.Book,
+                    contentDescription = null,
+                    tint = Brand.RoseSoft,
+                    modifier = Modifier.size(SelvaneIcons.IconSize),
+                )
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Read today",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        todaysRead.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.size(12.dp))
+                Text(
+                    "${todaysRead.minutes} min",
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ChevronRight()
             }
             if (isPregnancy) {
                 Spacer(Modifier.height(20.dp))

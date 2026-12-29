@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -93,6 +94,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import app.cycleoffline.R
 import app.cycleoffline.data.Articles
+import app.cycleoffline.data.Blog
+import app.cycleoffline.data.BlogCategory
+import app.cycleoffline.data.DailyContent
+import app.cycleoffline.data.ReadingPath
+import app.cycleoffline.data.ReadingPaths
+import app.cycleoffline.data.ReadingStatePrefs
 import app.cycleoffline.data.ConsultGuide
 import app.cycleoffline.data.GuideCard
 import app.cycleoffline.data.Guides
@@ -2131,23 +2138,24 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
 }
 
 /**
- * Discover, distilled: title, search, one row of five type chips, the
- * Ask Selvane row, then capped shelves — stories (one featured, four
- * rows), articles (eight), guides (four) — each with a way through to
- * the full list. Tapping a type chip clears any search, and searching
- * is scoped to the selected chip (For you searches everything, Saved
- * searches saved articles and stories — never guides), so the chip
- * selection always describes what is on screen. Inside Articles and
- * Stories a single horizontal category chip row filters further
- * (demoted, not deleted); both lists cap at twenty with Show more.
+ * Discover as visual decks, not a blog list (Keshav: cards like insta,
+ * swipe the content as status). Header, quiet search, today's read as
+ * a full-width visual card, then swipeable decks: continue reading,
+ * one deck per blog category (mode-aware order, everything browsable
+ * in every mode), reading paths, today gently (affirmation, plus the
+ * pregnancy daily note when a due date makes it real), stories,
+ * guides, saved and recently read. Opening an article starts its
+ * status-card deck; the full one-pane article is one tap from there.
+ * Search and the see-all views stay calm list rows for scanning.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverScreen(
     repo: Repository,
     settings: Settings,
     initialConsult: Boolean = false,
     onConsultClosed: () -> Unit = {},
+    initialArticleId: String? = null,
+    onInitialArticleConsumed: () -> Unit = {},
     onMode: (Mode) -> Unit,
     onProfile: () -> Unit,
     onWellbeing: () -> Unit,
@@ -2158,26 +2166,39 @@ fun DiscoverScreen(
     val states by repo.articleState.collectAsState(initial = emptyList())
     val savedStories by repo.savedStories.collectAsState(initial = emptyList())
     val allStories = remember { ResourcePacks.stories(context) }
-    // Category state kept from the chip-row era; the type chips drive it.
-    var category by remember { mutableStateOf("All") }
     var query by remember { mutableStateOf("") }
-    var typeFilter by remember { mutableStateOf("For you") }
     var openStory by remember { mutableStateOf<StoryGuide?>(null) }
     var showConsult by rememberSaveable(initialConsult) { mutableStateOf(initialConsult) }
     var openArticle by remember { mutableStateOf<LongArticle?>(null) }
+    // Cards first; the full article is the secondary read.
+    var readingFull by remember { mutableStateOf(false) }
     // Related-article trail: back from a related article returns to
-    // the article it was opened from, not all the way to the list.
+    // the article it was opened from, not all the way to the decks.
     var articleHistory by remember { mutableStateOf<List<LongArticle>>(emptyList()) }
     var savedArticleIds by remember { mutableStateOf(SavedArticlesPrefs.load(context)) }
-    var articleCategory by remember { mutableStateOf("All") }
     // Exact phase filter from an article's "More on …" link: a slug
     // held as state, never typed into the search box.
     var phaseFilter by remember { mutableStateOf<String?>(null) }
     var openGuide by remember { mutableStateOf<GuideCard?>(null) }
     var expandedSearchGroups by remember(query) { mutableStateOf<Set<String>>(emptySet()) }
-    // Articles/Stories type views start at twenty; Show more adds twenty.
-    var typeVisibleCount by remember(typeFilter, category, articleCategory, query, phaseFilter) {
+    // See-all views behind the decks: "saved" / "stories" / "guides",
+    // a whole category, or one reading path. Null is the deck home.
+    var subView by remember { mutableStateOf<String?>(null) }
+    var categoryView by remember { mutableStateOf<BlogCategory?>(null) }
+    var pathView by remember { mutableStateOf<ReadingPath?>(null) }
+    var listVisibleCount by remember(subView, categoryView, pathView, phaseFilter) {
         mutableStateOf(20)
+    }
+    // Local reading state: progress, recent order, gentle streak.
+    var progressMap by remember {
+        mutableStateOf(ReadingStatePrefs.loadProgress(context))
+    }
+    var recentIds by remember { mutableStateOf(ReadingStatePrefs.loadRecent(context)) }
+    var streak by remember { mutableStateOf(ReadingStatePrefs.streakDays(context)) }
+    fun refreshReadingState() {
+        progressMap = ReadingStatePrefs.loadProgress(context)
+        recentIds = ReadingStatePrefs.loadRecent(context)
+        streak = ReadingStatePrefs.streakDays(context)
     }
 
     val savedStoryIds = remember(savedStories) { savedStories.map { it.storyId }.toSet() }
@@ -2221,113 +2242,101 @@ fun DiscoverScreen(
             allStories.filter { settings.mode.key in it.modes }
         }
     }
-    val visibleStories = remember(storyPool, allStories, category, query, savedStoryIds) {
-        // Browsing stays in the mode pool; searching is global — a
-        // story outside this mode's pool is still findable by name.
-        // The explicit Saved/category selections still bound the
-        // search, and mode-pool hits rank first.
-        val base = when {
-            category == "Saved" -> allStories.filter { it.id in savedStoryIds }
-            query.isBlank() && category == "All" -> storyPool
-            query.isBlank() ->
-                storyPool.filter { it.category.equals(category, ignoreCase = true) }
-            category == "All" -> allStories
-            else -> allStories.filter { it.category.equals(category, ignoreCase = true) }
-        }
-        if (query.isBlank()) {
-            base
-        } else {
-            val poolIds = storyPool.map { it.id }.toSet()
-            base.filter { story ->
-                story.title.contains(query, true) ||
-                    story.category.contains(query, true) ||
-                    story.slides.any { it.text.contains(query, true) }
-            }.sortedByDescending { it.id in poolIds }
-        }
-    }
-    // Featured rotates daily through the best-ranked stories
-    // (popular first, then mode-category relevance) instead of
-    // pinning the same one forever; skin and weight stories are
-    // never featured even when flagged popular.
-    val todayEpochDay = LocalDate.now().toEpochDay()
-    val featuredStory = remember(visibleStories, storyCategoryPriority, query, todayEpochDay) {
-        if (query.isNotBlank()) {
-            null
-        } else {
-            val ranked = visibleStories
-                .filter {
-                    it.category !in setOf(
+    // Deck order: popular first, then mode-category relevance; skin
+    // and weight stories never lead the deck even when flagged popular.
+    val deckStories = remember(storyPool, storyCategoryPriority) {
+        storyPool.sortedWith(
+            compareBy<StoryGuide> {
+                if (it.category in setOf(
                         "Acne Management", "Skincare", "Facial Yoga", "Weight Loss",
                     )
+                ) {
+                    1
+                } else {
+                    0
                 }
-                .sortedWith(
-                    compareBy<StoryGuide> { if (it.popular) 0 else 1 }
-                        .thenBy {
-                            storyCategoryPriority.indexOf(it.category)
-                                .let { i -> if (i < 0) Int.MAX_VALUE else i }
-                        },
-                )
-                .take(14)
-            if (ranked.isEmpty()) {
-                visibleStories.firstOrNull()
-            } else {
-                ranked[(todayEpochDay % ranked.size).toInt()]
+            }.thenBy { if (it.popular) 0 else 1 }
+                .thenBy {
+                    storyCategoryPriority.indexOf(it.category)
+                        .let { i -> if (i < 0) Int.MAX_VALUE else i }
+                },
+        )
+    }
+    val searching = query.isNotBlank()
+    // Searching is global: anything in the corpus is findable by name,
+    // whatever the mode; mode-relevant hits simply rank first.
+    val searchArticles = if (searching) {
+        Blog.orderedFor(settings.mode.key, Articles.search(query))
+    } else {
+        emptyList()
+    }
+    val searchStories = if (searching) {
+        val poolIds = storyPool.map { it.id }.toSet()
+        allStories.filter { story ->
+            story.title.contains(query, true) ||
+                story.category.contains(query, true) ||
+                story.slides.any { it.text.contains(query, true) }
+        }.sortedByDescending { it.id in poolIds }
+    } else {
+        emptyList()
+    }
+    val searchGuides = if (searching) Guides.search(query) else emptyList()
+
+    val todaysRead = remember(settings.mode) { Blog.todaysRead(settings.mode.key) }
+    val categoryOrder = remember(settings.mode) {
+        Blog.preferredCategories(settings.mode.key).filter { it in Blog.categories }
+    }
+    val articleById = remember { Articles.all.associateBy { it.id } }
+    val continueReading = remember(progressMap, recentIds) {
+        val recentRank = recentIds.withIndex().associate { it.value to it.index }
+        Articles.all
+            .filter { article ->
+                val progress = progressMap[article.id] ?: 0f
+                progress > 0.02f && progress < 0.95f
             }
+            .sortedBy { recentRank[it.id] ?: Int.MAX_VALUE }
+    }
+    val recentlyRead = remember(recentIds, continueReading) {
+        val continuing = continueReading.map { it.id }.toSet()
+        recentIds.mapNotNull { articleById[it] }
+            .filter { it.id !in continuing }
+            .take(10)
+    }
+    val savedArticles = remember(savedArticleIds, recentIds) {
+        val recentRank = recentIds.withIndex().associate { it.value to it.index }
+        savedArticleIds.mapNotNull { articleById[it] }
+            .sortedWith(
+                compareBy<LongArticle> { recentRank[it.id] ?: Int.MAX_VALUE }
+                    .thenBy { it.title },
+            )
+    }
+    val savedStoryList = remember(allStories, savedStoryIds) {
+        allStories.filter { it.id in savedStoryIds }
+    }
+    // Today, gently: the affirmation rotates by date; the daily note
+    // joins only in pregnancy, where the due date makes the day real
+    // (Discover has no cycle phase, and none is invented here).
+    val todayEpochDay = LocalDate.now().toEpochDay()
+    val affirmation = remember(todayEpochDay) {
+        Content.affirmations.takeIf { it.isNotEmpty() }?.let { list ->
+            list[((todayEpochDay % list.size) + list.size).toInt() % list.size]
         }
     }
-    val phaseTagForMode = when (settings.mode) {
-        Mode.PREGNANCY -> "pregnancy"
-        Mode.POSTPARTUM -> "postpartum"
-        Mode.TTC -> "ttc"
-        Mode.BABY -> "postpartum"
-        Mode.PERIOD -> "period"
-    }
-    // A phase link shows exactly the articles tagged for that phase
-    // (Articles.byPhase), not a text search that also matches the
-    // slug mentioned in bodies. Typing a search or tapping a chip
-    // clears it (below), so it never silently bounds other views.
-    val activePhase = phaseFilter?.takeIf { query.isBlank() }
-    val visibleArticles = if (activePhase != null) {
-        Articles.byPhase(activePhase)
-    } else {
-        Articles.search(query)
-            .filter { article ->
-                when (articleCategory) {
-                    "All" -> true
-                    "Saved" -> article.id in savedArticleIds
-                    else -> article.category.equals(articleCategory, ignoreCase = true)
-                }
-            }
-            .sortedByDescending { phaseTagForMode in it.phaseTags }
-    }
-    val visibleGuides = Guides.search(query)
-    val searching = query.isNotBlank()
-    // Search is scoped to the selected chip, so the chip on screen
-    // always describes the results under it. Saved never shows guides
-    // (guides cannot be saved); For you searches every group.
-    val searchArticles = if (typeFilter in listOf("For you", "Articles", "Saved")) {
-        visibleArticles
-    } else {
-        emptyList()
-    }
-    val searchStories = if (typeFilter in listOf("For you", "Stories", "Saved")) {
-        visibleStories
-    } else {
-        emptyList()
-    }
-    val searchGuides = if (typeFilter in listOf("For you", "Guides")) {
-        visibleGuides
-    } else {
-        emptyList()
+    val dailyNote = remember(settings.mode, settings.dueEpochDay, todayEpochDay) {
+        val due = settings.dueEpochDay
+        if (settings.mode == Mode.PREGNANCY && due != null) {
+            val day = (280 - (due - todayEpochDay) + 1).toInt().coerceIn(1, 294)
+            DailyContent.pregnancyDay(day)
+        } else {
+            null
+        }
     }
 
-    fun selectType(type: String) {
-        // A chip tap is a fresh view: any search text goes with it.
-        query = ""
+    fun clearSubViews() {
+        subView = null
+        categoryView = null
+        pathView = null
         phaseFilter = null
-        typeFilter = type
-        category = if (type == "Saved") "Saved" else "All"
-        articleCategory = if (type == "Saved") "Saved" else "All"
     }
 
     // One-pane reading: App hides the bottom tab bar while any reader
@@ -2336,6 +2345,10 @@ fun DiscoverScreen(
     val discoverListState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(openArticle, openStory, openGuide, showConsult) {
         onReaderOpenChanged(openArticle != null || openStory != null || openGuide != null || showConsult)
+    }
+    // Coming back from a reader: decks reflect the progress just made.
+    LaunchedEffect(openArticle) {
+        if (openArticle == null) refreshReadingState()
     }
     // Legacy saved short articles (a1-a10, Room article_state) now live
     // in the unified corpus: carry their saved flag into reader prefs.
@@ -2348,25 +2361,49 @@ fun DiscoverScreen(
         }
     }
 
-    // Opening from a list starts a fresh trail; opening a related
-    // article pushes the current one onto it.
+    // Opening from a deck starts a fresh trail in the card reader;
+    // opening a related article pushes the current one onto it.
     fun openArticleFromList(article: LongArticle) {
         articleHistory = emptyList()
+        readingFull = false
         openArticle = article
+    }
+    fun openRelatedArticle(current: LongArticle, next: LongArticle) {
+        if (next.id != current.id) articleHistory = articleHistory + current
+        readingFull = false
+        openArticle = next
     }
     fun backFromArticle() {
         openArticle = articleHistory.lastOrNull()
         articleHistory = articleHistory.dropLast(1)
+        readingFull = false
+    }
+    fun toggleSaved(article: LongArticle) {
+        savedArticleIds = if (article.id in savedArticleIds) {
+            savedArticleIds - article.id
+        } else {
+            savedArticleIds + article.id
+        }
+        SavedArticlesPrefs.save(context, savedArticleIds)
     }
 
-    // System back closes whichever reader is open (same order the
-    // readers render in) instead of leaving Discover. Consult and
-    // the article/guide readers register their own handlers inside,
-    // which win while they are composed; this covers the story
-    // reader and is the fallback for the rest.
+    // Deep link from Home's Read today row: open straight into cards.
+    LaunchedEffect(initialArticleId) {
+        val target = initialArticleId?.let { articleById[it] }
+        if (target != null) {
+            openArticleFromList(target)
+            onInitialArticleConsumed()
+        }
+    }
+
+    // System back closes whichever reader or see-all view is open
+    // instead of leaving Discover. The readers register their own
+    // handlers inside, which win while they are composed; this covers
+    // the story reader and is the fallback for the rest.
     BackHandler(
-        enabled = openGuide != null || openStory != null ||
-            showConsult || openArticle != null,
+        enabled = openGuide != null || openStory != null || showConsult ||
+            openArticle != null || subView != null || categoryView != null ||
+            pathView != null || phaseFilter != null || searching,
     ) {
         when {
             openGuide != null -> openGuide = null
@@ -2375,7 +2412,9 @@ fun DiscoverScreen(
                 showConsult = false
                 onConsultClosed()
             }
-            else -> backFromArticle()
+            openArticle != null -> backFromArticle()
+            searching -> query = ""
+            else -> clearSubViews()
         }
     }
 
@@ -2406,29 +2445,37 @@ fun DiscoverScreen(
     }
 
     openArticle?.let { article ->
-        ArticleReader(
-            article = article,
-            related = Articles.related(article),
-            saved = article.id in savedArticleIds,
-            onToggleSaved = {
-                savedArticleIds = if (article.id in savedArticleIds)
-                    savedArticleIds - article.id else savedArticleIds + article.id
-                SavedArticlesPrefs.save(context, savedArticleIds)
-            },
-            onOpenRelated = { next ->
-                if (next.id != article.id) articleHistory = articleHistory + article
-                openArticle = next
-            },
-            onPhaseTag = { tag ->
-                // Exact phase list under a labelled heading; the slug
-                // stays in state, never in the search box.
-                selectType("Articles")
-                phaseFilter = tag
-                articleHistory = emptyList()
-                openArticle = null
-            },
-            onBack = { backFromArticle() },
-        )
+        if (readingFull) {
+            ArticleReader(
+                article = article,
+                related = Articles.related(article),
+                saved = article.id in savedArticleIds,
+                onToggleSaved = { toggleSaved(article) },
+                onOpenRelated = { next -> openRelatedArticle(article, next) },
+                onPhaseTag = { tag ->
+                    // Exact phase list under a labelled heading; the slug
+                    // stays in state, never in the search box.
+                    clearSubViews()
+                    phaseFilter = tag
+                    articleHistory = emptyList()
+                    readingFull = false
+                    openArticle = null
+                },
+                // Back from the full article returns to its cards.
+                onBack = { readingFull = false },
+            )
+        } else {
+            StatusCardReader(
+                article = article,
+                related = Articles.related(article),
+                saved = article.id in savedArticleIds,
+                onToggleSaved = { toggleSaved(article) },
+                onOpenRelated = { next -> openRelatedArticle(article, next) },
+                onReadFull = { readingFull = true },
+                onBack = { backFromArticle() },
+                initialProgress = progressMap[article.id] ?: 0f,
+            )
+        }
         return
     }
 
@@ -2450,202 +2497,166 @@ fun DiscoverScreen(
                 },
                 "Search articles, stories, guides",
             )
-            Spacer(Modifier.height(Space.Sm))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Space.Xs),
-                verticalArrangement = Arrangement.spacedBy(Space.Xs),
-            ) {
-                listOf("For you", "Articles", "Stories", "Guides", "Saved").forEach { type ->
-                    SelvaneChip(type, selected = typeFilter == type) { selectType(type) }
-                }
-            }
-            Spacer(Modifier.height(Space.Md))
+            Spacer(Modifier.height(Space.Lg))
         }
 
-        // Demoted category filter: one horizontal chip row, only
-        // inside the Articles / Stories views it filters.
-        if (typeFilter == "Articles" || typeFilter == "Stories") {
-            item {
-                val categories = if (typeFilter == "Articles") {
-                    listOf("All") + Articles.categories
-                } else {
-                    listOf("All") + storyPool.map { it.category }.distinct()
-                        .sortedBy {
-                            storyCategoryPriority.indexOf(it)
-                                .let { i -> if (i < 0) Int.MAX_VALUE else i }
-                        }
-                }
-                val selectedCategory =
-                    if (typeFilter == "Articles") articleCategory else category
-                Row(
-                    Modifier.fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+        when {
+            searching -> {
+                if (searchArticles.isEmpty() && searchStories.isEmpty() &&
+                    searchGuides.isEmpty()
                 ) {
-                    categories.forEach { cat ->
-                        SelvaneChip(cat, selected = selectedCategory == cat) {
-                            if (typeFilter == "Articles") {
-                                articleCategory = cat
-                                phaseFilter = null
-                            } else {
-                                category = cat
+                    item {
+                        EmptyState(
+                            "Nothing matches that yet",
+                            "Try a shorter search.",
+                        )
+                    }
+                }
+                if (searchArticles.isNotEmpty()) {
+                    val expanded = "articles" in expandedSearchGroups
+                    val shown = if (expanded) searchArticles else searchArticles.take(5)
+                    item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
+                    items(shown, key = { "article-" + it.id }) { article ->
+                        ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                    }
+                    if (!expanded && searchArticles.size > 5) {
+                        item {
+                            SeeAllRow("+ ${searchArticles.size - 5} more articles") {
+                                expandedSearchGroups = expandedSearchGroups + "articles"
                             }
+                            Spacer(Modifier.height(Space.Lg))
                         }
+                    } else {
+                        item { Spacer(Modifier.height(Space.Lg)) }
                     }
                 }
-                Spacer(Modifier.height(Space.Md))
-            }
-        }
-
-        if (searching) {
-            if (searchArticles.isEmpty() && searchStories.isEmpty() && searchGuides.isEmpty()) {
-                item {
-                    EmptyState(
-                        "Nothing matches that yet",
-                        "Try a shorter search.",
-                    )
-                }
-            }
-            if (searchArticles.isNotEmpty()) {
-                val expanded = "articles" in expandedSearchGroups
-                val shown = if (expanded) searchArticles else searchArticles.take(5)
-                item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
-                items(shown, key = { "article-" + it.id }) { article ->
-                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
-                }
-                if (!expanded && searchArticles.size > 5) {
-                    item {
-                        SeeAllRow("+ ${searchArticles.size - 5} more articles") {
-                            expandedSearchGroups = expandedSearchGroups + "articles"
-                        }
-                        Spacer(Modifier.height(Space.Lg))
-                    }
-                } else {
-                    item { Spacer(Modifier.height(Space.Lg)) }
-                }
-            }
-            if (searchStories.isNotEmpty()) {
-                val expanded = "stories" in expandedSearchGroups
-                val shown = if (expanded) searchStories else searchStories.take(5)
-                item { SectionHeading("Stories"); Spacer(Modifier.height(Space.Xs)) }
-                items(shown, key = { "story-" + it.id }) { story ->
-                    SlimNavRow(
-                        story.title,
-                        "${story.category} · ${story.minutes} min",
-                    ) { openStory = story }
-                }
-                if (!expanded && searchStories.size > 5) {
-                    item {
-                        SeeAllRow("+ ${searchStories.size - 5} more stories") {
-                            expandedSearchGroups = expandedSearchGroups + "stories"
-                        }
-                        Spacer(Modifier.height(Space.Lg))
-                    }
-                } else {
-                    item { Spacer(Modifier.height(Space.Lg)) }
-                }
-            }
-            if (searchGuides.isNotEmpty()) {
-                val expanded = "guides" in expandedSearchGroups
-                val shown = if (expanded) searchGuides else searchGuides.take(5)
-                item { SectionHeading("Guides"); Spacer(Modifier.height(Space.Xs)) }
-                items(shown, key = { "guide-" + it.id }) { guide ->
-                    GuideCardView(
-                        guide = guide,
-                        expanded = false,
-                        onToggle = { openGuide = guide },
-                    )
-                }
-                if (!expanded && searchGuides.size > 5) {
-                    item {
-                        SeeAllRow("+ ${searchGuides.size - 5} more guides") {
-                            expandedSearchGroups = expandedSearchGroups + "guides"
-                        }
-                    }
-                }
-            }
-        } else when (typeFilter) {
-            "Articles" -> {
-                if (activePhase != null) {
-                    item {
-                        SectionHeading(phaseTagLabel(activePhase))
-                        Spacer(Modifier.height(Space.Xs))
-                        Text(
-                            "Articles for this phase",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        SeeAllRow("All articles") { phaseFilter = null }
-                        Spacer(Modifier.height(Space.Sm))
-                    }
-                }
-                if (visibleArticles.isEmpty()) {
-                    item {
-                        EmptyState(
-                            "No articles here yet",
-                            "Try another category.",
-                        )
-                    }
-                }
-                items(
-                    visibleArticles.take(typeVisibleCount),
-                    key = { "article-" + it.id },
-                ) { article ->
-                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
-                }
-                if (visibleArticles.size > typeVisibleCount) {
-                    item {
-                        SeeAllRow("Show more") { typeVisibleCount += 20 }
-                    }
-                }
-            }
-            "Stories" -> {
-                if (visibleStories.isEmpty()) {
-                    item {
-                        EmptyState(
-                            "No stories here yet",
-                            "Try another category.",
-                        )
-                    }
-                }
-                val featured = featuredStory
-                if (featured != null) {
-                    item {
-                        FeaturedStory(
-                            story = featured,
-                            saved = featured.id in savedStoryIds,
-                        ) { openStory = featured }
-                        Spacer(Modifier.height(Space.Sm))
-                    }
-                    // Cap counts the featured card: twenty in total.
-                    items(
-                        visibleStories.filter { it.id != featured.id }
-                            .take((typeVisibleCount - 1).coerceAtLeast(0)),
-                        key = { "story-" + it.id },
-                    ) { story ->
+                if (searchStories.isNotEmpty()) {
+                    val expanded = "stories" in expandedSearchGroups
+                    val shown = if (expanded) searchStories else searchStories.take(5)
+                    item { SectionHeading("Stories"); Spacer(Modifier.height(Space.Xs)) }
+                    items(shown, key = { "story-" + it.id }) { story ->
                         SlimNavRow(
                             story.title,
                             "${story.category} · ${story.minutes} min",
                         ) { openStory = story }
                     }
-                    if (visibleStories.size > typeVisibleCount) {
+                    if (!expanded && searchStories.size > 5) {
                         item {
-                            SeeAllRow("Show more") { typeVisibleCount += 20 }
+                            SeeAllRow("+ ${searchStories.size - 5} more stories") {
+                                expandedSearchGroups = expandedSearchGroups + "stories"
+                            }
+                            Spacer(Modifier.height(Space.Lg))
+                        }
+                    } else {
+                        item { Spacer(Modifier.height(Space.Lg)) }
+                    }
+                }
+                if (searchGuides.isNotEmpty()) {
+                    val expanded = "guides" in expandedSearchGroups
+                    val shown = if (expanded) searchGuides else searchGuides.take(5)
+                    item { SectionHeading("Guides"); Spacer(Modifier.height(Space.Xs)) }
+                    items(shown, key = { "guide-" + it.id }) { guide ->
+                        GuideCardView(
+                            guide = guide,
+                            expanded = false,
+                            onToggle = { openGuide = guide },
+                        )
+                    }
+                    if (!expanded && searchGuides.size > 5) {
+                        item {
+                            SeeAllRow("+ ${searchGuides.size - 5} more guides") {
+                                expandedSearchGroups = expandedSearchGroups + "guides"
+                            }
                         }
                     }
                 }
             }
-            "Guides" -> {
-                items(visibleGuides, key = { "guide-" + it.id }) { guide ->
-                    GuideCardView(
-                        guide = guide,
-                        expanded = false,
-                        onToggle = { openGuide = guide },
+            phaseFilter != null -> {
+                val phase = phaseFilter ?: ""
+                val phaseArticles = Articles.byPhase(phase)
+                item {
+                    BackLink { phaseFilter = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading(phaseTagLabel(phase))
+                    Spacer(Modifier.height(Space.Xs))
+                    Text(
+                        "Articles for this phase",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
+                    Spacer(Modifier.height(Space.Sm))
+                }
+                items(
+                    phaseArticles.take(listVisibleCount),
+                    key = { "article-" + it.id },
+                ) { article ->
+                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                }
+                if (phaseArticles.size > listVisibleCount) {
+                    item { SeeAllRow("Show more") { listVisibleCount += 20 } }
                 }
             }
-            "Saved" -> {
-                if (visibleArticles.isEmpty() && visibleStories.isEmpty()) {
+            categoryView != null -> {
+                val category = categoryView ?: BlogCategory.WELLBEING
+                val categoryArticles = Blog.orderedFor(
+                    settings.mode.key, Blog.articlesIn(category),
+                )
+                item {
+                    BackLink { categoryView = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading(category.label)
+                    Spacer(Modifier.height(Space.Xs))
+                    Text(
+                        "${categoryArticles.size} reads, short cards first",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                    Spacer(Modifier.height(Space.Sm))
+                }
+                items(categoryArticles, key = { "article-" + it.id }) { article ->
+                    ArticleRow(article = article, onClick = { openArticleFromList(article) })
+                }
+            }
+            pathView != null -> {
+                val path = pathView ?: ReadingPaths.all.first()
+                val pathArticles = path.articles
+                val finishedCount = pathArticles.count {
+                    (progressMap[it.id] ?: 0f) >= 0.95f
+                }
+                item {
+                    BackLink { pathView = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading(path.title)
+                    Spacer(Modifier.height(Space.Xs))
+                    Text(
+                        path.subtitle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(Space.Xs))
+                    Text(
+                        "$finishedCount of ${pathArticles.size} read",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                    )
+                    Spacer(Modifier.height(Space.Sm))
+                }
+                items(pathArticles, key = { "path-article-" + it.id }) { article ->
+                    PathArticleRow(
+                        article = article,
+                        index = pathArticles.indexOf(article),
+                        progress = progressMap[article.id] ?: 0f,
+                    ) { openArticleFromList(article) }
+                }
+            }
+            subView == "saved" -> {
+                item {
+                    BackLink { subView = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading("Saved")
+                    Spacer(Modifier.height(Space.Sm))
+                }
+                if (savedArticles.isEmpty() && savedStoryList.isEmpty()) {
                     item {
                         EmptyState(
                             "Nothing saved yet",
@@ -2653,16 +2664,16 @@ fun DiscoverScreen(
                         )
                     }
                 }
-                if (visibleArticles.isNotEmpty()) {
+                if (savedArticles.isNotEmpty()) {
                     item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
-                    items(visibleArticles, key = { "article-" + it.id }) { article ->
+                    items(savedArticles, key = { "article-" + it.id }) { article ->
                         ArticleRow(article = article, onClick = { openArticleFromList(article) })
                     }
                     item { Spacer(Modifier.height(Space.Lg)) }
                 }
-                if (visibleStories.isNotEmpty()) {
+                if (savedStoryList.isNotEmpty()) {
                     item { SectionHeading("Stories"); Spacer(Modifier.height(Space.Xs)) }
-                    items(visibleStories, key = { "story-" + it.id }) { story ->
+                    items(savedStoryList, key = { "story-" + it.id }) { story ->
                         SlimNavRow(
                             story.title,
                             "${story.category} · ${story.minutes} min",
@@ -2670,58 +2681,224 @@ fun DiscoverScreen(
                     }
                 }
             }
-            else -> {
+            subView == "stories" -> {
                 item {
-                    AskSelvaneRow { showConsult = true }
-                    Spacer(Modifier.height(Space.Lg))
+                    BackLink { subView = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading("Stories")
+                    Spacer(Modifier.height(Space.Sm))
                 }
-                val featured = featuredStory
-                if (featured != null) {
+                if (deckStories.isEmpty()) {
                     item {
-                        SectionHeading("Stories")
-                        Spacer(Modifier.height(Space.Sm))
-                        FeaturedStory(
-                            story = featured,
-                            saved = featured.id in savedStoryIds,
-                        ) { openStory = featured }
-                        Spacer(Modifier.height(Space.Sm))
-                    }
-                    items(
-                        visibleStories.filter { it.id != featured.id }.take(4),
-                        key = { "story-" + it.id },
-                    ) { story ->
-                        SlimNavRow(
-                            story.title,
-                            "${story.category} · ${story.minutes} min",
-                        ) { openStory = story }
-                    }
-                    if (visibleStories.size > 5) {
-                        item { SeeAllRow("All stories") { selectType("Stories") } }
-                    }
-                    item { Spacer(Modifier.height(Space.Lg)) }
-                }
-                if (visibleArticles.isNotEmpty()) {
-                    item { SectionHeading("Articles"); Spacer(Modifier.height(Space.Xs)) }
-                    items(visibleArticles.take(8), key = { "article-" + it.id }) { article ->
-                        ArticleRow(article = article, onClick = { openArticleFromList(article) })
-                    }
-                    if (visibleArticles.size > 8) {
-                        item { SeeAllRow("See all articles") { selectType("Articles") } }
-                    }
-                    item { Spacer(Modifier.height(Space.Lg)) }
-                }
-                if (visibleGuides.isNotEmpty()) {
-                    item { SectionHeading("Guides"); Spacer(Modifier.height(Space.Xs)) }
-                    items(visibleGuides.take(4), key = { "guide-" + it.id }) { guide ->
-                        GuideCardView(
-                            guide = guide,
-                            expanded = false,
-                            onToggle = { openGuide = guide },
+                        EmptyState(
+                            "No stories here yet",
+                            "Try another search.",
                         )
                     }
-                    if (visibleGuides.size > 4) {
-                        item { SeeAllRow("See all guides") { selectType("Guides") } }
+                }
+                items(
+                    deckStories.take(listVisibleCount),
+                    key = { "story-" + it.id },
+                ) { story ->
+                    SlimNavRow(
+                        story.title,
+                        "${story.category} · ${story.minutes} min",
+                    ) { openStory = story }
+                }
+                if (deckStories.size > listVisibleCount) {
+                    item { SeeAllRow("Show more") { listVisibleCount += 20 } }
+                }
+            }
+            subView == "guides" -> {
+                item {
+                    BackLink { subView = null }
+                    Spacer(Modifier.height(Space.Sm))
+                    SectionHeading("Guides")
+                    Spacer(Modifier.height(Space.Sm))
+                }
+                items(Guides.all, key = { "guide-" + it.id }) { guide ->
+                    GuideCardView(
+                        guide = guide,
+                        expanded = false,
+                        onToggle = { openGuide = guide },
+                    )
+                }
+            }
+            else -> {
+                // Today's read: the one big visual card.
+                item {
+                    TodayReadCard(
+                        article = todaysRead,
+                        saved = todaysRead.id in savedArticleIds,
+                    ) { openArticleFromList(todaysRead) }
+                    if (streak >= 2) {
+                        Spacer(Modifier.height(Space.Sm))
+                        Text(
+                            "Reading streak · $streak days",
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    Spacer(Modifier.height(Space.Section))
+                }
+                if (continueReading.isNotEmpty()) {
+                    item {
+                        DeckHeading("Continue reading")
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(continueReading, key = { "continue-" + it.id }) { article ->
+                                ArticleDeckCard(
+                                    article = article,
+                                    saved = article.id in savedArticleIds,
+                                    progress = progressMap[article.id],
+                                ) { openArticleFromList(article) }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                // One swipeable deck per category, relevant first,
+                // every deck open to every mode.
+                categoryOrder.forEach { category ->
+                    val deckArticles = Blog.orderedFor(
+                        settings.mode.key, Blog.articlesIn(category),
+                    )
+                    item(key = "deck-" + category.name) {
+                        DeckHeading(category.label) { categoryView = category }
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(deckArticles, key = { "deck-article-" + it.id }) { article ->
+                                ArticleDeckCard(
+                                    article = article,
+                                    saved = article.id in savedArticleIds,
+                                    progress = progressMap[article.id]
+                                        ?.takeIf { it > 0.02f && it < 0.95f },
+                                ) { openArticleFromList(article) }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                item {
+                    DeckHeading("Reading paths")
+                    Spacer(Modifier.height(Space.Sm))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                    ) {
+                        items(ReadingPaths.all, key = { "path-" + it.id }) { path ->
+                            val pathArticles = path.articles
+                            PathDeckCard(
+                                path = path,
+                                finishedCount = pathArticles.count {
+                                    (progressMap[it.id] ?: 0f) >= 0.95f
+                                },
+                                totalCount = pathArticles.size,
+                            ) { pathView = path }
+                        }
+                    }
+                    Spacer(Modifier.height(Space.Section))
+                }
+                if (affirmation != null || dailyNote != null) {
+                    item {
+                        DeckHeading("Today, gently")
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            if (dailyNote != null) {
+                                item(key = "daily-note") {
+                                    DailyNoteDeckCard(dailyNote)
+                                }
+                            }
+                            if (affirmation != null) {
+                                item(key = "affirmation") {
+                                    AffirmationDeckCard(
+                                        text = affirmation.text,
+                                        category = affirmation.category,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                if (deckStories.isNotEmpty()) {
+                    item {
+                        DeckHeading("Stories") { subView = "stories" }
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(
+                                deckStories.take(20),
+                                key = { "deck-story-" + it.id },
+                            ) { story ->
+                                StoryDeckCard(
+                                    story = story,
+                                    saved = story.id in savedStoryIds,
+                                ) { openStory = story }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                if (Guides.all.isNotEmpty()) {
+                    item {
+                        DeckHeading("Guides") { subView = "guides" }
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(Guides.all, key = { "deck-guide-" + it.id }) { guide ->
+                                GuideDeckCard(guide = guide) { openGuide = guide }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                if (savedArticles.isNotEmpty()) {
+                    item {
+                        DeckHeading("Saved") { subView = "saved" }
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(savedArticles, key = { "saved-" + it.id }) { article ->
+                                ArticleDeckCard(
+                                    article = article,
+                                    saved = true,
+                                    progress = progressMap[article.id]
+                                        ?.takeIf { it > 0.02f && it < 0.95f },
+                                ) { openArticleFromList(article) }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                if (recentlyRead.isNotEmpty()) {
+                    item {
+                        DeckHeading("Recently read")
+                        Spacer(Modifier.height(Space.Sm))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md),
+                        ) {
+                            items(recentlyRead, key = { "recent-" + it.id }) { article ->
+                                ArticleDeckCard(
+                                    article = article,
+                                    saved = article.id in savedArticleIds,
+                                    progress = null,
+                                ) { openArticleFromList(article) }
+                            }
+                        }
+                        Spacer(Modifier.height(Space.Section))
+                    }
+                }
+                item {
+                    AskSelvaneRow { showConsult = true }
                 }
             }
         }
@@ -2729,27 +2906,247 @@ fun DiscoverScreen(
     }
 }
 
-/** The one featured story: category, title, one meta line. */
+/** Deck heading with an optional quiet see-all. */
 @Composable
-private fun FeaturedStory(story: StoryGuide, saved: Boolean, onClick: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
+private fun DeckHeading(title: String, onSeeAll: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        if (onSeeAll != null) {
+            Box(
+                Modifier.heightIn(min = 48.dp)
+                    .clip(Radius.Pill)
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = Space.Sm)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "See all: $title"
+                        role = Role.Button
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "See all",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Brand.RoseSoft,
+                )
+            }
+        }
+    }
+}
+
+/** Art under a plum scrim, shared by every visual deck card. */
+@Composable
+private fun DeckArtBackdrop(artId: String, topAlpha: Float = 0.35f) {
+    val art = rememberArtBitmap(artId)
+    Box(Modifier.fillMaxSize().background(Brand.PlumDeep)) {
+        if (art != null) {
+            Image(
+                bitmap = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        Brand.PlumInk.copy(alpha = topAlpha),
+                        Brand.PlumInk.copy(alpha = 0.94f),
+                    ),
+                ),
+            ),
+        )
+    }
+}
+
+/** Today's read: one full-width visual hero card. */
+@Composable
+private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> Unit) {
+    val category = Blog.categoryOf(article)
+    Box(
+        Modifier.fillMaxWidth().height(340.dp)
+            .clip(Radius.Panel)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Today's read: ${article.title}. " +
+                    Blog.dek(article) + " ${article.minutes} minutes."
+                role = Role.Button
+            },
+    ) {
+        DeckArtBackdrop(articleArtId(article), topAlpha = 0.25f)
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Today's read · ${category.label}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Brand.RoseSoft,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (saved) {
+                    Icon(
+                        SelvaneIcons.Heart,
+                        contentDescription = "Saved",
+                        tint = Brand.RoseGold,
+                        modifier = Modifier.size(SelvaneIcons.IconSize),
+                    )
+                }
+            }
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                article.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Brand.Ivory,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                Blog.dek(article),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Brand.IvoryDim,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Text(
+                "${article.minutes} min · swipe through the short version",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = Brand.IvoryDim,
+            )
+        }
+    }
+}
+
+/** One visual article card in a swipeable deck. */
+@Composable
+private fun ArticleDeckCard(
+    article: LongArticle,
+    saved: Boolean,
+    progress: Float?,
+    onClick: () -> Unit,
+) {
+    val category = Blog.categoryOf(article)
+    Box(
+        Modifier.width(248.dp).height(320.dp)
+            .clip(Radius.Panel)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Read article: ${article.title}. " +
+                    Blog.dek(article) + " ${article.minutes} minutes, " +
+                    category.label + "."
+                role = Role.Button
+            },
+    ) {
+        DeckArtBackdrop(articleArtId(article))
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    category.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Brand.RoseSoft,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (saved) {
+                    Icon(
+                        SelvaneIcons.Heart,
+                        contentDescription = "Saved",
+                        tint = Brand.RoseGold,
+                        modifier = Modifier.size(SelvaneIcons.IconSize),
+                    )
+                }
+            }
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                article.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Brand.Ivory,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Xs))
+            Text(
+                Blog.dek(article),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Brand.IvoryDim,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Text(
+                if (progress != null) {
+                    "Resume · ${(progress * 100).toInt()}% read"
+                } else {
+                    "${article.minutes} min · ${category.label}"
+                },
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = Brand.IvoryDim,
+                maxLines = 1,
+            )
+            if (progress != null) {
+                Spacer(Modifier.height(Space.Sm))
+                Box(
+                    Modifier.fillMaxWidth().height(Space.Xxs)
+                        .clip(Radius.Pill)
+                        .background(Brand.Ivory.copy(alpha = 0.25f)),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(Space.Xxs)
+                            .background(Brand.RoseGold),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One story card in the stories deck. */
+@Composable
+private fun StoryDeckCard(story: StoryGuide, saved: Boolean, onClick: () -> Unit) {
+    val artIds = listOf(
+        "hero_menstrual", "hero_follicular", "hero_ovulation",
+        "hero_luteal", "onboarding_welcome",
+    )
+    val artId = artIds[(story.id.hashCode() and Int.MAX_VALUE) % artIds.size]
+    Box(
+        Modifier.width(220.dp).height(300.dp)
+            .clip(Radius.Panel)
+            .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Read story: ${story.title}"
                 role = Role.Button
             },
-        shape = Radius.Panel,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(Space.Card)) {
+        DeckArtBackdrop(artId)
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     story.category,
-                    color = Brand.RoseGold,
                     style = MaterialTheme.typography.labelMedium,
+                    color = Brand.RoseSoft,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 if (saved) {
                     Icon(
@@ -2764,16 +3161,277 @@ private fun FeaturedStory(story: StoryGuide, saved: Boolean, onClick: () -> Unit
             Text(
                 story.title,
                 style = MaterialTheme.typography.titleLarge,
+                color = Brand.Ivory,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Text(
+                "${story.slides.size} card" +
+                    (if (story.slides.size == 1) "" else "s") +
+                    " · ${story.minutes} min",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = Brand.IvoryDim,
+            )
+        }
+    }
+}
+
+/** One guide card in the guides deck: quiet surface, same shape language. */
+@Composable
+private fun GuideDeckCard(guide: GuideCard, onClick: () -> Unit) {
+    Card(
+        Modifier.width(232.dp).height(200.dp).clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Open guide: ${guide.title}"
+                role = Role.Button
+            },
+        shape = Radius.Panel,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(
+                "Guide · ${guide.steps.size} steps",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                guide.title,
+                style = MaterialTheme.typography.titleLarge,
                 maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(Space.Xs))
             Text(
-                "${story.slides.size} card" +
-                    (if (story.slides.size == 1) "" else "s") +
-                    " · ${story.minutes} min",
+                guide.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** One reading-path card with progress ticks. */
+@Composable
+private fun PathDeckCard(
+    path: ReadingPath,
+    finishedCount: Int,
+    totalCount: Int,
+    onClick: () -> Unit,
+) {
+    val firstArticle = path.articles.firstOrNull()
+    Box(
+        Modifier.width(272.dp).height(220.dp)
+            .clip(Radius.Panel)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Reading path: ${path.title}. " +
+                    "$finishedCount of $totalCount read."
+                role = Role.Button
+            },
+    ) {
+        DeckArtBackdrop(
+            firstArticle?.let { articleArtId(it) } ?: "onboarding_welcome",
+            topAlpha = 0.45f,
+        )
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(
+                "Reading path",
+                style = MaterialTheme.typography.labelMedium,
+                color = Brand.RoseSoft,
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                path.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Brand.Ivory,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Xs))
+            Text(
+                path.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Brand.IvoryDim,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Md))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                repeat(totalCount.coerceAtLeast(1)) { index ->
+                    Box(
+                        Modifier.weight(1f).height(Space.Xxs).clip(Radius.Pill)
+                            .background(
+                                if (index < finishedCount) Brand.RoseGold
+                                else Brand.Ivory.copy(alpha = 0.25f),
+                            ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "$finishedCount of $totalCount read",
                 style = MaterialTheme.typography.bodySmall.tabular(),
+                color = Brand.IvoryDim,
+            )
+        }
+    }
+}
+
+/** One row inside a reading path: tick when finished, number until then. */
+@Composable
+private fun PathArticleRow(
+    article: LongArticle,
+    index: Int,
+    progress: Float,
+    onClick: () -> Unit,
+) {
+    val finished = progress >= 0.95f
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = Space.Sm)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Read article: ${article.title}" +
+                    when {
+                        finished -> ". Finished."
+                        progress > 0.02f -> ". ${(progress * 100).toInt()} percent read."
+                        else -> "."
+                    }
+                role = Role.Button
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (finished) {
+            Icon(
+                SelvaneIcons.CheckCircle,
+                contentDescription = null,
+                tint = Brand.RoseGold,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+        } else {
+            Text(
+                "${index + 1}",
+                style = MaterialTheme.typography.titleMedium.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(SelvaneIcons.IconSize),
+            )
+        }
+        Spacer(Modifier.size(Space.Md))
+        Column(Modifier.weight(1f)) {
+            Text(
+                article.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Xxs))
+            Text(
+                "${article.minutes} min · ${Blog.categoryOf(article).label}" +
+                    if (!finished && progress > 0.02f) {
+                        " · ${(progress * 100).toInt()}% read"
+                    } else {
+                        ""
+                    },
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        ChevronRight()
+    }
+    HairlineDivider()
+}
+
+/** The day's affirmation as a quiet card in the same deck language. */
+@Composable
+private fun AffirmationDeckCard(text: String, category: String) {
+    Card(
+        Modifier.width(272.dp).height(220.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Today's affirmation: $text"
+            },
+        shape = Radius.Panel,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Icon(
+                SelvaneIcons.Moon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(SelvaneIcons.IconSize),
+            )
+            Spacer(Modifier.height(Space.Md))
+            Text(
+                text,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 4,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                "Affirmation · $category",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The pregnancy daily note as a card beside the affirmation. */
+@Composable
+private fun DailyNoteDeckCard(note: app.cycleoffline.data.DailyNote) {
+    Card(
+        Modifier.width(272.dp).height(220.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Daily note: ${note.title}. ${note.body}"
+            },
+        shape = Radius.Panel,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(Space.Card),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(
+                "Daily note",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(Space.Sm))
+            Text(
+                note.title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Space.Xs))
+            Text(
+                note.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
