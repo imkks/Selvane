@@ -237,7 +237,7 @@ fun ConsultScreen(
                             Spacer(Modifier.height(Space.Sm))
                             Text(
                                 "More matches — try a more specific search.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -291,7 +291,7 @@ fun ConsultScreen(
                             Text(
                                 "All topics",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Brand.RoseSoft,
+                                color = accentContentColor(),
                                 modifier = Modifier.weight(1f),
                             )
                             ChevronRight()

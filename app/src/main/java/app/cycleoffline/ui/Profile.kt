@@ -43,6 +43,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -190,7 +191,9 @@ fun Settings.toBackupMap(): Map<String, String> = mapOf(
     "dueEpochDay" to (dueEpochDay?.toString() ?: ""),
     "heightCm" to heightCm.toString(),
     "prePregnancyWeightKg" to prePregnancyWeightKg.toString(),
-    "darkTheme" to darkTheme.toString(),
+    "themeMode" to themeMode.key,
+    // Legacy key kept so older builds restoring this backup keep the look.
+    "darkTheme" to (themeMode != ThemeMode.LIGHT).toString(),
     "smartCalculate" to smartCalculate.toString(),
     "remindPeriod" to remindPeriod.toString(),
     "remindFertile" to remindFertile.toString(),
@@ -216,7 +219,7 @@ fun Settings.applyBackupMap(m: Map<String, String>): Settings = copy(
     prePregnancyWeightKg = (m["prePregnancyWeightKg"]?.toDoubleOrNull()
         ?: prePregnancyWeightKg).coerceIn(20.0, 350.0),
     onboarded = true,
-    darkTheme = m["darkTheme"]?.toBooleanStrictOrNull() ?: darkTheme,
+    themeMode = ThemeMode.migrate(m["themeMode"], m["darkTheme"]?.toBooleanStrictOrNull()),
     smartCalculate = m["smartCalculate"]?.toBooleanStrictOrNull() ?: smartCalculate,
     remindPeriod = m["remindPeriod"]?.toBooleanStrictOrNull() ?: remindPeriod,
     remindFertile = m["remindFertile"]?.toBooleanStrictOrNull() ?: remindFertile,
@@ -603,7 +606,7 @@ fun ProfileScreen(
                         Text(
                             "Exact alarms aren't granted yet, so reminders " +
                                 "may arrive a little late.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -628,7 +631,7 @@ fun ProfileScreen(
                 if (settings.discreetMode) {
                     Text(
                         "Wording is discreet.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 } else {
@@ -724,7 +727,7 @@ fun ProfileScreen(
                     }
                     OutlinedTextField(
                         habitLabelDraft,
-                        { habitLabelDraft = it.take(60) },
+                        { habitLabelDraft = it.take(60) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Habit name (optional)") },
                         singleLine = true,
                         shape = Radius.Control,
@@ -1227,7 +1230,7 @@ fun ProfileScreen(
                         Text(
                             settings.userName.ifBlank { "Add your name" },
                             color = if (settings.userName.isBlank()) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                secondaryContentColor()
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
@@ -1239,7 +1242,7 @@ fun ProfileScreen(
                             else modeLongLabel(settings.mode) + " · " +
                                 if (recordCount == 1) "1 record"
                                 else "$recordCount records",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = RowTextStyles.value,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -1251,7 +1254,7 @@ fun ProfileScreen(
                     ) {
                         Icon(
                             SelvaneIcons.ChevronRight, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = secondaryContentColor(),
                             modifier = Modifier.size(SelvaneIcons.IconSize),
                         )
                     }
@@ -1328,14 +1331,25 @@ fun ProfileScreen(
                 ) { if (!explorePaused()) sheet = ProfileSheet.ANSWERS }
 
                 GroupLabel("General")
-                // Binary on purpose: darkTheme is a stored Boolean
-                // carried in backups; a third "system" option would
-                // change that storage/backup contract, so it waits
-                // for a deliberate migration, not a UI tweak.
-                SelvaneToggleRow(
-                    "Dark theme", settings.darkTheme, enabled = !exploreMode,
+                // v0.7.3 deliberate migration: System/Light/Dark.
+                // Legacy darkTheme Boolean migrates to a pinned
+                // Dark/Light; backups carry both keys (see toBackupMap).
+                Text(
+                    "Theme",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = Space.Page, vertical = Space.Xs),
+                )
+                Row(
+                    Modifier.padding(horizontal = Space.Page, vertical = Space.Xs),
+                    horizontalArrangement = Arrangement.spacedBy(Space.Xs),
                 ) {
-                    onSettings(settings.copy(darkTheme = it))
+                    ThemeMode.entries.forEach { mode ->
+                        SelvaneChip(
+                            label = mode.label,
+                            selected = settings.themeMode == mode,
+                            enabled = !exploreMode,
+                        ) { onSettings(settings.copy(themeMode = mode)) }
+                    }
                 }
                 DividerLine()
                 SettingsRow(
@@ -1446,7 +1460,7 @@ fun ProfileScreen(
                         Spacer(Modifier.height(16.dp))
                         Text(
                             "Nothing is deleted.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -1581,7 +1595,7 @@ fun ProfileScreen(
                                 stringResource(R.string.profile_personalization_body) +
                                     " ${personalAnswers.answeredCount} answered so far."
                             else stringResource(R.string.profile_personalization_body),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                         if (personalAnswers.settled) {
@@ -1597,7 +1611,7 @@ fun ProfileScreen(
                             ).take(3).forEach { line ->
                                 Text(
                                     "· $line",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = secondaryContentColor(),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(bottom = 4.dp),
                                 )
@@ -1648,7 +1662,7 @@ fun ProfileScreen(
                                 "$recordCount records, all on this one phone. " +
                                     "Keep an encrypted copy somewhere safe, in " +
                                     "case the phone is lost?",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(8.dp))
@@ -1693,7 +1707,7 @@ fun ProfileScreen(
                                     LocalDate.ofEpochDay(it).format(dateFmt)
                                 } ?: "none yet"
                                 ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                     }
@@ -1725,6 +1739,7 @@ fun ProfileScreen(
 
     if (showPregnancyStart) {
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { showPregnancyStart = false; pickedDueDate = null },
             title = { Text("A new chapter") },
             text = {
@@ -1766,7 +1781,7 @@ fun ProfileScreen(
                             "Due around ${due.format(dateFmt)} — an estimate, " +
                                 "280 days from your last period. You can change " +
                                 "it anytime in Profile.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                     }
@@ -1794,6 +1809,7 @@ fun ProfileScreen(
 
     if (confirmPregnancyReturn) {
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { confirmPregnancyReturn = false },
             title = { Text("Return to pregnancy mode?") },
             text = {
@@ -1829,6 +1845,7 @@ fun ProfileScreen(
     if (showDueEdit) {
         val currentDue = settings.dueEpochDay?.let { LocalDate.ofEpochDay(it) }
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { showDueEdit = false },
             title = { Text("Due date") },
             text = {
@@ -1848,7 +1865,7 @@ fun ProfileScreen(
                                 currentDue.minusDays(PregnancyMath.FULL_TERM_DAYS.toLong())
                                     .format(dateFmt),
                                 Modifier.alignByBaseline(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyLarge.tabular(),
                             )
                         }
@@ -1858,7 +1875,7 @@ fun ProfileScreen(
                         "A due date is an estimate: 280 days from the first day " +
                             "of your last period. Pick either date and Selvane " +
                             "works out the other. Choosing a date saves it.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -1881,6 +1898,7 @@ fun ProfileScreen(
 
     switchNote?.let { note ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { switchNote = null },
             title = { Text(stringResource(R.string.transition_new_chapter)) },
             text = { Text(note) },
@@ -2033,6 +2051,7 @@ fun ProfileScreen(
     if (nameDialog) {
         var draft by remember { mutableStateOf(settings.userName) }
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { nameDialog = false },
             title = { Text("Your name") },
             text = {
@@ -2040,7 +2059,7 @@ fun ProfileScreen(
                     Text("Used only for greetings on this phone.",
                         style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(draft, { draft = it.take(30) },
+                    OutlinedTextField(draft, { draft = it.take(30) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Name") },
                         placeholder = { Text("Add your name") },
                         singleLine = true,
@@ -2060,6 +2079,7 @@ fun ProfileScreen(
         var typed by remember { mutableStateOf("") }
         var deleting by remember { mutableStateOf(false) }
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { if (!deleting) deleteDialog = false },
             title = { Text("Delete everything?") },
             text = {
@@ -2080,12 +2100,12 @@ fun ProfileScreen(
                     Text(
                         "Encrypted backups you exported, and photos in your " +
                             "phone's gallery, are not touched. This cannot be undone.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(16.dp))
                     OutlinedTextField(
-                        typed, { typed = it.take(10) },
+                        typed, { typed = it.take(10) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Type DELETE to confirm") },
                         singleLine = true,
                         enabled = !deleting,
@@ -2136,7 +2156,7 @@ fun ProfileScreen(
                                     // seedIfEmpty seeds nothing without it.
                                     onSettingsRaw(Settings(
                                         onboarded = false,
-                                        darkTheme = settings.darkTheme,
+                                        themeMode = settings.themeMode,
                                         autoDownload = false,
                                     ))
                                 } else {
@@ -2295,6 +2315,7 @@ fun ProfileScreen(
 
     message?.let { msg ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { message = null },
             title = { Text(Brand.AppName) },
             text = { Text(msg) },
@@ -2328,6 +2349,7 @@ private fun EndOfPregnancyDialog(
     var next by remember { mutableStateOf(suggestedNext ?: Mode.PERIOD) }
     var rest by remember { mutableStateOf(false) }
     AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
         onDismissRequest = onDismiss,
         title = {
             Text(when (step) {
@@ -2395,7 +2417,7 @@ private fun EndOfPregnancyDialog(
                         Text(
                             "You can change this anytime. Nothing is deleted " +
                                 "either way, and pregnancy reminders will pause.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(16.dp))
@@ -2438,7 +2460,7 @@ private fun EndOfPregnancyDialog(
                         Text(
                             "Just rest means period tracking with reminders off, " +
                                 "quiet until you say otherwise.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -2537,7 +2559,7 @@ private fun BodySheetContent(
         Column(Modifier.padding(bottom = 16.dp)) {
             if (metric) {
                 OutlinedTextField(
-                    cmDraft, { cmDraft = cleanDecimal(it) },
+                    cmDraft, { cmDraft = cleanDecimal(it) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text("Height in centimetres") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -2546,14 +2568,14 @@ private fun BodySheetContent(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
-                        ftDraft, { ftDraft = it.filter { c -> c.isDigit() }.take(1) },
+                        ftDraft, { ftDraft = it.filter { c -> c.isDigit() }.take(1) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Feet") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     )
                     OutlinedTextField(
-                        inDraft, { inDraft = cleanDecimal(it) },
+                        inDraft, { inDraft = cleanDecimal(it) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Inches") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -2610,12 +2632,12 @@ private fun BodySheetContent(
         Column(Modifier.padding(bottom = 16.dp)) {
             Text(
                 "Used only for BMI and pregnancy weight reference on this phone.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                draft, { draft = cleanDecimal(it) },
+                draft, { draft = cleanDecimal(it) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                 label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -2663,12 +2685,12 @@ private fun BodySheetContent(
         Column(Modifier.padding(bottom = 16.dp)) {
             Text(
                 "Logged for today. Logging again today replaces today's entry.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                draft, { draft = cleanDecimal(it) },
+                draft, { draft = cleanDecimal(it) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                 label = { Text(if (metric) "Weight in kilograms" else "Weight in pounds") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -2715,7 +2737,7 @@ private fun BodySheetContent(
                 // the row already says what to add and why.
                 "Not set",
                 Modifier.alignByBaseline(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = RowTextStyles.value,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -2727,7 +2749,7 @@ private fun BodySheetContent(
                 (if (latestWeightKg != null) "latest logged weight."
                 else "weight before pregnancy.")
         else "Add your height and a weight to see BMI here.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = secondaryContentColor(),
         style = MaterialTheme.typography.bodyMedium,
     )
 }
@@ -2765,7 +2787,7 @@ private fun ReminderTimeStepper(
             Text(
                 label,
                 style = MaterialTheme.typography.bodyMedium.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
@@ -2797,6 +2819,7 @@ private fun PasswordDialog(
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -2804,7 +2827,7 @@ private fun PasswordDialog(
                 Text(body, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    password, { password = it }, label = { Text("Backup password") },
+                    password, { password = it }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface), label = { Text("Backup password") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
@@ -2812,7 +2835,7 @@ private fun PasswordDialog(
                 if (requireConfirm) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        confirm, { confirm = it }, label = { Text("Repeat password") },
+                        confirm, { confirm = it }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface), label = { Text("Repeat password") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
@@ -2851,13 +2874,14 @@ private fun PinManageDialog(
     var error by remember { mutableStateOf<String?>(null) }
     fun valid(pin: String) = pin.length in 4..8 && pin.all { it.isDigit() }
     AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
         onDismissRequest = onDismiss,
         title = { Text(if (pinSet) "Change or remove PIN" else "Set a PIN") },
         text = {
             Column {
                 if (pinSet) {
                     OutlinedTextField(
-                        current, { current = it.filter { c -> c.isDigit() }.take(8) },
+                        current, { current = it.filter { c -> c.isDigit() }.take(8) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                         label = { Text("Current PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -2866,7 +2890,7 @@ private fun PinManageDialog(
                     Spacer(Modifier.height(8.dp))
                 }
                 OutlinedTextField(
-                    newPin, { newPin = it.filter { c -> c.isDigit() }.take(8) },
+                    newPin, { newPin = it.filter { c -> c.isDigit() }.take(8) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text("New PIN (4–8 digits)") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -2874,7 +2898,7 @@ private fun PinManageDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
-                    confirm, { confirm = it.filter { c -> c.isDigit() }.take(8) },
+                    confirm, { confirm = it.filter { c -> c.isDigit() }.take(8) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text("Repeat new PIN") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -2933,7 +2957,7 @@ private fun VaultRow(label: String, value: String) {
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         Text(
-            value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            value, color = secondaryContentColor(),
             style = RowTextStyles.value,
         )
     }
@@ -2951,7 +2975,7 @@ private fun PrivacyToggle(
     Column(Modifier.padding(vertical = 4.dp)) {
         SelvaneToggleRow(label, checked, enabled = enabled, onChange = onChange)
         Text(
-            explanation, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            explanation, color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
@@ -2964,7 +2988,7 @@ private fun GroupLabel(text: String) {
     Text(
         text,
         Modifier.padding(top = 24.dp, bottom = 4.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = secondaryContentColor(),
         style = RowTextStyles.section,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
@@ -3012,7 +3036,7 @@ private fun SliderBlock(
                     valueText,
                     Modifier.widthIn(max = valueMaxWidth)
                         .alignByBaseline(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = RowTextStyles.value,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -3063,7 +3087,7 @@ private fun CheckRow(
                 value,
                 // Same 45% cap as SettingsRow (was a fixed 140dp).
                 Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = RowTextStyles.value,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -3125,7 +3149,7 @@ private fun PaneSection(title: String, expanded: Boolean, onToggle: () -> Unit) 
         ) {
             Icon(
                 SelvaneIcons.ChevronDown, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = secondaryContentColor(),
                 modifier = Modifier.size(SelvaneIcons.IconSize)
                     .graphicsLayer { rotationZ = if (expanded) 180f else 0f },
             )
@@ -3138,7 +3162,7 @@ private fun PaneText(text: String) {
     Text(
         text,
         Modifier.padding(bottom = 12.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = secondaryContentColor(),
         style = MaterialTheme.typography.bodyMedium,
     )
 }

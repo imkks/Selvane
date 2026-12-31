@@ -222,8 +222,10 @@ name + units settings added in this pass.
 Plum-ink `#17101F`, raised plum `#241830`, rose-gold `#C98A7D`, muted violet
 `#9B7EB8`, apricot `#E8C4A0`, ivory `#F3EBE3`. Serif headlines, pill shapes,
 orbital moon-phase ring (rose period arc, violet fertile arc, apricot today
-moon + phase dots, legend). Dark plum is the primary look; light mode is a
-coherent ivory variant. Tokens live in `ui/Theme.kt`; Home in `ui/Home.kt`.
+moon + phase dots, legend). Dark plum is the primary look; light mode
+(v0.7.4, variant B) is an ivory ground with plum cards, so dark hero/status
+art sits edge-to-edge with ivory text and long reading stays warm-white.
+Profile offers System / Light / Dark. Tokens live in `ui/Theme.kt`.
 Adaptive icon: crescent moon + orbit ring/dot on plum
 (`res/drawable/ic_launcher_foreground.xml`).
 

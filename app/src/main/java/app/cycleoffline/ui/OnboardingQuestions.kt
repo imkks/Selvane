@@ -122,7 +122,7 @@ fun PersonalizationQuestions(
                     Text(
                         "${step + 1} of ${questions.size} · optional",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                     Spacer(Modifier.height(Space.Xs))
                     Row(
@@ -139,7 +139,7 @@ fun PersonalizationQuestions(
                                     .size(if (index == step) 8.dp else 6.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (index <= step) Brand.RoseGold
+                                        if (index <= step) palette.RoseGold
                                         else MaterialTheme.colorScheme.outlineVariant,
                                     ),
                             )
@@ -159,7 +159,7 @@ fun PersonalizationQuestions(
                 Text(
                     question.helper,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
             Spacer(Modifier.height(Space.Lg))
@@ -260,11 +260,11 @@ fun PersonalizationQuestions(
                                 .padding(top = Space.Xs)
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(Brand.Apricot),
+                                .background(palette.Apricot),
                         )
                         Text(
                             line,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge, color = palette.OnCard,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -298,7 +298,7 @@ private fun QuietTextButton(text: String, onClick: () -> Unit) {
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
-            color = Brand.RoseSoft,
+            color = accentContentColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -389,7 +389,7 @@ fun HomeSetupChecklist(
         ) {
             Text(
                 stringResource(R.string.home_setup_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge, color = palette.OnCard,
             )
             Box(
                 Modifier
@@ -405,7 +405,7 @@ fun HomeSetupChecklist(
                 Icon(
                     SelvaneIcons.Close,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = palette.OnCardDim,
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
@@ -434,7 +434,7 @@ fun HomeSetupChecklist(
                 Icon(
                     if (item.done) SelvaneIcons.CheckCircle else SelvaneIcons.Moon,
                     contentDescription = null,
-                    tint = if (item.done) Brand.Success else Brand.RoseGold,
+                    tint = if (item.done) palette.Success else palette.RoseGold,
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
                 Column(Modifier.weight(1f)) {
@@ -443,7 +443,7 @@ fun HomeSetupChecklist(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (item.done) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            palette.OnCardDim
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
@@ -454,7 +454,7 @@ fun HomeSetupChecklist(
                         Text(
                             item.subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.OnCardDim,
                         )
                     }
                 }
@@ -462,7 +462,7 @@ fun HomeSetupChecklist(
                     Icon(
                         SelvaneIcons.ArrowForward,
                         contentDescription = null,
-                        tint = Brand.IconDim,
+                        tint = palette.OnCardDim,
                         modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
@@ -524,12 +524,12 @@ fun StoryInsightRail(
                         },
                     verticalArrangement = Arrangement.spacedBy(Space.Xs),
                 ) {
-                    Text(card.title, style = MaterialTheme.typography.titleMedium)
+                    Text(card.title, style = MaterialTheme.typography.titleMedium, color = palette.OnCard)
                     if (card.subtitle.isNotBlank()) {
                         Text(
                             card.subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.OnCardDim,
                         )
                     }
                 }

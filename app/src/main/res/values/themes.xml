@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Selvane" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#17101F</item>
-        <item name="android:statusBarColor">#17101F</item>
-        <item name="android:navigationBarColor">#17101F</item>
+    <!-- Daylight splash/system bars; values-night carries plum.
+         Runtime bars are re-asserted from the resolved in-app theme. -->
+    <style name="Theme.Selvane" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3EBE3</item>
+        <item name="android:statusBarColor">#F3EBE3</item>
+        <item name="android:navigationBarColor">#F3EBE3</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

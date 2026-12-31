@@ -152,7 +152,7 @@ fun ArticleRow(
         Text(
             "${article.minutes} min · ${article.category}",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -182,7 +182,7 @@ internal fun ReaderIconButton(
 /** Bookmark glyph drawn, not borrowed from the heart/book set. */
 @Composable
 private fun BookmarkIcon(saved: Boolean) {
-    val color = if (saved) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (saved) palette.GroundAccent else secondaryContentColor()
     Canvas(Modifier.size(SelvaneIcons.IconSize)) {
         val w = size.width
         val h = size.height
@@ -205,18 +205,18 @@ internal fun ChevronRight() {
     Icon(
         SelvaneIcons.ChevronLeft,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = secondaryContentColor(),
         modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
     )
 }
 
 /** The one-line disclaimer that replaces every disclaimer card. */
 @Composable
-internal fun DisclaimerLine() {
+internal fun DisclaimerLine(onCard: Boolean = false) {
     Text(
         "General information, not medical advice. If something feels wrong, seek care promptly.",
         style = MaterialTheme.typography.bodySmall,
-        color = Brand.Apricot,
+        color = if (onCard) palette.Apricot else apricotContentColor(),
     )
 }
 
@@ -313,7 +313,7 @@ fun StatusCardReader(
     var dragDown by remember(article.id) { mutableStateOf(0f) }
     Column(
         Modifier.fillMaxSize()
-            .background(Brand.PlumInk)
+            .background(palette.Ground)
             .pointerInput(article.id) {
                 detectVerticalDragGestures(
                     onDragStart = { dragDown = 0f },
@@ -339,8 +339,8 @@ fun StatusCardReader(
                 Box(
                     Modifier.weight(1f).height(Space.Xxs).clip(Radius.Pill)
                         .background(
-                            if (index <= page) Brand.RoseGold
-                            else Brand.Ivory.copy(alpha = 0.25f),
+                            if (index <= page) palette.GroundAccent
+                            else palette.OnGround.copy(alpha = 0.25f),
                         ),
                 )
             }
@@ -353,14 +353,14 @@ fun StatusCardReader(
                 Icon(
                     SelvaneIcons.Close,
                     contentDescription = null,
-                    tint = Brand.Ivory,
+                    tint = palette.OnGround,
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
             Text(
                 "Card ${page + 1} of ${deck.size}",
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = Brand.IvoryDim,
+                color = palette.OnGroundDim,
                 modifier = Modifier.weight(1f)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -378,7 +378,7 @@ fun StatusCardReader(
                 Text(
                     "Share",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Brand.IvoryDim,
+                    color = palette.OnGroundDim,
                 )
             }
             if (onToggleSaved != null) {
@@ -487,7 +487,7 @@ private fun StatusBarButton(
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) Brand.RoseSoft else Brand.IvoryDim.copy(alpha = 0.4f),
+            color = if (enabled) accentContentColor() else palette.IvoryDim.copy(alpha = 0.4f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -509,7 +509,7 @@ private fun StatusCardPage(
         Modifier.fillMaxSize()
             .padding(horizontal = Space.Md, vertical = Space.Xs)
             .clip(Radius.Panel)
-            .background(Brand.PlumDeep),
+            .background(palette.PlumDeep),
     ) {
         if (art != null) {
             Image(
@@ -526,8 +526,8 @@ private fun StatusCardPage(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        Brand.PlumInk.copy(alpha = topAlpha),
-                        Brand.PlumInk.copy(alpha = 0.94f),
+                        palette.CardScrim.copy(alpha = topAlpha),
+                        palette.CardScrim.copy(alpha = 0.94f),
                     ),
                 ),
             ),
@@ -546,9 +546,9 @@ private fun StatusCardPage(
                 eyebrow,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (card.kind == StatusCard.Kind.CLINICIAN) {
-                    Brand.Apricot
+                    palette.Apricot
                 } else {
-                    Brand.RoseSoft
+                    palette.RoseSoft
                 },
             )
             Spacer(Modifier.height(Space.Sm))
@@ -559,23 +559,23 @@ private fun StatusCardPage(
                 } else {
                     MaterialTheme.typography.headlineMedium
                 },
-                color = Brand.Ivory,
+                color = palette.Ivory,
                 modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(Space.Sm))
             Text(
                 card.text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
             )
             Spacer(Modifier.height(Space.Md))
             when (card.kind) {
                 StatusCard.Kind.HOOK -> Text(
                     "${article.minutes} min in full · tap or swipe through the short version",
                     style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = Brand.IvoryDim,
+                    color = palette.IvoryDim,
                 )
-                StatusCard.Kind.CLINICIAN -> DisclaimerLine()
+                StatusCard.Kind.CLINICIAN -> DisclaimerLine(onCard = true)
                 StatusCard.Kind.END -> {
                     RosePillButton("Read in full") { onReadFull() }
                     if (related.isNotEmpty()) {
@@ -583,7 +583,7 @@ private fun StatusCardPage(
                         Text(
                             "Keep reading",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Brand.Ivory,
+                            color = palette.Ivory,
                         )
                         Spacer(Modifier.height(Space.Sm))
                         LazyRow(
@@ -593,7 +593,7 @@ private fun StatusCardPage(
                                 Column(
                                     Modifier.width(176.dp)
                                         .clip(Radius.Card)
-                                        .background(Brand.Ivory.copy(alpha = 0.10f))
+                                        .background(palette.Ivory.copy(alpha = 0.10f))
                                         .clickable { onOpenRelated(next) }
                                         .padding(Space.Md)
                                         .semantics(mergeDescendants = true) {
@@ -605,7 +605,7 @@ private fun StatusCardPage(
                                     Text(
                                         next.title,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Brand.Ivory,
+                                        color = palette.Ivory,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -615,7 +615,7 @@ private fun StatusCardPage(
                                             Blog.categoryOf(next).label,
                                         style = MaterialTheme.typography.bodySmall
                                             .tabular(),
-                                        color = Brand.IvoryDim,
+                                        color = palette.IvoryDim,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -681,10 +681,10 @@ fun ArticleReader(
     // System back is the top-bar back: the caller decides whether
     // that pops a related-article trail or closes the reader.
     BackHandler { onBack() }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(palette.ReaderSurface)) {
         Box(
             Modifier.fillMaxWidth().height(Space.Xs / 2)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(palette.OnGround.copy(alpha = 0.12f))
                 .semantics {
                     contentDescription = "Reading progress"
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
@@ -692,7 +692,7 @@ fun ArticleReader(
         ) {
             Box(
                 Modifier.fillMaxWidth(progress).height(Space.Xs / 2)
-                    .background(Brand.RoseGold),
+                    .background(palette.GroundAccent),
             )
         }
         Row(
@@ -703,7 +703,7 @@ fun ArticleReader(
                 Icon(
                     SelvaneIcons.ChevronLeft,
                     contentDescription = null,
-                    tint = Brand.RoseSoft,
+                    tint = accentContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
@@ -722,7 +722,7 @@ fun ArticleReader(
                 Text(
                     "Share",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
             ReaderIconButton(
@@ -737,7 +737,7 @@ fun ArticleReader(
                 Text(
                     "Aa",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
             if (onToggleSaved != null) {
@@ -762,7 +762,7 @@ fun ArticleReader(
                 Text(
                     "${article.minutes} min · ${article.category}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 Spacer(Modifier.height(Space.Lg))
             }
@@ -801,7 +801,7 @@ fun ArticleReader(
                         Text(
                             "More on ${phaseTagLabel(tag).lowercase()}",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Brand.RoseSoft,
+                            color = accentContentColor(),
                             modifier = Modifier.weight(1f),
                         )
                         ChevronRight()
@@ -828,7 +828,7 @@ fun ArticleReader(
                     Icon(
                         SelvaneIcons.ChevronDown,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = secondaryContentColor(),
                         modifier = Modifier.size(SelvaneIcons.IconSize)
                             .rotate(if (aboutOpen) 180f else 0f),
                     )
@@ -837,7 +837,7 @@ fun ArticleReader(
                     Text(
                         article.referencesNote,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                     Spacer(Modifier.height(Space.Md))
                 }
@@ -884,10 +884,10 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
         }
     }
     BackHandler { onBack() }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(palette.ReaderSurface)) {
         Box(
             Modifier.fillMaxWidth().height(Space.Xs / 2)
-                .background(MaterialTheme.colorScheme.surface)
+                .background(palette.OnGround.copy(alpha = 0.12f))
                 .semantics {
                     contentDescription = "Reading progress"
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
@@ -895,7 +895,7 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
         ) {
             Box(
                 Modifier.fillMaxWidth(progress).height(Space.Xs / 2)
-                    .background(Brand.RoseGold),
+                    .background(palette.GroundAccent),
             )
         }
         Row(
@@ -906,7 +906,7 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
             Text(
                 guide.title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = Space.Sm),
@@ -929,7 +929,7 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
                 Text(
                     guide.subtitle,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 Spacer(Modifier.height(Space.Lg))
             }
@@ -938,7 +938,7 @@ fun GuideReader(guide: GuideCard, onBack: () -> Unit) {
                     Text(
                         "${index + 1}",
                         style = MaterialTheme.typography.titleLarge,
-                        color = Brand.RoseGold,
+                        color = roseGoldContentColor(),
                         modifier = Modifier.padding(end = Space.Md),
                     )
                     Text(
@@ -1017,7 +1017,7 @@ fun GuideCardView(
                 Text(
                     guide.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1027,7 +1027,7 @@ fun GuideCardView(
                 Icon(
                     SelvaneIcons.ChevronDown,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = secondaryContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
                 )
             } else {
@@ -1042,7 +1042,7 @@ fun GuideCardView(
                     Text(
                         "${index + 1}",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Brand.RoseGold,
+                        color = roseGoldContentColor(),
                         modifier = Modifier.padding(end = Space.Md),
                     )
                     Text(
@@ -1091,7 +1091,7 @@ fun ConsultGroupRow(
         Text(
             "$nodeCount",
             style = MaterialTheme.typography.bodyMedium.tabular(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
         )
         Spacer(Modifier.size(Space.Xs))
         ChevronRight()
@@ -1147,7 +1147,7 @@ internal fun QuestionRow(question: String, topic: String? = null, onClick: () ->
                 Text(
                     topic,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1207,7 +1207,7 @@ private fun PlainAnswerSection(title: String, body: String, prominent: Boolean) 
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
-        color = if (prominent) Brand.Apricot else MaterialTheme.colorScheme.onSurface,
+        color = if (prominent) apricotContentColor() else palette.OnGround,
     )
     Spacer(Modifier.height(Space.Xs))
     Text(body, style = MaterialTheme.typography.bodyLarge)

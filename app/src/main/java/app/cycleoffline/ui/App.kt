@@ -36,6 +36,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +47,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
@@ -143,7 +145,7 @@ data class Settings(
     val heightCm: Double = 165.0,
     val prePregnancyWeightKg: Double = 60.0,
     val onboarded: Boolean = false,
-    val darkTheme: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val smartCalculate: Boolean = true,
     val remindPeriod: Boolean = false,
     val remindFertile: Boolean = false,
@@ -536,7 +538,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     Scaffold(
         bottomBar = {
             if (!readerOpen) NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = palette.Ground,
                 modifier = Modifier.clip(Radius.SheetTop),
             ) {
                 tabs.forEach { t ->
@@ -559,11 +561,11 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                             // instead of RoseGold on PlumDeep; dark is
                             // unchanged (primary/primaryContainer are
                             // exactly those two colours there).
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedIconColor = palette.GroundAccent,
+                            selectedTextColor = palette.GroundAccent,
+                            indicatorColor = if (palette.dark) palette.PlumDeep else Brand.LightVariant,
+                            unselectedIconColor = palette.OnGroundDim,
+                            unselectedTextColor = palette.OnGroundDim,
                         ),
                     )
                 }
@@ -781,7 +783,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
                 Text(
                     stringResource(R.string.onboarding_eyebrow),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 PersonalizationQuestions(
                     modeKey = when (s.mode) {
@@ -822,6 +824,7 @@ fun AppRoot(repo: Repository, pinStore: PinStore, settings: Settings, onSettings
     }
     switchNote?.let { note ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { switchNote = null },
             title = { Text(stringResource(R.string.transition_new_chapter)) },
             text = { Text(note) },
@@ -1045,7 +1048,7 @@ private fun PositiveTestSheet(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(40.dp))
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = apricotContentColor(), modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(12.dp))
             Text("A positive test", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(12.dp))
@@ -1062,7 +1065,7 @@ private fun PositiveTestSheet(
                 Text(
                     "Due date estimated ${dueFromLmp.format(dateFmt)} from your last " +
                         "period — you can change it anytime in Profile.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -1099,7 +1102,7 @@ private fun DueDateSetup(
         Text(
             "Selvane doesn't have a due date for you yet, and it won't invent one. " +
                 "Tell it roughly how far along you are, and it will walk from there.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(20.dp))
@@ -1122,7 +1125,7 @@ private fun DueDateSetupSheet(onDismiss: () -> Unit, onSetDue: (LocalDate) -> Un
             Text(
                 "How far along are you, roughly? You can change the due date " +
                     "anytime in Profile — this only sets the starting moon.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(20.dp))
@@ -1146,7 +1149,7 @@ private fun ExploreSampleBanner(onExitExplore: () -> Unit) {
         Text(
             "Sample record",
             style = MaterialTheme.typography.titleLarge,
-            color = Brand.Apricot,
+            color = apricotContentColor(),
         )
         Spacer(Modifier.height(Space.Xs))
         Text(
@@ -1203,7 +1206,7 @@ private fun WeeksPicker(onSetDue: (LocalDate) -> Unit) {
                 "Slide to your weeks, or pick a date below — " +
                     "Selvane won't guess this for you."
             },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium.tabular(),
         )
         Spacer(Modifier.height(8.dp))
@@ -1211,7 +1214,7 @@ private fun WeeksPicker(onSetDue: (LocalDate) -> Unit) {
             "Dates are estimated from a 280-day count from the first day of " +
                 "your last period. Your clinician's date always wins — change " +
                 "it anytime.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
@@ -1331,6 +1334,7 @@ fun SelvaneDatePickerDialog(
     }
     val valid = selected != null && !selected.isBefore(minDate) && !selected.isAfter(maxDate)
     DatePickerDialog(
+        colors = DatePickerDefaults.colors(containerColor = palette.ReaderSurface),
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
@@ -1346,7 +1350,16 @@ fun SelvaneDatePickerDialog(
         },
     ) {
         Column {
-            DatePicker(state = state, title = {
+            DatePicker(state = state, colors = DatePickerDefaults.colors(
+                containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround,
+                headlineContentColor = palette.OnGround, weekdayContentColor = palette.OnGroundDim,
+                subheadContentColor = palette.OnGroundDim, navigationContentColor = palette.OnGround,
+                yearContentColor = palette.OnGround, currentYearContentColor = palette.GroundAccent,
+                selectedYearContainerColor = palette.GroundAccent, selectedYearContentColor = androidx.compose.ui.graphics.Color.White,
+                dayContentColor = palette.OnGround, selectedDayContainerColor = palette.GroundAccent,
+                selectedDayContentColor = androidx.compose.ui.graphics.Color.White,
+                todayContentColor = palette.GroundAccent, todayDateBorderColor = palette.GroundAccent,
+            ), title = {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleLarge,
@@ -1356,7 +1369,7 @@ fun SelvaneDatePickerDialog(
             if (supporting != null) {
                 Text(
                     supporting,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnGroundDim,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = Space.Xl, vertical = Space.Xs),
                 )
@@ -1364,7 +1377,7 @@ fun SelvaneDatePickerDialog(
             if (!valid) {
                 Text(
                     "Pick a date between ${minDate.format(dateFmt)} and ${maxDate.format(dateFmt)}.",
-                    color = MaterialTheme.colorScheme.error,
+                    color = palette.Danger,
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                     modifier = Modifier.padding(horizontal = Space.Xl, vertical = Space.Xs),
                 )
@@ -1402,7 +1415,7 @@ private fun EndOfPregnancyFlow(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
         ) {
-            Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(40.dp))
+            Icon(SelvaneIcons.Moon, contentDescription = null, tint = apricotContentColor(), modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(12.dp))
             when (step) {
                 0 -> {
@@ -1465,7 +1478,7 @@ private fun EndOfPregnancyFlow(
                                     "for support and follow-up care. If you ever have " +
                                     "heavy bleeding, fever, or severe pain, seek care " +
                                     "promptly.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                         }
@@ -1491,7 +1504,7 @@ private fun EndOfPregnancyFlow(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "You can change this anytime. Nothing is deleted either way.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Spacer(Modifier.height(20.dp))
@@ -1581,12 +1594,13 @@ private fun BabyProfileDialog(
         return
     }
     AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
         onDismissRequest = onDismiss,
         title = { Text("Baby's profile") },
         text = {
             Column {
                 OutlinedTextField(
-                    name, { name = it.take(60) },
+                    name, { name = it.take(60) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text("Name (optional)") },
                     singleLine = true,
                     shape = Radius.Control,
@@ -1604,7 +1618,7 @@ private fun BabyProfileDialog(
                 ) { Text(if (birth == null) "Add birth date" else "Change birth date") }
                 Text(
                     "Kept only on this phone, like everything in Selvane.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -1654,12 +1668,13 @@ private fun GrowthDialog(
         ?.let { if (unitsMetric) it else it * 2.54 }
         ?.takeIf { it in 20.0..140.0 }
     AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
         onDismissRequest = onDismiss,
         title = { Text(if (editingToday) "Today's measurement" else "Add a measurement") },
         text = {
             Column {
                 OutlinedTextField(
-                    weightText, { weightText = it },
+                    weightText, { weightText = it }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text(if (unitsMetric) "Weight in kg" else "Weight in lb") },
                     singleLine = true,
                     shape = Radius.Control,
@@ -1667,7 +1682,7 @@ private fun GrowthDialog(
                 )
                 Spacer(Modifier.height(Space.Md))
                 OutlinedTextField(
-                    lengthText, { lengthText = it },
+                    lengthText, { lengthText = it }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                     label = { Text(if (unitsMetric) "Length in cm" else "Length in inches") },
                     singleLine = true,
                     shape = Radius.Control,
@@ -1682,7 +1697,7 @@ private fun GrowthDialog(
                         "One or both — only what you measured. No charts of " +
                             "judgement here, just your own record."
                     },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -1716,10 +1731,10 @@ private fun NextChoice(title: String, sub: String, selected: Boolean, onClick: (
     Row(
         Modifier.fillMaxWidth()
             .clip(Radius.Card)
-            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            .background(if (selected) palette.PlumDeep else MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
-                if (selected) Brand.RoseGold.copy(alpha = 0.7f)
+                if (selected) palette.RoseGold.copy(alpha = 0.7f)
                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                 Radius.Card,
             )
@@ -1728,18 +1743,18 @@ private fun NextChoice(title: String, sub: String, selected: Boolean, onClick: (
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.OnCard)
             Spacer(Modifier.height(4.dp))
-            Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(sub, color = palette.OnCardDim,
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(
             Modifier.size(24.dp).clip(CircleShape)
-                .background(if (selected) Brand.RoseGold else Color.Transparent)
-                .border(1.4.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
+                .background(if (selected) palette.RoseGold else Color.Transparent)
+                .border(1.4.dp, if (selected) palette.RoseGold else mutedContentColor(), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Brand.PlumInk))
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(palette.CardScrim))
         }
     }
 }
@@ -1806,7 +1821,7 @@ private fun Onboarding(
         }
         Spacer(Modifier.height(32.dp))
         Text("Choose what to track",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
         ModeCard("My period", "Cycle & flow", mode == Mode.PERIOD) { mode = Mode.PERIOD }
@@ -1842,7 +1857,7 @@ private fun Onboarding(
                             "Slide or pick a due date — or begin without " +
                                 "one and add it later. Nothing is guessed."
                         },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                     Spacer(Modifier.height(16.dp))
@@ -1867,7 +1882,7 @@ private fun Onboarding(
                         } else {
                             "Slide or pick a date — or just Begin and log it later."
                         },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -1898,7 +1913,7 @@ private fun Onboarding(
         Text(
             "No account. Nothing leaves this phone.",
             Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1912,7 +1927,7 @@ private fun Onboarding(
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text("Look around first", color = Brand.RoseSoft)
+                Text("Look around first", color = accentContentColor())
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -1949,10 +1964,10 @@ private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () 
     Row(
         Modifier.fillMaxWidth()
             .clip(Radius.Card)
-            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+            .background(if (selected) palette.PlumDeep else MaterialTheme.colorScheme.surface)
             .border(
                 1.dp,
-                if (selected) Brand.RoseGold.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                if (selected) palette.RoseGold.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                 Radius.Card,
             )
             .clickable(role = Role.RadioButton, onClick = onClick)
@@ -1966,18 +1981,18 @@ private fun ModeCard(title: String, sub: String, selected: Boolean, onClick: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.OnCard)
             Spacer(Modifier.height(4.dp))
-            Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(sub, color = palette.OnCardDim,
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(
             Modifier.size(28.dp).clip(CircleShape)
-                .background(if (selected) Brand.RoseGold else Color.Transparent)
-                .border(1.4.dp, if (selected) Brand.RoseGold else Brand.MutedPlum, CircleShape),
+                .background(if (selected) palette.RoseGold else Color.Transparent)
+                .border(1.4.dp, if (selected) palette.RoseGold else mutedContentColor(), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Brand.PlumInk))
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(palette.CardScrim))
         }
     }
 }
@@ -2163,7 +2178,7 @@ private fun CalendarScreen(
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
-                    Text("Today", color = Brand.RoseSoft,
+                    Text("Today", color = accentContentColor(),
                         style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 MonthArrow(forward = true, desc = "Next month") {
@@ -2174,7 +2189,7 @@ private fun CalendarScreen(
             Row(Modifier.fillMaxWidth()) {
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach {
                     Text(it, Modifier.weight(1f), textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -2262,7 +2277,7 @@ private fun CalendarScreen(
                     ) {
                         LegendGlyph(kind)
                         Text(label, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             modifier = Modifier.weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -2280,7 +2295,7 @@ private fun CalendarScreen(
                             },
                     ) {
                         Text(if (legendExpanded) "Less" else "More",
-                            color = Brand.RoseSoft,
+                            color = accentContentColor(),
                             style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -2368,13 +2383,13 @@ private fun CalendarScreen(
                         ) {
                             Text(
                                 if (isPregnancy) "More" else "Period",
-                                color = Brand.RoseSoft,
+                                color = accentContentColor(),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                             )
                             Icon(
                                 SelvaneIcons.ChevronDown, contentDescription = null,
-                                tint = Brand.RoseSoft,
+                                tint = accentContentColor(),
                                 modifier = Modifier.size(SelvaneIcons.IconSize)
                                     .then(if (dayActionsExpanded)
                                         Modifier.rotate(180f) else Modifier),
@@ -2396,14 +2411,14 @@ private fun CalendarScreen(
                         prediction = prediction,
                         cycleStarts = cycleStarts,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyLarge.tabular(),
                 )
                 if (logged.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         logged.joinToString(" · ") { symptomDisplayLabel(it) },
-                        color = Brand.RoseSoft,
+                        color = accentContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
@@ -2414,7 +2429,7 @@ private fun CalendarScreen(
                         when {
                             selected.isAfter(today) -> Text(
                                 "Period starts can be logged for today and past days.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             containing != null -> Column(
@@ -2457,7 +2472,7 @@ private fun CalendarScreen(
                         } else {
                             Text(
                                 "Appointments can be set for today and future days.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -2470,7 +2485,7 @@ private fun CalendarScreen(
                     Text(
                         "Future days can't be logged yet — nothing is " +
                             "recorded ahead of time.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -2497,14 +2512,14 @@ private fun CalendarScreen(
                                 "%02d:%02d".format(appt.hour, appt.minute) +
                                 ". " + appointmentReminderCopy(appt).second + "." 
                         else "No appointment set. Tap a future day above, then More, to add one.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                     if (nextReminderDay != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "Next reminder ${nextReminderDay.format(dateFmt)}.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                     }
@@ -2514,7 +2529,7 @@ private fun CalendarScreen(
                     "No due date yet, so no week or period estimates here. " +
                         "Add one from Home when you are ready — logging " +
                         "works either way.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else if (isPostpartumBaby) {
@@ -2522,13 +2537,13 @@ private fun CalendarScreen(
                     if (settings.mode == Mode.POSTPARTUM)
                         "Recovery days, as logged. Cycle history is kept for when you switch back."
                     else "Baby days, as logged. Cycle history is kept for when you switch back.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else if (cycleStarts.isEmpty()) {
                 Text(
                     "No cycles logged yet — tap a past day, then Period, to log a period start.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
@@ -2551,7 +2566,7 @@ private fun CalendarScreen(
                         val len = lengths.getOrNull(idx)
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.RoseGold))
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(palette.RoseGold))
                             Spacer(Modifier.size(12.dp))
                             Text(
                                 "Started ${start.format(dateFmt)}" +
@@ -2609,6 +2624,7 @@ private fun CalendarScreen(
     confirmDelete?.let { cycle ->
         val start = LocalDate.ofEpochDay(cycle.startEpochDay)
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { confirmDelete = null },
             title = {
                 Text("Delete this period?", style = MaterialTheme.typography.titleLarge)
@@ -2631,7 +2647,7 @@ private fun CalendarScreen(
                 ) {
                     Text(
                         "Delete period",
-                        color = MaterialTheme.colorScheme.error,
+                        color = Brand.Danger,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -2876,12 +2892,12 @@ private fun PeriodEditSheet(
             Text(
                 "Predictions recompute from your logged starts, so fixing " +
                     "history sharpens everything after it.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(20.dp))
             PlumCard {
-                Text("Period started", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text("Period started", color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2903,7 +2919,7 @@ private fun PeriodEditSheet(
                 Spacer(Modifier.height(12.dp))
                 SelvaneChip("Pick a date", selected = false) { showDatePicker = true }
                 Spacer(Modifier.height(20.dp))
-                Text("Period length", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text("Period length", color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2925,7 +2941,7 @@ private fun PeriodEditSheet(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Ends ${start.plusDays(length - 1L).format(dateFmt)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
             }
@@ -2940,7 +2956,7 @@ private fun PeriodEditSheet(
                             "the length so far — you can extend it later."
                         else -> error ?: ""
                     },
-                    color = MaterialTheme.colorScheme.error,
+                    color = Brand.Danger,
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
             }
@@ -2996,7 +3012,7 @@ private fun AppointmentSheet(
                 "${date.format(dateFmt)}. " +
                     appointmentReminderCopy(date.atTime(hour, minute)).second +
                     ", on this phone only.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge.tabular(),
             )
             Spacer(Modifier.height(20.dp))
@@ -3060,7 +3076,7 @@ private fun ExpandableRow(title: String, expanded: Boolean, onToggle: () -> Unit
             overflow = TextOverflow.Ellipsis)
         Icon(
             SelvaneIcons.ChevronDown, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = secondaryContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize)
                 .then(if (expanded) Modifier.rotate(180f) else Modifier),
         )
@@ -3072,24 +3088,24 @@ private fun LegendGlyph(kind: LegendKind) {
     LegendItem {
         when (kind) {
             LegendKind.LOGGED ->
-                Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.RoseGold))
+                Box(Modifier.size(16.dp).clip(CircleShape).background(palette.RoseGold))
             LegendKind.EXPECTED -> Canvas(Modifier.size(16.dp)) {
-                drawCircle(Brand.RoseGold, style = Stroke(1.4.dp.toPx(),
+                drawCircle(palette.RoseGold, style = Stroke(1.4.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
             }
             LegendKind.FERTILE -> Canvas(Modifier.size(16.dp)) {
-                drawCircle(Brand.Violet, style = Stroke(1.4.dp.toPx(),
+                drawCircle(palette.Violet, style = Stroke(1.4.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
             }
             LegendKind.TODAY ->
                 Box(Modifier.size(16.dp).clip(CircleShape)
-                    .border(2.dp, Brand.Apricot, CircleShape))
+                    .border(2.dp, palette.Apricot, CircleShape))
             LegendKind.WEEK_START ->
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(palette.Apricot))
             LegendKind.DUE ->
-                Box(Modifier.size(16.dp).clip(CircleShape).background(Brand.Apricot))
+                Box(Modifier.size(16.dp).clip(CircleShape).background(palette.Apricot))
             LegendKind.APPOINTMENT ->
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Violet))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(palette.Violet))
         }
     }
 }
@@ -3111,7 +3127,7 @@ private fun LegendRows(items: List<Pair<String, LegendKind>>) {
                     ) {
                         LegendGlyph(kind)
                         Text(label, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             modifier = Modifier.weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -3130,7 +3146,7 @@ private fun MonthArrow(forward: Boolean, desc: String, onClick: () -> Unit) {
     ) {
         Icon(
             SelvaneIcons.ArrowForward, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = secondaryContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize)
                 .then(if (forward) Modifier else Modifier.rotate(180f)),
         )
@@ -3173,31 +3189,31 @@ private fun DayCell(
         Box(Modifier.size(minOf(maxWidth, maxHeight, 48.dp)), contentAlignment = Alignment.Center) {
         when {
             isDueDate -> Box(
-                Modifier.size(circle).clip(CircleShape).background(Brand.Apricot)
+                Modifier.size(circle).clip(CircleShape).background(palette.Apricot)
             )
             isActualPeriod -> Box(
-                Modifier.size(circle).clip(CircleShape).background(Brand.RoseGold)
+                Modifier.size(circle).clip(CircleShape).background(palette.RoseGold)
             )
             predictedPeriod -> Canvas(Modifier.size(circle)) {
                 // Hollow dashed = forecast, never confused with a logged fact.
                 drawCircle(
-                    Brand.RoseGold.copy(alpha = 0.85f),
+                    palette.RoseGold.copy(alpha = 0.85f),
                     style = Stroke(1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f))),
                 )
             }
             phase == CyclePhase.OVULATION -> {
                 Canvas(Modifier.size(circle)) {
-                    drawCircle(Brand.Violet, style = Stroke(1.8.dp.toPx()))
+                    drawCircle(palette.Violet, style = Stroke(1.8.dp.toPx()))
                 }
                 Box(
                     Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape)
-                        .background(Brand.Apricot)
+                        .background(palette.Apricot)
                 )
             }
             phase == CyclePhase.FERTILE -> Canvas(Modifier.size(circle)) {
                 drawCircle(
-                    Brand.Violet.copy(alpha = 0.85f),
+                    palette.Violet.copy(alpha = 0.85f),
                     style = Stroke(1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f))),
                 )
@@ -3205,29 +3221,29 @@ private fun DayCell(
         }
         if (isToday) {
             Box(Modifier.size(circle).clip(CircleShape)
-                .border(2.dp, Brand.Apricot, CircleShape))
+                .border(2.dp, palette.Apricot, CircleShape))
         } else if (isSelected && !isActualPeriod && !isDueDate) {
             Box(Modifier.size(circle).clip(CircleShape)
-                .border(1.4.dp, Brand.Apricot.copy(alpha = 0.8f), CircleShape))
+                .border(1.4.dp, palette.Apricot.copy(alpha = 0.8f), CircleShape))
         }
         // Pregnancy markers: week start top-end, appointment top-start,
         // next reminder bottom-start; symptoms keep the bottom-centre dot.
         if (isWeekStart && !isDueDate) {
             Box(
                 Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape)
-                    .background(Brand.Apricot)
+                    .background(palette.Apricot)
             )
         }
         if (isAppointment) {
             Box(
                 Modifier.align(Alignment.TopStart).size(8.dp).clip(CircleShape)
-                    .background(Brand.Violet)
+                    .background(palette.Violet)
             )
         }
         if (isReminderDay && !isAppointment && !isWeekStart) {
             Box(
                 Modifier.align(Alignment.BottomStart).size(6.dp).clip(CircleShape)
-                    .background(Brand.RoseSoft)
+                    .background(palette.RoseSoft)
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3236,12 +3252,12 @@ private fun DayCell(
                 style = MaterialTheme.typography.bodyLarge.tabular(),
                 fontWeight = if (isToday || isActualPeriod || isDueDate)
                     FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isActualPeriod || isDueDate) Brand.PlumInk
-                else MaterialTheme.colorScheme.onSurface,
+                color = if (isActualPeriod || isDueDate) palette.CardScrim
+                else palette.OnGround,
             )
             if (hasSymptoms) {
                 Box(Modifier.size(4.dp).clip(CircleShape)
-                    .background(if (isActualPeriod || isDueDate) Brand.PlumInk else Brand.RoseSoft))
+                    .background(if (isActualPeriod || isDueDate) palette.CardScrim else accentContentColor()))
             }
         }
         }
@@ -3502,7 +3518,7 @@ private fun SymptomSheet(
                                 Text(
                                     date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
                                         (cycleDay?.let { " · Day $it" } ?: ""),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = secondaryContentColor(),
                                     style = MaterialTheme.typography.bodyMedium.tabular(),
                                     modifier = Modifier.weight(1f),
                                     textAlign = TextAlign.Center,
@@ -3519,7 +3535,7 @@ private fun SymptomSheet(
                                 if (isFutureDay) "A future day — logging opens when it arrives"
                                 else if (saved) "Saved · only on this phone"
                                 else "Changes save as you go · only on this phone",
-                                color = Brand.Apricot,
+                                color = apricotContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -3583,7 +3599,7 @@ private fun SymptomSheet(
                             Text(
                                 "Merges with today — today's water, sleep " +
                                     "and weight stay as set.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth(),
@@ -3614,7 +3630,7 @@ private fun SymptomSheet(
                             "Spotting, reduced movements or leaking fluid? " +
                                 "Log it below, and contact your care team " +
                                 "promptly — don't wait to see if it settles.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .clickable {
@@ -3638,7 +3654,7 @@ private fun SymptomSheet(
                     }
 
                     if (often.isNotEmpty() && query.isBlank()) {
-                        Text("Often for you", color = Brand.Apricot,
+                        Text("Often for you", color = apricotContentColor(),
                             style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.height(8.dp))
                         FlowRow(
@@ -3663,7 +3679,7 @@ private fun SymptomSheet(
                         if (searchResults.isEmpty()) {
                             Text(
                                 "No symptoms match “$query”. Try a shorter search.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         } else {
@@ -3682,7 +3698,7 @@ private fun SymptomSheet(
                         }
                         Spacer(Modifier.height(16.dp))
                     } else {
-                        Text("Browse all", color = Brand.Apricot,
+                        Text("Browse all", color = apricotContentColor(),
                             style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.height(4.dp))
                     }
@@ -3713,12 +3729,12 @@ private fun SymptomSheet(
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${items.size}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = secondaryContentColor(),
                                     style = MaterialTheme.typography.bodyMedium.tabular())
                                 Spacer(Modifier.size(8.dp))
                                 Icon(
                                     SelvaneIcons.ChevronDown, contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = secondaryContentColor(),
                                     modifier = Modifier.size(SelvaneIcons.IconSize)
                                         .then(if (expanded) Modifier.rotate(180f)
                                         else Modifier),
@@ -3764,7 +3780,7 @@ private fun SymptomSheet(
                             modifier = Modifier.weight(1f))
                         Text(if (moreExpanded) "−" else "+",
                             style = MaterialTheme.typography.titleLarge,
-                            color = Brand.RoseSoft)
+                            color = accentContentColor())
                     }
                     if (moreExpanded) {
                         Spacer(Modifier.height(8.dp))
@@ -3848,7 +3864,7 @@ private fun SymptomSheet(
                         }
                         Spacer(Modifier.height(16.dp))
                         OutlinedTextField(
-                            note, { note = it },
+                            note, { note = it }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                             label = { Text("Note (optional)") },
                             shape = Radius.Card,
                             modifier = Modifier.fillMaxWidth(),
@@ -3872,7 +3888,7 @@ private fun SymptomSheet(
                             "promptly — don't wait to see if it settles."
                         else "Contact your care team promptly — don't wait " +
                             "to see if it settles.",
-                        color = MaterialTheme.colorScheme.error,
+                        color = Brand.Danger,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -3885,7 +3901,7 @@ private fun SymptomSheet(
                         (if (note.isNotBlank()) 1 else 0)
                     Text(
                         "$loggedCount logged",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.OnCardDim,
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                     Spacer(Modifier.size(16.dp))
@@ -3918,7 +3934,7 @@ private fun DateStepButton(
     ) {
         Text(
             glyph, style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) Brand.RoseSoft else Brand.MutedPlum,
+            color = if (enabled) accentContentColor() else mutedContentColor(),
         )
     }
 }
@@ -3932,16 +3948,16 @@ private fun UnsetRow(label: String, sub: String, onAdd: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(label, color = palette.OnCardDim,
                 style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
-            Text(sub, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyLarge, color = palette.OnCard)
         }
         OutlinedButton(
             onClick = onAdd, shape = Radius.Control,
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
-            Text("Add", style = MaterialTheme.typography.labelLarge)
+            Text("Add", style = MaterialTheme.typography.labelLarge, color = palette.CardAccent)
         }
     }
 }
@@ -3956,8 +3972,8 @@ private fun SymptomPill(
 ) {
     Row(
         Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
-            .background(if (selected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (selected) Brand.RoseSoft.copy(alpha = 0.7f)
+            .background(if (selected) palette.PlumDeep else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (selected) palette.RoseSoft.copy(alpha = 0.7f)
                 else MaterialTheme.colorScheme.outlineVariant, Radius.Pill)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -3970,7 +3986,7 @@ private fun SymptomPill(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (selected && !label.endsWith("×")) {
-            Icon(SelvaneIcons.Check, contentDescription = null, tint = Brand.RoseSoft,
+            Icon(SelvaneIcons.Check, contentDescription = null, tint = palette.RoseSoft,
                 modifier = Modifier.size(SelvaneIcons.IconSize))
         }
         Text(

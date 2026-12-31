@@ -153,14 +153,14 @@ fun PostpartumHome(
                                 "Beyond the first ${PostpartumMath.ARC_DAYS} days, still recovering."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                     if (birthDate != null) {
                         Spacer(Modifier.height(Space.Sm))
                         Text(
                             text = "Birth date ${birthDate.format(dateFmt)}",
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                         )
                     }
                 }
@@ -206,7 +206,7 @@ fun PostpartumHome(
                 Text(
                     note.body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnCardDim,
                     maxLines = if (noteExpanded || noteHasSafetyClause) {
                         Int.MAX_VALUE
                     } else {
@@ -222,7 +222,7 @@ fun PostpartumHome(
                 ) {
                     Icon(
                         SelvaneIcons.Leaf, contentDescription = null,
-                        tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+                        tint = palette.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                     Text(
                         note.tip,
@@ -235,7 +235,7 @@ fun PostpartumHome(
                 Spacer(Modifier.height(Space.Sm))
                 Text(
                     if (noteExpanded) "Read less" else "Read more",
-                    color = Brand.RoseSoft,
+                    color = palette.RoseSoft,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -251,7 +251,7 @@ fun PostpartumHome(
                 Text(
                     "Bleeding",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnCardDim,
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.Xs),
@@ -274,7 +274,7 @@ fun PostpartumHome(
                     "If bleeding is heavy, or you feel unwell, " +
                         "contact your clinician promptly.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Brand.Apricot,
+                    color = apricotContentColor(),
                 )
                 ExpandRow(
                     label = "Mood" + (todayLog.mood?.let { " · ${it.label}" } ?: ""),
@@ -303,7 +303,7 @@ fun PostpartumHome(
                 Text(
                     "Diary, not an assessment.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnCardDim,
                 )
             }
             Column(
@@ -376,7 +376,7 @@ fun PostpartumHome(
                     ) {
                         Icon(
                             SelvaneIcons.Calendar, contentDescription = null,
-                            tint = if (past) Brand.IconDim else Brand.RoseSoft,
+                            tint = if (past) palette.IconDim else palette.RoseSoft,
                             modifier = Modifier.size(SelvaneIcons.IconSize),
                         )
                         Column(Modifier.weight(1f)) {
@@ -384,7 +384,7 @@ fun PostpartumHome(
                                 checkup.title,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (past) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    secondaryContentColor()
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
@@ -395,14 +395,14 @@ fun PostpartumHome(
                                 checkup.date.format(shortFmt) +
                                     if (past) " · passed" else "",
                                 style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                             )
                             if (checkinsExpanded || checkup == nextCheckup) {
                                 Spacer(Modifier.height(Space.Xxs))
                                 Text(
                                     checkup.body,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = secondaryContentColor(),
                                 )
                             }
                         }
@@ -419,7 +419,7 @@ fun PostpartumHome(
                     "Suggestions for your clinician, who knows your situation. " +
                         "If anything feels wrong, contact your clinician sooner.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
 
@@ -510,14 +510,14 @@ fun BabyHome(
                     Text(
                         text = ageLabel ?: "Add a name and birth date when you are ready.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                     if (birthDate != null) {
                         Spacer(Modifier.height(Space.Sm))
                         Text(
                             text = "Born ${birthDate.format(dateFmt)}",
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.OnCardDim,
                         )
                     }
                 }
@@ -611,7 +611,7 @@ fun BabyHome(
                 Text(
                     "No measurements yet.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnCardDim,
                 )
             } else {
                 val shown = if (growthExpanded) recent else recent.take(1)
@@ -632,7 +632,7 @@ fun BabyHome(
                         Text(
                             date.format(shortFmt),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.OnCardDim,
                         )
                         Text(
                             parts,
@@ -659,7 +659,7 @@ fun BabyHome(
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(
-                    "Add measurement",
+                    "Add measurement", color = palette.CardAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -679,7 +679,7 @@ fun BabyHome(
                     "Add the birth date to see milestones for this age — " +
                         "these are the earliest to notice.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.OnCardDim,
                 )
             }
             val shownMilestones = if (milestonesExpanded) {
@@ -733,12 +733,12 @@ fun BabyHome(
                     Box(
                         Modifier.size(28.dp).clip(CircleShape)
                             .background(
-                                if (marked) Brand.PlumDeep
+                                if (marked) palette.PlumDeep
                                 else MaterialTheme.colorScheme.surfaceVariant,
                             )
                             .border(
                                 1.dp,
-                                if (marked) Brand.RoseSoft.copy(alpha = 0.7f)
+                                if (marked) palette.RoseSoft.copy(alpha = 0.7f)
                                 else MaterialTheme.colorScheme.outlineVariant,
                                 CircleShape,
                             ),
@@ -747,7 +747,7 @@ fun BabyHome(
                         if (marked) {
                             Icon(
                                 SelvaneIcons.Check, contentDescription = null,
-                                tint = Brand.RoseSoft,
+                                tint = palette.RoseSoft,
                                 modifier = Modifier.size(SelvaneIcons.IconSize),
                             )
                         }
@@ -769,13 +769,13 @@ fun BabyHome(
                                     ""
                                 },
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.OnCardDim,
                         )
                         if (milestonesExpanded) {
                             Text(
                                 milestone.note,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = palette.OnCardDim,
                             )
                         }
                     }
@@ -790,7 +790,7 @@ fun BabyHome(
                 "Every baby keeps their own pace. " +
                     "Ask your clinician about anything you wonder about.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
             )
         }
 
@@ -836,7 +836,7 @@ private fun ExpandRow(label: String, expanded: Boolean, onToggle: () -> Unit) {
         )
         Text(
             if (expanded) "Hide" else "Show",
-            color = Brand.RoseSoft,
+            color = accentContentColor(),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -844,7 +844,7 @@ private fun ExpandRow(label: String, expanded: Boolean, onToggle: () -> Unit) {
         Icon(
             SelvaneIcons.ChevronDown,
             contentDescription = null,
-            tint = Brand.IconDim,
+            tint = iconContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize)
                 .rotate(if (expanded) 180f else 0f),
         )
@@ -883,7 +883,7 @@ private fun RouteRow(
     ) {
         Icon(
             icon, contentDescription = null,
-            tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+            tint = accentContentColor(), modifier = Modifier.size(SelvaneIcons.IconSize),
         )
         Text(
             title,
@@ -895,7 +895,7 @@ private fun RouteRow(
         )
         Icon(
             SelvaneIcons.ArrowForward, contentDescription = null,
-            tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
+            tint = iconContentColor(), modifier = Modifier.size(SelvaneIcons.IconSize),
         )
     }
 }

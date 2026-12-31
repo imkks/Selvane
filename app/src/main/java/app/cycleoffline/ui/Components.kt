@@ -240,11 +240,11 @@ fun ModeCrossFade(
 
 /** Accent colour a mode is felt by: period rose, conceiving violet, pregnancy apricot. */
 fun modeAccent(mode: Mode): Color = when (mode) {
-    Mode.PERIOD -> Brand.Period
-    Mode.TTC -> Brand.Fertile
-    Mode.PREGNANCY -> Brand.PregnancyAccent
-    Mode.POSTPARTUM -> Brand.RoseSoft
-    Mode.BABY -> Brand.Success
+    Mode.PERIOD -> palette.Period
+    Mode.TTC -> palette.Fertile
+    Mode.PREGNANCY -> palette.PregnancyAccent
+    Mode.POSTPARTUM -> palette.RoseSoft
+    Mode.BABY -> palette.Success
 }
 
 /**
@@ -258,7 +258,7 @@ fun modeAccent(mode: Mode): Color = when (mode) {
 fun SaveBloom(
     trigger: Int,
     modifier: Modifier = Modifier,
-    color: Color = Brand.RoseSoft,
+    color: Color = palette.RoseSoft,
 ) {
     val reduced = rememberReducedMotion()
     val progress = remember { Animatable(0f) }
@@ -296,12 +296,12 @@ fun SaveBloom(
 enum class PhaseKind { Period, Fertile, Ovulation, Pregnancy, Today, Neutral }
 
 fun PhaseKind.color(): Color = when (this) {
-    PhaseKind.Period -> Brand.Period
-    PhaseKind.Fertile -> Brand.Fertile
-    PhaseKind.Ovulation -> Brand.Ovulation
-    PhaseKind.Pregnancy -> Brand.PregnancyAccent
-    PhaseKind.Today -> Brand.Today
-    PhaseKind.Neutral -> Brand.MutedPlum
+    PhaseKind.Period -> palette.Period
+    PhaseKind.Fertile -> palette.Fertile
+    PhaseKind.Ovulation -> palette.Ovulation
+    PhaseKind.Pregnancy -> palette.PregnancyAccent
+    PhaseKind.Today -> palette.Today
+    PhaseKind.Neutral -> palette.MutedPlum
 }
 
 fun PhaseKind.label(): String = when (this) {
@@ -405,7 +405,7 @@ fun PhaseLegendItem(
         Text(
             label, Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -440,7 +440,7 @@ fun SelvaneCalendarCell(
         modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
-            .background(if (selected) Brand.PlumDeep else Color.Transparent)
+            .background(if (selected) palette.PlumDeep else Color.Transparent)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(enabled = enabled) { haptic(); onClick() }
@@ -462,13 +462,13 @@ fun SelvaneCalendarCell(
             val alpha = if (enabled) 1f else 0.4f
             when (kind) {
                 PhaseKind.Period ->
-                    drawCircle(Brand.Period.copy(alpha = alpha), radius = r, center = center)
+                    drawCircle(palette.Period.copy(alpha = alpha), radius = r, center = center)
                 PhaseKind.Fertile -> {
                     // Dashed ring: readable without colour.
                     val dashes = 8
                     for (i in 0 until dashes) {
                         drawArc(
-                            color = Brand.Fertile.copy(alpha = alpha),
+                            color = (if (palette.dark) palette.Fertile else Brand.VioletDeep).copy(alpha = alpha),
                             startAngle = i * (360f / dashes) + 6f,
                             sweepAngle = (360f / dashes) - 14f,
                             useCenter = false,
@@ -479,10 +479,10 @@ fun SelvaneCalendarCell(
                     }
                 }
                 PhaseKind.Ovulation ->
-                    drawCircle(Brand.Ovulation.copy(alpha = alpha), radius = r, center = center, style = Stroke(2.dp.toPx()))
+                    drawCircle((if (palette.dark) palette.Ovulation else palette.OnGround).copy(alpha = alpha), radius = r, center = center, style = Stroke(2.dp.toPx()))
                 PhaseKind.Pregnancy ->
                     drawArc(
-                        color = Brand.PregnancyAccent.copy(alpha = alpha),
+                        color = (if (palette.dark) palette.PregnancyAccent else Brand.PregnancyOnLight).copy(alpha = alpha),
                         startAngle = -60f, sweepAngle = 300f, useCenter = false,
                         topLeft = Offset(center.x - r, center.y - r),
                         size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
@@ -492,7 +492,7 @@ fun SelvaneCalendarCell(
             }
             if (isToday) {
                 drawCircle(
-                    Brand.Today.copy(alpha = alpha),
+                    (if (palette.dark) palette.Today else Brand.PregnancyOnLight).copy(alpha = alpha),
                     radius = r + 2.dp.toPx(), center = center,
                     style = Stroke(width = 2.dp.toPx()),
                 )
@@ -504,9 +504,10 @@ fun SelvaneCalendarCell(
                 style = MaterialTheme.typography.bodyLarge.tabular(),
                 fontWeight = if (isToday || selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
-                    !enabled -> Brand.MutedPlum
-                    kind == PhaseKind.Period -> Brand.PlumInk
-                    else -> MaterialTheme.colorScheme.onSurface
+                    !enabled -> mutedContentColor()
+                    kind == PhaseKind.Period -> palette.CardScrim
+                    selected -> palette.OnCard
+                    else -> palette.OnGround
                 },
             )
             if (kind == PhaseKind.Fertile || kind == PhaseKind.Ovulation || kind == PhaseKind.Pregnancy) {
@@ -559,13 +560,13 @@ fun MoonDots(
     ) {
         for (i in 0 until 5) {
             val (color, dotSize) = if (litCount != null) {
-                if (i < litCount.coerceIn(0, 5)) Brand.RoseGold to 12.dp
-                else Brand.MutedPlum.copy(alpha = 0.35f) to 8.dp
+                if (i < litCount.coerceIn(0, 5)) palette.RoseGold to 12.dp
+                else mutedContentColor().copy(alpha = 0.35f) to 8.dp
             } else {
                 when (abs(i - effectiveLit)) {
-                    0 -> Brand.RoseGold to 12.dp
-                    1 -> Brand.RoseGold.copy(alpha = 0.45f) to 8.dp
-                    else -> Brand.MutedPlum.copy(alpha = 0.6f) to 8.dp
+                    0 -> palette.RoseGold to 12.dp
+                    1 -> palette.RoseGold.copy(alpha = 0.45f) to 8.dp
+                    else -> palette.MutedPlum.copy(alpha = 0.6f) to 8.dp
                 }
             }
             Box(Modifier.size(dotSize).clip(CircleShape).background(color))
@@ -602,7 +603,7 @@ fun NightGarden(
             val cy = size.height * 0.42f
             listOf(0.34f, 0.46f).forEach { frac ->
                 drawCircle(
-                    color = Brand.Ivory.copy(alpha = 0.05f),
+                    color = palette.Ivory.copy(alpha = 0.05f),
                     radius = size.width * frac,
                     center = Offset(cx, cy),
                     style = Stroke(1.dp.toPx()),
@@ -624,7 +625,7 @@ fun NightGarden(
                         (0.04f + 0.52f * seededFraction(i * 2 + 2))
                 }
                 drawCircle(
-                    color = if (i % 3 == 0) Brand.Apricot.copy(alpha = 0.4f) else Brand.Ivory.copy(alpha = 0.22f),
+                    color = if (i % 3 == 0) palette.Apricot.copy(alpha = 0.4f) else palette.Ivory.copy(alpha = 0.22f),
                     radius = (if (i % 3 == 0) 1.6f else 1.2f).dp.toPx(),
                     center = Offset(size.width * fx, size.height * fy),
                 )
@@ -636,7 +637,7 @@ fun NightGarden(
                 val stemTop = size.height * (0.90f - 0.10f * seededFraction(i * 3 + 12))
                 val x = size.width * fx
                 drawLine(
-                    color = Brand.Violet.copy(alpha = 0.28f),
+                    color = palette.Violet.copy(alpha = 0.28f),
                     start = Offset(x, size.height),
                     end = Offset(x, stemTop),
                     strokeWidth = 1.4.dp.toPx(),
@@ -644,7 +645,7 @@ fun NightGarden(
                 for (p in 0 until 5) {
                     val a = Math.toRadians(p * 72.0 - 90.0)
                     drawCircle(
-                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.55f) else Brand.RoseSoft.copy(alpha = 0.5f),
+                        color = if (i % 2 == 0) palette.Ivory.copy(alpha = 0.55f) else palette.RoseSoft.copy(alpha = 0.5f),
                         radius = 4.dp.toPx(),
                         center = Offset(
                             x + (8.dp.toPx() * cos(a)).toFloat(),
@@ -652,19 +653,19 @@ fun NightGarden(
                         ),
                     )
                 }
-                drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 2.4.dp.toPx(), center = Offset(x, stemTop))
+                drawCircle(palette.Apricot.copy(alpha = 0.9f), radius = 2.4.dp.toPx(), center = Offset(x, stemTop))
             }
             // Moon, top-right of the orbit. phaseProgress drives illumination:
             // 0 = new (thin crescent), 0.5 = half, 1 = full.
             val moon = Offset(cx + size.width * 0.30f, cy - size.height * 0.30f)
-            drawCircle(Brand.Apricot.copy(alpha = 0.85f), radius = 12.dp.toPx(), center = moon)
+            drawCircle(palette.Apricot.copy(alpha = 0.85f), radius = 12.dp.toPx(), center = moon)
             val overlayOffset = if (phaseProgress == null) {
                 Offset(8.dp.toPx(), -4.dp.toPx())
             } else {
                 val p = phaseProgress.coerceIn(0f, 1f)
                 Offset((-2f + p * 26f).dp.toPx(), (-3f * (1f - p)).dp.toPx())
             }
-            drawCircle(Brand.PlumInk, radius = 12.dp.toPx(), center = moon + overlayOffset)
+            drawCircle(palette.CardScrim, radius = 12.dp.toPx(), center = moon + overlayOffset)
         }
         content()
     }
@@ -686,7 +687,7 @@ fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
             .background(MaterialTheme.colorScheme.primaryContainer)
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                palette.CardAccent.copy(alpha = 0.45f),
                 CircleShape,
             )
             .clearAndSetSemantics { },
@@ -694,7 +695,7 @@ fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
     ) {
         if (initial != null) {
             Text(
-                initial, color = MaterialTheme.colorScheme.primary,
+                initial, color = palette.CardAccent,
                 textAlign = TextAlign.Center,
                 style = if (size >= 64) MaterialTheme.typography.displayMedium
                 else MaterialTheme.typography.titleLarge,
@@ -703,7 +704,7 @@ fun AvatarDisc(name: String, modifier: Modifier = Modifier, size: Int = 44) {
         } else {
             Icon(
                 SelvaneIcons.Moon, contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.CardAccent,
                 modifier = Modifier.size((size / 2).dp),
             )
         }
@@ -781,11 +782,11 @@ fun SelvaneHeader(
                     // primary, not raw RoseSoft (1.85:1 on the light
                     // card): RoseGold on dark, RoseDeep on light
                     // (5.75:1 on LightCard) — text-grade both themes.
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.CardAccent,
                     fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(SelvaneIcons.IconSize))
+                Icon(SelvaneIcons.ChevronDown, contentDescription = null, tint = palette.CardAccent, modifier = Modifier.size(SelvaneIcons.IconSize))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 Mode.values().forEach { m ->
@@ -811,7 +812,7 @@ fun SelvaneHeader(
                                 Icon(
                                     SelvaneIcons.Check,
                                     contentDescription = "Selected",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = palette.CardAccent,
                                     modifier = Modifier.size(SelvaneIcons.IconSize),
                                 )
                             }
@@ -847,7 +848,7 @@ fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
     Box(
         modifier.fillMaxWidth().height(56.dp)
             .clip(Radius.Pill)
-            .background(if (enabled) Brand.Cta else Brand.Cta.copy(alpha = 0.4f))
+            .background(if (enabled) palette.Cta else palette.Cta.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { haptic(); onClick() }
             .semantics(mergeDescendants = true) {
                 contentDescription = text
@@ -858,7 +859,7 @@ fun RosePillButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
     ) {
         Text(
             text, Modifier.padding(horizontal = 16.dp),
-            color = Brand.OnCta, style = MaterialTheme.typography.bodyLarge,
+            color = palette.OnCta, style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -883,7 +884,7 @@ fun SearchPill(
     ) {
         // onSurfaceVariant, not IconDim/IvoryDim (1.54:1 on ivory):
         // same colour on dark, deep plum on light.
-        Icon(SelvaneIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SelvaneIcons.IconSize))
+        Icon(SelvaneIcons.Search, contentDescription = null, tint = palette.OnCardDim, modifier = Modifier.size(SelvaneIcons.IconSize))
         Spacer(Modifier.size(12.dp))
         androidx.compose.foundation.text.BasicTextField(
             value = value,
@@ -892,7 +893,7 @@ fun SearchPill(
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
             ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.CardAccent),
             modifier = Modifier.weight(1f)
                 .heightIn(min = 48.dp)
                 .padding(vertical = 12.dp)
@@ -905,7 +906,7 @@ fun SearchPill(
                         // light card): MutedPlum on dark (unchanged),
                         // OutlineOnLight on light (5.70:1 on LightCard)
                         // — quieter than entered text, still readable.
-                        placeholder, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.bodyLarge,
+                        placeholder, color = palette.OnCardDim, style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -922,7 +923,7 @@ fun SearchPill(
             ) {
                 Icon(
                     SelvaneIcons.Close, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = palette.OnCardDim,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -941,11 +942,11 @@ fun Eyebrow(text: String, color: Color? = null) {
     // primary is RoseGold on dark (unchanged) and RoseDeep on light
     // (5.24:1). Callers passing a colour pass a scheme role too
     // (e.g. secondary for violet), never a raw Brand colour.
-    val resolved = color ?: MaterialTheme.colorScheme.primary
+    val resolved = color ?: accentContentColor()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
         // tertiary, not raw Apricot (1.39:1 on ivory): Apricot on
         // dark (unchanged), deepened apricot on light.
-        Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(apricotContentColor().copy(alpha = 0.7f)))
         Text(
             text,
             Modifier.weight(1f, fill = false),
@@ -987,12 +988,11 @@ fun SelvaneChip(
             // and LightVariant in light; the primary border is >=4.8:1
             // on both grounds, so selection never rests on a faint edge.
             .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surface,
+                if (selected) palette.Card else palette.Ground,
             )
             .border(
                 1.dp,
-                if (selected) MaterialTheme.colorScheme.primary
+                if (selected) palette.CardAccent
                 else MaterialTheme.colorScheme.outlineVariant,
                 Radius.Pill,
             )
@@ -1010,8 +1010,7 @@ fun SelvaneChip(
         if (leadingIcon != null) {
             Icon(
                 leadingIcon, contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (selected) palette.CardAccent else palette.OnGroundDim,
                 modifier = Modifier.size(SelvaneIcons.IconSize),
             )
         }
@@ -1020,8 +1019,7 @@ fun SelvaneChip(
             Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) palette.OnCard else palette.OnGroundDim,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1077,13 +1075,13 @@ fun StepperRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                label, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                label, color = palette.OnCardDim,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                valueText, fontWeight = FontWeight.Medium,
+                valueText, fontWeight = FontWeight.Medium, color = palette.OnCard,
                 style = MaterialTheme.typography.bodyLarge.tabular(),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -1104,7 +1102,7 @@ private fun StepperDisc(
     val haptic = rememberHapticTick()
     Box(
         Modifier.size(48.dp).clip(CircleShape)
-            .background(Brand.PlumDeep.copy(alpha = if (enabled) 1f else 0.4f))
+            .background(palette.PlumDeep.copy(alpha = if (enabled) 1f else 0.4f))
             .clickable(enabled = enabled) { haptic(); onClick() }
             .semantics(mergeDescendants = true) {
                 contentDescription = desc
@@ -1115,7 +1113,7 @@ private fun StepperDisc(
     ) {
         Text(
             glyph, style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) Brand.RoseSoft else Brand.MutedPlum,
+            color = if (enabled) palette.RoseSoft else mutedContentColor(),
         )
     }
 }
@@ -1134,11 +1132,11 @@ fun PrivacyNote(text: String = "Only on this phone") {
     ) {
         Icon(
             SelvaneIcons.Lock, contentDescription = null,
-            tint = Brand.IconDim, modifier = Modifier.size(SelvaneIcons.IconSize),
+            tint = palette.OnCardDim, modifier = Modifier.size(SelvaneIcons.IconSize),
         )
         Text(
             text, Modifier.weight(1f, fill = false),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.OnCardDim,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -1157,12 +1155,12 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
         MoonDots()
         Spacer(Modifier.height(16.dp))
         Text(
-            title, style = MaterialTheme.typography.titleLarge,
+            title, style = MaterialTheme.typography.titleLarge, color = palette.OnCard,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            body, color = palette.OnCardDim,
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
@@ -1188,7 +1186,7 @@ fun NightGardenArt(
 ) {
     Box(
         modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(Brand.PlumDeep),
+            .background(palette.PlumDeep),
     ) {
         val semantics = if (contentDescription != null) {
             Modifier.semantics { this.contentDescription = contentDescription }
@@ -1210,7 +1208,7 @@ fun NightGardenArt(
                 val topY = size.height * (0.18f + (i % 3) * 0.10f)
                 val lean = (i - (count - 1) / 2f) * 8.dp.toPx()
                 drawLine(
-                    color = Brand.Violet.copy(alpha = 0.35f),
+                    color = palette.Violet.copy(alpha = 0.35f),
                     start = Offset(x, size.height),
                     end = Offset(x + lean, topY),
                     strokeWidth = 2.dp.toPx(),
@@ -1220,23 +1218,23 @@ fun NightGardenArt(
                 for (p in 0 until 5) {
                     val a = Math.toRadians(p * 72.0 - 90.0)
                     drawCircle(
-                        color = if (i % 2 == 0) Brand.Ivory.copy(alpha = 0.65f) else Brand.RoseSoft.copy(alpha = 0.6f),
+                        color = if (i % 2 == 0) palette.Ivory.copy(alpha = 0.65f) else palette.RoseSoft.copy(alpha = 0.6f),
                         radius = 6.dp.toPx(),
                         center = Offset(cx + (9.dp.toPx() * cos(a)).toFloat(), topY + (9.dp.toPx() * sin(a)).toFloat()),
                     )
                 }
-                drawCircle(Brand.Apricot, radius = 4.dp.toPx(), center = Offset(cx, topY))
+                drawCircle(palette.Apricot, radius = 4.dp.toPx(), center = Offset(cx, topY))
             }
             // Crescent moon (illumination follows phaseProgress when given)
             val moon = Offset(size.width * 0.86f, size.height * 0.16f)
-            drawCircle(Brand.Apricot.copy(alpha = 0.9f), radius = 12.dp.toPx(), center = moon)
+            drawCircle(palette.Apricot.copy(alpha = 0.9f), radius = 12.dp.toPx(), center = moon)
             val overlayOffset = if (phaseProgress == null) {
                 Offset(8.dp.toPx(), -4.dp.toPx())
             } else {
                 val p = phaseProgress.coerceIn(0f, 1f)
                 Offset((-2f + p * 30f).dp.toPx(), (-4f * (1f - p)).dp.toPx())
             }
-            drawCircle(Brand.PlumDeep, radius = 10.dp.toPx(), center = moon + overlayOffset)
+            drawCircle(palette.PlumDeep, radius = 10.dp.toPx(), center = moon + overlayOffset)
         }
     }
 }
@@ -1322,7 +1320,7 @@ fun SettingsRow(
         Text(
             label, Modifier.weight(1f).alignByBaseline(),
             style = MaterialTheme.typography.bodyLarge,
-            color = labelColor ?: MaterialTheme.colorScheme.onSurface,
+            color = labelColor ?: palette.OnGround,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         if (value != null) {
@@ -1330,7 +1328,7 @@ fun SettingsRow(
             Text(
                 value,
                 Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = RowTextStyles.value,
                 textAlign = TextAlign.End,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1352,7 +1350,7 @@ fun SettingsRow(
             ) {
                 Icon(
                     SelvaneIcons.ChevronRight, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = secondaryContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
@@ -1416,8 +1414,7 @@ fun SelvaneToggleRow(
             Text(
                 label, Modifier.weight(1f).alignByBaseline(),
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (enabled) palette.OnGround else palette.OnGroundDim,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (value != null) {
@@ -1425,7 +1422,7 @@ fun SelvaneToggleRow(
                 Text(
                     value,
                     Modifier.widthIn(max = valueMaxWidth).alignByBaseline(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = RowTextStyles.value,
                     textAlign = TextAlign.End,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1448,7 +1445,7 @@ fun SelvaneToggleRow(
         if (sublabel != null) {
             Text(
                 sublabel,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )

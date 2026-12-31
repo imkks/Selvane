@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -135,7 +136,7 @@ fun BodySaidCard(
             ) {
                 Text(
                     if (expanded) "Show less" else "See more ›",
-                    color = Brand.RoseSoft,
+                    color = palette.RoseSoft,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -150,13 +151,13 @@ fun BodySaidCard(
             Text(
                 "Listening to your logs…",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 "Patterns, not medical advice.",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
             )
             return@Column
         }
@@ -210,7 +211,7 @@ fun BodySaidCard(
                 Text(
                     first.detail,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 Spacer(Modifier.height(8.dp))
                 EvidenceChip(first.evidence)
@@ -225,7 +226,7 @@ fun BodySaidCard(
                     Text(
                         cold.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                 }
                 report.recap?.let { recap ->
@@ -233,7 +234,7 @@ fun BodySaidCard(
                     Text(
                         recap.line(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Brand.Apricot,
+                        color = apricotContentColor(),
                     )
                 }
             }
@@ -247,7 +248,7 @@ fun BodySaidCard(
             Text(
                 "Patterns, not medical advice.",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
             )
         }
     }
@@ -269,7 +270,7 @@ private fun InsightBlock(insight: PatternInsight, hero: Boolean) {
         Text(
             insight.detail,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
         )
         Spacer(Modifier.height(8.dp))
         EvidenceChip(insight.evidence)
@@ -280,8 +281,8 @@ private fun InsightBlock(insight: PatternInsight, hero: Boolean) {
 private fun EvidenceChip(text: String) {
     // Evidence is meta, not a badge: quiet text with the signature moon dot.
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(Brand.Apricot))
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        Box(Modifier.size(8.dp).clip(CircleShape).background(palette.Apricot))
+        Text(text, color = secondaryContentColor(), style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -304,8 +305,8 @@ private fun ProgressMoons(report: PatternReport) {
                 Modifier.size(if (i < lit) 12.dp else 8.dp)
                     .clip(CircleShape)
                     .background(
-                        if (i < lit) Brand.RoseGold
-                        else Brand.MutedPlum.copy(alpha = 0.45f)
+                        if (i < lit) palette.RoseGold
+                        else mutedContentColor().copy(alpha = 0.45f)
                     )
             )
         }
@@ -313,7 +314,7 @@ private fun ProgressMoons(report: PatternReport) {
         Text(
             "$lit/${PatternEngine.COLD_START_EVENINGS} evenings",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
         )
     }
 }
@@ -336,13 +337,13 @@ private fun ExpandedEvidence(
         if (report.mostLogged.isNotEmpty() &&
             visibleInsights.none { it.kind == InsightKind.MOST_LOGGED }
         ) {
-            Eyebrow("Most mentioned", MaterialTheme.colorScheme.secondary)
+            Eyebrow("Most mentioned", violetContentColor())
             Spacer(Modifier.height(8.dp))
             report.mostLogged.forEach { item ->
                 Text(
                     "${item.name} — ${item.count} of ${item.ofEvenings} evenings",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -352,7 +353,7 @@ private fun ExpandedEvidence(
         if (averages.isNotEmpty() && settings.mode != Mode.PREGNANCY &&
             visibleInsights.none { it.kind == InsightKind.PHASE_AVERAGES }
         ) {
-            Eyebrow("Averages by phase", MaterialTheme.colorScheme.secondary)
+            Eyebrow("Averages by phase", violetContentColor())
             Spacer(Modifier.height(8.dp))
             averages.forEach { avg ->
                 val sleep = avg.sleepAvgHours?.let { "sleep ${fmt1(it)}h (n=${avg.sleepN})" }
@@ -361,7 +362,7 @@ private fun ExpandedEvidence(
                     "${avg.phase.label.replaceFirstChar { it.uppercase() }}: " +
                         listOfNotNull(sleep, water).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
             }
             if (averages.any { (it.sleepN in 1 until PatternEngine.MIN_GROUP_N) ||
@@ -371,7 +372,7 @@ private fun ExpandedEvidence(
                     "Small counts — treat these lightly until each phase has " +
                         "${PatternEngine.MIN_GROUP_N}+ evenings.",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Brand.MutedPlum,
+                    color = mutedContentColor(),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -383,12 +384,12 @@ private fun ExpandedEvidence(
         // based on her settings to explain yet.
         if (hasCycles &&
             visibleInsights.none { it.kind == InsightKind.PREDICTION_LEARNING }) {
-            Eyebrow("How predictions learn", MaterialTheme.colorScheme.secondary)
+            Eyebrow("How predictions learn", violetContentColor())
             Spacer(Modifier.height(8.dp))
             Text(
                 report.predictionNote.text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -597,7 +598,7 @@ fun EveningCheckInSheet(
                 if (touched) "Saved as you go — closing loses nothing."
                 else "Tap what fits. Skip anything; rest days count kindly.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
@@ -608,10 +609,10 @@ fun EveningCheckInSheet(
                 Text(
                     "Opening tonight's page…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 Spacer(Modifier.height(24.dp))
-                TextButton(onClick = { dismissFlushing() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not tonight", color = Brand.RoseSoft) }
+                TextButton(onClick = { dismissFlushing() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not tonight", color = accentContentColor()) }
                 return@Column
             }
 
@@ -639,7 +640,7 @@ fun EveningCheckInSheet(
                         "If your period has started, marking it from Home helps " +
                             "predictions learn. No rush, no scolding either way.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                     )
                 }
             }
@@ -697,7 +698,7 @@ fun EveningCheckInSheet(
             val noteCap = maxOf(2000, hydratedNote.length)
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it.take(noteCap) },
+                onValueChange = { note = it.take(noteCap) }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = palette.OnGround, unfocusedTextColor = palette.OnGround, focusedBorderColor = palette.GroundAccent, unfocusedBorderColor = palette.OnGroundDim, focusedLabelColor = palette.GroundAccent, unfocusedLabelColor = palette.OnGroundDim, cursorColor = palette.GroundAccent, focusedContainerColor = palette.ReaderSurface, unfocusedContainerColor = palette.ReaderSurface),
                 placeholder = { Text("Tonight, in a line…") },
                 singleLine = false,
                 maxLines = 4,
@@ -719,7 +720,7 @@ fun EveningCheckInSheet(
             }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { dismissFlushing() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Not tonight", color = Brand.RoseSoft)
+                Text("Not tonight", color = accentContentColor())
             }
         }
     }
@@ -746,7 +747,7 @@ private fun CompletionView(
         if (touched) "Logged, kept on your phone, and already teaching Selvane your rhythm."
         else "Nothing logged, nothing owed. The moon will be here tomorrow.",
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = secondaryContentColor(),
         textAlign = TextAlign.Center,
     )
     affirmation?.let {
@@ -761,14 +762,14 @@ private fun CompletionView(
     Text(
         forecast,
         style = MaterialTheme.typography.bodyMedium,
-        color = Brand.Apricot,
+        color = apricotContentColor(),
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(8.dp))
     Text(
         streakMessage,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = secondaryContentColor(),
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(28.dp))
@@ -785,17 +786,17 @@ private fun FillingMoon(fraction: Float, description: String, sizeDp: Int = 72) 
     ) {
         val radius = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(Brand.PlumDeep, radius = radius * 0.82f, center = center)
+        drawCircle(palette.PlumDeep, radius = radius * 0.82f, center = center)
         clipRect(
             left = center.x - radius * 0.82f,
             top = 0f,
             right = center.x - radius * 0.82f + radius * 1.64f * clamped,
             bottom = size.height,
         ) {
-            drawCircle(Brand.Apricot, radius = radius * 0.82f, center = center)
+            drawCircle(palette.Apricot, radius = radius * 0.82f, center = center)
         }
         drawCircle(
-            color = Brand.RoseGold.copy(alpha = 0.7f),
+            color = palette.RoseGold.copy(alpha = 0.7f),
             radius = radius * 0.82f,
             center = center,
             style = Stroke(width = 1.4.dp.toPx()),
@@ -823,10 +824,10 @@ private fun ChipGrid(options: List<String>, selected: Set<String>, onTap: (Strin
             val isSelected = option in selected
             Box(
                 Modifier.heightIn(min = 48.dp).clip(Radius.Pill)
-                    .background(if (isSelected) Brand.PlumDeep else MaterialTheme.colorScheme.surface)
+                    .background(if (isSelected) palette.PlumDeep else MaterialTheme.colorScheme.surface)
                     .border(
                         1.dp,
-                        if (isSelected) Brand.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant,
+                        if (isSelected) palette.RoseSoft.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant,
                         Radius.Pill,
                     )
                     .clickable { onTap(option) }
@@ -863,7 +864,7 @@ private fun RitualStepper(
     Row(
         Modifier.fillMaxWidth()
             .clip(Radius.Card)
-            .background(Brand.PlumDeep.copy(alpha = 0.55f))
+            .background(palette.PlumDeep.copy(alpha = 0.55f))
             .padding(horizontal = Space.Card, vertical = Space.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -871,7 +872,7 @@ private fun RitualStepper(
             Text(
                 label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
             )
             Spacer(Modifier.height(4.dp))
             Text(valueText, style = MaterialTheme.typography.titleMedium)
@@ -887,7 +888,7 @@ private fun RitualStepper(
                 ) {
                     Text(
                         "Clear",
-                        color = Brand.RoseSoft,
+                        color = accentContentColor(),
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
@@ -904,8 +905,8 @@ private fun StepperDisc(glyph: String, desc: String, enabled: Boolean, onClick: 
     Box(
         Modifier.size(48.dp)
             .clip(CircleShape)
-            .background(Brand.PlumDeep.copy(alpha = if (enabled) 1f else 0.4f))
-            .border(1.dp, Brand.Violet.copy(alpha = 0.35f), CircleShape)
+            .background(palette.PlumDeep.copy(alpha = if (enabled) 1f else 0.4f))
+            .border(1.dp, palette.Violet.copy(alpha = 0.35f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
@@ -913,7 +914,7 @@ private fun StepperDisc(glyph: String, desc: String, enabled: Boolean, onClick: 
         Text(
             glyph,
             style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) Brand.RoseSoft else Brand.MutedPlum,
+            color = if (enabled) accentContentColor() else mutedContentColor(),
         )
     }
 }

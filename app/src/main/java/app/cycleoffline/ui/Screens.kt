@@ -329,14 +329,14 @@ fun PregnancyHome(
         Text(
             LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
                 if (settings.userName.isNotBlank()) " · ${settings.userName}" else "",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
+            color = secondaryContentColor(), style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(8.dp))
         Text("Week ${gestational.weeks}", style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(4.dp))
         Text(
             "${trimesterLabel(gestational.trimester)} · ${gestational.daysUntilDue} days to go",
-            color = Brand.RoseGold, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+            color = roseGoldContentColor(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.height(12.dp))
         PregnancyRing(gestational, dueDate)
@@ -358,7 +358,7 @@ fun PregnancyHome(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "A few lines in a letter tonight will be a keepsake later.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -390,15 +390,15 @@ fun PregnancyHome(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "${weekCard.title} · due ${dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}",
-                        color = Brand.RoseGold, style = MaterialTheme.typography.bodyLarge,
+                        color = roseGoldContentColor(), style = MaterialTheme.typography.bodyLarge,
                     )
                 }
                 Box(
                     Modifier.size(64.dp).clip(CircleShape)
-                        .background(Brand.PlumDeep)
-                        .border(1.dp, Brand.RoseGold.copy(alpha = 0.4f), CircleShape),
+                        .background(palette.PlumDeep)
+                        .border(1.dp, palette.RoseGold.copy(alpha = 0.4f), CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Icon(SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(28.dp)) }
+                ) { Icon(SelvaneIcons.Moon, contentDescription = null, tint = apricotContentColor(), modifier = Modifier.size(28.dp)) }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -417,7 +417,7 @@ fun PregnancyHome(
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (refsExpanded) "Hide" else "Show",
-                        color = Brand.RoseSoft,
+                        color = accentContentColor(),
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         fontWeight = FontWeight.Medium,
                     )
@@ -428,7 +428,7 @@ fun PregnancyHome(
                         Text(
                             "• ${ref.title}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
                     }
@@ -444,7 +444,7 @@ fun PregnancyHome(
             Text(
                 "Send a partner or someone close a short week-${weekCard.week} note. " +
                     "Only the text below is shared, and only when you tap.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
@@ -493,7 +493,7 @@ fun PregnancyHome(
             Text(
                 "A quiet minute to notice movements, whenever it suits you. " +
                     "There is no number to reach here.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(16.dp))
@@ -505,7 +505,7 @@ fun PregnancyHome(
                     )
                     Text(
                         if (kickSessionId != null) "kicks this session" else "kicks today",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -516,7 +516,7 @@ fun PregnancyHome(
                     )
                     Text(
                         "session time",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -537,7 +537,7 @@ fun PregnancyHome(
                 "Babies have quieter and busier times. If movements feel " +
                     "different from your baby's usual pattern, talk to your " +
                     "clinician or maternity unit — you do not need to wait.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             val history = kicks.filter { it.count > 0 }
@@ -561,7 +561,7 @@ fun PregnancyHome(
                         )
                         Text(
                             if (seconds >= 0) formatDuration(seconds) else "—",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                         Spacer(Modifier.width(16.dp))
@@ -576,7 +576,7 @@ fun PregnancyHome(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Showing the 10 most recent of ${history.size} sessions.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                     )
                 }
@@ -600,7 +600,7 @@ fun PregnancyHome(
                 Row(Modifier.fillMaxWidth()) {
                     Text(
                         "Typical gain by week ${gestational.weeks}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).alignByBaseline(),
                     )
@@ -616,7 +616,7 @@ fun PregnancyHome(
                     "A general range from your pre-pregnancy BMI of " +
                         "${"%.1f".format(bmi)}. Your clinician knows your " +
                         "situation; this curve is for noticing, not judging.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
@@ -624,7 +624,7 @@ fun PregnancyHome(
                     "Add your height and pre-pregnancy weight in Profile to " +
                         "see a typical gain range beside your curve. Until " +
                         "then, only your own entries are shown — no guessed band.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -637,7 +637,7 @@ fun PregnancyHome(
             if (sortedWeights.isEmpty()) {
                 Text(
                     "No weight logged yet — your first entry starts the curve.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
@@ -651,7 +651,7 @@ fun PregnancyHome(
                         )
                         Text(
                             "latest · ${LocalDate.ofEpochDay(latest.dateEpochDay).format(shortFmt)}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -665,7 +665,7 @@ fun PregnancyHome(
                             )
                             Text(
                                 "since ${LocalDate.ofEpochDay(first.dateEpochDay).format(shortFmt)}",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -696,7 +696,7 @@ fun PregnancyHome(
                         entry.pregnancyWeek?.let { week ->
                             Text(
                                 "week $week",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryContentColor(),
                                 style = MaterialTheme.typography.bodyMedium.tabular(),
                             )
                             Spacer(Modifier.width(16.dp))
@@ -722,7 +722,7 @@ fun PregnancyHome(
                         ) {
                             Icon(
                                 SelvaneIcons.Delete, contentDescription = null,
-                                tint = Brand.MutedPlum,
+                                tint = mutedContentColor(),
                                 modifier = Modifier.size(SelvaneIcons.IconSize),
                             )
                         }
@@ -771,7 +771,7 @@ fun PregnancyHome(
             }
             Text(
                 "Logging again today replaces today's entry.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -787,12 +787,12 @@ fun PregnancyHome(
         SectionCard("To-do list") {
             if (todos.isEmpty()) {
                 Text("All clear. Add anything you want to remember below.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
                     "$doneTodosCount of ${todos.size} completed",
-                    color = Brand.RoseGold,
+                    color = roseGoldContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )
@@ -816,7 +816,7 @@ fun PregnancyHome(
                     Column {
                         Text(todo.title)
                         Text(todo.category, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = secondaryContentColor())
                     }
                 }
             }
@@ -890,13 +890,13 @@ private fun HeartbeatSection() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape)
-                    .background(Brand.PlumDeep)
-                    .border(1.dp, Brand.RoseGold.copy(alpha = 0.4f), CircleShape),
+                    .background(palette.PlumDeep)
+                    .border(1.dp, palette.RoseGold.copy(alpha = 0.4f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     SelvaneIcons.HeartOutline, contentDescription = null,
-                    tint = Brand.Apricot, modifier = Modifier.size(SelvaneIcons.IconSize),
+                    tint = apricotContentColor(), modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -911,7 +911,7 @@ private fun HeartbeatSection() {
             "This is a soothing sound recorded for the app. It is not a " +
                 "listen to your baby and it cannot check on them — it is " +
                 "simply here for a quiet minute, whenever you want one.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
@@ -939,7 +939,7 @@ private fun HeartbeatSection() {
                     "to play. If content downloads are on in Profile, it " +
                     "may arrive with a future pack — downloads only bring " +
                     "content in, nothing of yours is sent.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else if (playing) {
@@ -1027,7 +1027,7 @@ private fun WeightChart(
     val yMin = minOf(points.minOf { it.second }, bandBottom) - 1.0
     val yMax = maxOf(points.maxOf { it.second }, bandTop) + 1.0
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-    val bandColor = Brand.Apricot.copy(alpha = 0.16f)
+    val bandColor = palette.Apricot.copy(alpha = 0.16f)
     val latest = weights.last()
     val summary = "Weight chart, ${weights.size} entries. Latest " +
         "${formatWeight(latest.weightKg, unitsMetric)} on " +
@@ -1038,14 +1038,14 @@ private fun WeightChart(
         Row(Modifier.fillMaxWidth()) {
             Text(
                 formatWeight(yMax - 1.0, unitsMetric),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 modifier = Modifier.weight(1f).alignByBaseline(),
             )
             if (showBand) {
                 Text(
                     "shaded band: typical gain",
-                    color = Brand.Apricot,
+                    color = apricotContentColor(),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.alignByBaseline(),
                 )
@@ -1072,7 +1072,7 @@ private fun WeightChart(
             // Current week marker.
             if (currentWeek.toFloat() in xMin..xMax) {
                 drawLine(
-                    Brand.RoseGold.copy(alpha = 0.35f),
+                    palette.RoseGold.copy(alpha = 0.35f),
                     Offset(x(currentWeek.toFloat()), top),
                     Offset(x(currentWeek.toFloat()), bottom),
                     strokeWidth = 1.dp.toPx(),
@@ -1107,14 +1107,14 @@ private fun WeightChart(
                     else line.lineTo(x(point.first), y(point.second))
                 }
                 drawPath(
-                    line, Brand.RoseGold,
+                    line, palette.RoseGold,
                     style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
             points.forEachIndexed { index, point ->
                 val isLatest = index == points.lastIndex
                 drawCircle(
-                    if (isLatest) Brand.Apricot else Brand.RoseGold,
+                    if (isLatest) palette.Apricot else palette.RoseGold,
                     radius = if (isLatest) 5.dp.toPx() else 3.5.dp.toPx(),
                     center = Offset(x(point.first), y(point.second)),
                 )
@@ -1124,13 +1124,13 @@ private fun WeightChart(
         Row(Modifier.fillMaxWidth()) {
             Text(
                 "Week ${xMin.toInt()}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "Week ${xMax.toInt()}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall.tabular(),
             )
         }
@@ -1160,7 +1160,7 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
         Text(
             "Every week of the journey, in order. Your current week is " +
                 "marked — tap any week to read its card.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
@@ -1183,14 +1183,14 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     "Weeks ${range.first}–${range.last}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     SelvaneIcons.ChevronDown,
                     contentDescription = null,
-                    tint = Brand.RoseSoft,
+                    tint = accentContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
             }
@@ -1203,12 +1203,12 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
                         Modifier.fillMaxWidth()
                             .clip(Radius.Control)
                             .background(
-                                if (isCurrent) Brand.PlumDeep
+                                if (isCurrent) palette.PlumDeep
                                 else MaterialTheme.colorScheme.surface
                             )
                             .border(
                                 1.dp,
-                                if (isCurrent) Brand.RoseGold.copy(alpha = 0.55f)
+                                if (isCurrent) palette.RoseGold.copy(alpha = 0.55f)
                                 else MaterialTheme.colorScheme.outlineVariant,
                                 Radius.Control,
                             )
@@ -1228,7 +1228,7 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
                             Box(
                                 Modifier.size(8.dp).clip(CircleShape)
                                     .background(
-                                        if (isCurrent) Brand.Apricot else Brand.MutedPlum
+                                        if (isCurrent) palette.Apricot else mutedContentColor()
                                     )
                             )
                             Spacer(Modifier.width(12.dp))
@@ -1241,14 +1241,14 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
                                     card.sizeComparison.replaceFirstChar {
                                         it.uppercase()
                                     },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = secondaryContentColor(),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             if (isCurrent) {
                                 Text(
                                     "This week",
-                                    color = Brand.Apricot,
+                                    color = apricotContentColor(),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -1257,7 +1257,7 @@ private fun PregnancyTimelineSection(currentWeek: Int) {
                             Icon(
                                 SelvaneIcons.ChevronDown,
                                 contentDescription = null,
-                                tint = Brand.MutedPlum,
+                                tint = mutedContentColor(),
                                 modifier = Modifier.size(SelvaneIcons.IconSize),
                             )
                         }
@@ -1326,7 +1326,7 @@ private fun BabyNamesSection(
         Text(
             "An original starter list of ${Content.babyNames.size} names. " +
                 "Tap the heart to keep a favourite — favourites stay on this phone.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
@@ -1360,13 +1360,13 @@ private fun BabyNamesSection(
         Row(Modifier.fillMaxWidth()) {
             Text(
                 "${visible.size} ${if (visible.size == 1) "name" else "names"}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 modifier = Modifier.weight(1f).alignByBaseline(),
             )
             Text(
                 "${favouriteNames.size} kept",
-                color = Brand.RoseGold,
+                color = roseGoldContentColor(),
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 modifier = Modifier.alignByBaseline(),
             )
@@ -1379,7 +1379,7 @@ private fun BabyNamesSection(
                 } else {
                     "No names match that search. Try a shorter search or another origin."
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
@@ -1403,7 +1403,7 @@ private fun BabyNamesSection(
                         Text(name.name, style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${name.origin} · ${name.kind} · ${name.meaning}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -1427,7 +1427,7 @@ private fun BabyNamesSection(
                         Icon(
                             if (fav) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
                             contentDescription = null,
-                            tint = Brand.RoseGold,
+                            tint = roseGoldContentColor(),
                             modifier = Modifier.size(SelvaneIcons.IconSize),
                         )
                     }
@@ -1613,7 +1613,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
         Text(
             "A few lines tonight become a keepsake later. Letters and " +
                 "photos stay only on this phone.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
@@ -1650,7 +1650,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
                     )
                     Text(
                         "Copied into Selvane's private storage on this phone.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -1755,7 +1755,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
         if (views.isEmpty()) {
             Text(
                 "No letters yet. The first one can be two lines long.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
@@ -1782,7 +1782,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
                         Text(letter.title, style = MaterialTheme.typography.titleMedium)
                         Text(
                             LocalDate.ofEpochDay(letter.createdEpochDay).format(dateFmt),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodySmall.tabular(),
                         )
                         Spacer(Modifier.height(4.dp))
@@ -1826,7 +1826,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
                 "Keepsake export: all your letters as one formatted text, " +
                     "shared or saved wherever you choose. Photos stay in " +
                     "the app, and nothing leaves the phone until you tap.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(12.dp))
@@ -1852,6 +1852,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
 
     letterToDelete?.let { letter ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { letterToDelete = null },
             title = { Text("Delete this letter") },
             text = {
@@ -1894,6 +1895,7 @@ private fun LettersSection(repo: Repository, letters: List<LetterEntity>) {
     }
     photoToRemove?.let { letter ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { photoToRemove = null },
             title = { Text("Remove this photo") },
             text = {
@@ -1991,7 +1993,7 @@ private fun SlimNavRow(
                 Text(
                     meta,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -2020,7 +2022,7 @@ private fun SeeAllRow(label: String, onClick: () -> Unit) {
         Text(
             label,
             style = MaterialTheme.typography.titleMedium,
-            color = Brand.RoseSoft,
+            color = accentContentColor(),
             modifier = Modifier.weight(1f),
         )
         ChevronRight()
@@ -2043,7 +2045,7 @@ private fun MoreDots() {
         repeat(3) {
             Box(
                 Modifier.size(4.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant),
+                    .background(secondaryContentColor()),
             )
         }
     }
@@ -2082,11 +2084,11 @@ private fun ToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
     ) {
         Column(Modifier.fillMaxHeight().padding(Space.Card)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
-                Icon(icon, contentDescription = null, tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
+                Icon(icon, contentDescription = null, tint = palette.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize))
                 Text(title, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(4.dp))
-            Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Text(sub, color = palette.OnCardDim, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -2095,7 +2097,7 @@ private fun ToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 @Composable
 private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
     val progress = (gestational.totalDays / 280f).coerceIn(0f, 1f)
-    val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val track = palette.OnCardDim.copy(alpha = 0.35f)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.size(272.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -2104,7 +2106,7 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
                 val topLeft = Offset(inset, inset)
                 drawArc(track, -90f, 360f, false, topLeft, arcSize, style = Stroke(1.4.dp.toPx()))
                 drawArc(
-                    Brand.RoseGold, -90f, 360f * progress, false,
+                    palette.RoseGold, -90f, 360f * progress, false,
                     topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                 )
                 val center = Offset(size.width / 2, size.height / 2)
@@ -2112,7 +2114,7 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
                 for (i in 0 until 8) {
                     val a = Math.toRadians(-90.0 + i * 45.0)
                     drawCircle(
-                        Brand.MutedPlum.copy(alpha = 0.6f), radius = 4.dp.toPx(),
+                        palette.MutedPlum.copy(alpha = 0.6f), radius = 4.dp.toPx(),
                         center = Offset(center.x + (radius * cos(a)).toFloat(),
                             center.y + (radius * sin(a)).toFloat()),
                     )
@@ -2120,17 +2122,17 @@ private fun PregnancyRing(gestational: GestationalAge, dueDate: LocalDate) {
                 val a = Math.toRadians(-90.0 + progress * 360.0)
                 val pos = Offset(center.x + (radius * cos(a)).toFloat(),
                     center.y + (radius * sin(a)).toFloat())
-                drawCircle(Brand.RoseGold, radius = 8.dp.toPx(), center = pos)
+                drawCircle(palette.RoseGold, radius = 8.dp.toPx(), center = pos)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "${gestational.weeks} weeks + ${gestational.days} days",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium, color = palette.OnCard,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Due ${dueDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
+                    color = palette.OnCardDim, style = MaterialTheme.typography.bodyLarge,
                 )
             }
         }
@@ -2581,7 +2583,7 @@ fun DiscoverScreen(
                     Spacer(Modifier.height(Space.Xs))
                     Text(
                         "Articles for this phase",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(Space.Sm))
@@ -2608,7 +2610,7 @@ fun DiscoverScreen(
                     Spacer(Modifier.height(Space.Xs))
                     Text(
                         "${categoryArticles.size} reads, short cards first",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                     Spacer(Modifier.height(Space.Sm))
@@ -2630,13 +2632,13 @@ fun DiscoverScreen(
                     Spacer(Modifier.height(Space.Xs))
                     Text(
                         path.subtitle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(Space.Xs))
                     Text(
                         "$finishedCount of ${pathArticles.size} read",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                     )
                     Spacer(Modifier.height(Space.Sm))
@@ -2736,7 +2738,7 @@ fun DiscoverScreen(
                         Text(
                             "Reading streak · $streak days",
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                         )
                     }
                     Spacer(Modifier.height(Space.Section))
@@ -2933,7 +2935,7 @@ private fun DeckHeading(title: String, onSeeAll: (() -> Unit)? = null) {
                 Text(
                     "See all",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Brand.RoseSoft,
+                    color = accentContentColor(),
                 )
             }
         }
@@ -2944,7 +2946,7 @@ private fun DeckHeading(title: String, onSeeAll: (() -> Unit)? = null) {
 @Composable
 private fun DeckArtBackdrop(artId: String, topAlpha: Float = 0.35f) {
     val art = rememberArtBitmap(artId)
-    Box(Modifier.fillMaxSize().background(Brand.PlumDeep)) {
+    Box(Modifier.fillMaxSize().background(palette.PlumDeep)) {
         if (art != null) {
             Image(
                 bitmap = art,
@@ -2957,8 +2959,8 @@ private fun DeckArtBackdrop(artId: String, topAlpha: Float = 0.35f) {
             Modifier.fillMaxSize().background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
                     listOf(
-                        Brand.PlumInk.copy(alpha = topAlpha),
-                        Brand.PlumInk.copy(alpha = 0.94f),
+                        palette.CardScrim.copy(alpha = topAlpha),
+                        palette.CardScrim.copy(alpha = 0.94f),
                     ),
                 ),
             ),
@@ -2989,7 +2991,7 @@ private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> U
                 Text(
                     "Today's read · ${category.label}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Brand.RoseSoft,
+                    color = palette.RoseSoft,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -2998,7 +3000,7 @@ private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> U
                     Icon(
                         SelvaneIcons.Heart,
                         contentDescription = "Saved",
-                        tint = Brand.RoseGold,
+                        tint = palette.RoseGold,
                         modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
@@ -3007,7 +3009,7 @@ private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> U
             Text(
                 article.title,
                 style = MaterialTheme.typography.headlineMedium,
-                color = Brand.Ivory,
+                color = palette.Ivory,
                 maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3015,7 +3017,7 @@ private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> U
             Text(
                 Blog.dek(article),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3023,7 +3025,7 @@ private fun TodayReadCard(article: LongArticle, saved: Boolean, onClick: () -> U
             Text(
                 "${article.minutes} min · swipe through the short version",
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
             )
         }
     }
@@ -3058,7 +3060,7 @@ private fun ArticleDeckCard(
                 Text(
                     category.label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = Brand.RoseSoft,
+                    color = palette.RoseSoft,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -3067,7 +3069,7 @@ private fun ArticleDeckCard(
                     Icon(
                         SelvaneIcons.Heart,
                         contentDescription = "Saved",
-                        tint = Brand.RoseGold,
+                        tint = palette.RoseGold,
                         modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
@@ -3076,7 +3078,7 @@ private fun ArticleDeckCard(
             Text(
                 article.title,
                 style = MaterialTheme.typography.titleLarge,
-                color = Brand.Ivory,
+                color = palette.Ivory,
                 maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3084,7 +3086,7 @@ private fun ArticleDeckCard(
             Text(
                 Blog.dek(article),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3096,7 +3098,7 @@ private fun ArticleDeckCard(
                     "${article.minutes} min · ${category.label}"
                 },
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
                 maxLines = 1,
             )
             if (progress != null) {
@@ -3104,12 +3106,12 @@ private fun ArticleDeckCard(
                 Box(
                     Modifier.fillMaxWidth().height(Space.Xxs)
                         .clip(Radius.Pill)
-                        .background(Brand.Ivory.copy(alpha = 0.25f)),
+                        .background(palette.Ivory.copy(alpha = 0.25f)),
                 ) {
                     Box(
                         Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
                             .height(Space.Xxs)
-                            .background(Brand.RoseGold),
+                            .background(palette.RoseGold),
                     )
                 }
             }
@@ -3143,7 +3145,7 @@ private fun StoryDeckCard(story: StoryGuide, saved: Boolean, onClick: () -> Unit
                 Text(
                     story.category,
                     style = MaterialTheme.typography.labelMedium,
-                    color = Brand.RoseSoft,
+                    color = palette.RoseSoft,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -3152,7 +3154,7 @@ private fun StoryDeckCard(story: StoryGuide, saved: Boolean, onClick: () -> Unit
                     Icon(
                         SelvaneIcons.Heart,
                         contentDescription = "Saved",
-                        tint = Brand.RoseGold,
+                        tint = palette.RoseGold,
                         modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
@@ -3161,7 +3163,7 @@ private fun StoryDeckCard(story: StoryGuide, saved: Boolean, onClick: () -> Unit
             Text(
                 story.title,
                 style = MaterialTheme.typography.titleLarge,
-                color = Brand.Ivory,
+                color = palette.Ivory,
                 maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3171,7 +3173,7 @@ private fun StoryDeckCard(story: StoryGuide, saved: Boolean, onClick: () -> Unit
                     (if (story.slides.size == 1) "" else "s") +
                     " · ${story.minutes} min",
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
             )
         }
     }
@@ -3197,7 +3199,7 @@ private fun GuideDeckCard(guide: GuideCard, onClick: () -> Unit) {
             Text(
                 "Guide · ${guide.steps.size} steps",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.CardAccent,
             )
             Spacer(Modifier.height(Space.Sm))
             Text(
@@ -3210,7 +3212,7 @@ private fun GuideDeckCard(guide: GuideCard, onClick: () -> Unit) {
             Text(
                 guide.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3248,13 +3250,13 @@ private fun PathDeckCard(
             Text(
                 "Reading path",
                 style = MaterialTheme.typography.labelMedium,
-                color = Brand.RoseSoft,
+                color = palette.RoseSoft,
             )
             Spacer(Modifier.height(Space.Sm))
             Text(
                 path.title,
                 style = MaterialTheme.typography.titleLarge,
-                color = Brand.Ivory,
+                color = palette.Ivory,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3262,7 +3264,7 @@ private fun PathDeckCard(
             Text(
                 path.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3275,8 +3277,8 @@ private fun PathDeckCard(
                     Box(
                         Modifier.weight(1f).height(Space.Xxs).clip(Radius.Pill)
                             .background(
-                                if (index < finishedCount) Brand.RoseGold
-                                else Brand.Ivory.copy(alpha = 0.25f),
+                                if (index < finishedCount) palette.RoseGold
+                                else palette.Ivory.copy(alpha = 0.25f),
                             ),
                     )
                 }
@@ -3285,7 +3287,7 @@ private fun PathDeckCard(
             Text(
                 "$finishedCount of $totalCount read",
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = Brand.IvoryDim,
+                color = palette.IvoryDim,
             )
         }
     }
@@ -3320,14 +3322,14 @@ private fun PathArticleRow(
             Icon(
                 SelvaneIcons.CheckCircle,
                 contentDescription = null,
-                tint = Brand.RoseGold,
+                tint = palette.RoseGold,
                 modifier = Modifier.size(SelvaneIcons.IconSize),
             )
         } else {
             Text(
                 "${index + 1}",
                 style = MaterialTheme.typography.titleMedium.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
                 modifier = Modifier.width(SelvaneIcons.IconSize),
             )
         }
@@ -3348,7 +3350,7 @@ private fun PathArticleRow(
                         ""
                     },
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3377,7 +3379,7 @@ private fun AffirmationDeckCard(text: String, category: String) {
             Icon(
                 SelvaneIcons.Moon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.CardAccent,
                 modifier = Modifier.size(SelvaneIcons.IconSize),
             )
             Spacer(Modifier.height(Space.Md))
@@ -3391,7 +3393,7 @@ private fun AffirmationDeckCard(text: String, category: String) {
             Text(
                 "Affirmation · $category",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
             )
         }
     }
@@ -3416,7 +3418,7 @@ private fun DailyNoteDeckCard(note: app.cycleoffline.data.DailyNote) {
             Text(
                 "Daily note",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.CardAccent,
             )
             Spacer(Modifier.height(Space.Sm))
             Text(
@@ -3429,7 +3431,7 @@ private fun DailyNoteDeckCard(note: app.cycleoffline.data.DailyNote) {
             Text(
                 note.body,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.OnCardDim,
                 maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -3467,7 +3469,7 @@ private fun StoryReaderScreen(
                     Icon(
                         if (saved) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
                         contentDescription = null,
-                        tint = Brand.RoseGold,
+                        tint = roseGoldContentColor(),
                         modifier = Modifier.size(SelvaneIcons.IconSize),
                     )
                 }
@@ -3475,7 +3477,7 @@ private fun StoryReaderScreen(
             Spacer(Modifier.height(Space.Sm))
             Text(
                 "${story.category} · ${safeIdx + 1} of ${story.slides.size}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall.tabular(),
             )
             Spacer(Modifier.height(Space.Sm))
@@ -3490,7 +3492,7 @@ private fun StoryReaderScreen(
                         Box(
                             Modifier.weight(1f).height(4.dp).clip(Radius.Pill)
                                 .background(
-                                    if (idx <= safeIdx) Brand.RoseGold
+                                    if (idx <= safeIdx) palette.RoseGold
                                     else MaterialTheme.colorScheme.surface,
                                 )
                         )
@@ -3542,7 +3544,7 @@ private fun StoryReaderScreen(
                     Icon(
                         SelvaneIcons.ChevronDown,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = secondaryContentColor(),
                         modifier = Modifier.size(SelvaneIcons.IconSize)
                             .rotate(if (referencesOpen) 180f else 0f),
                     )
@@ -3552,7 +3554,7 @@ private fun StoryReaderScreen(
                         Text(
                             ref.title,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             modifier = Modifier.padding(vertical = Space.Xxs),
                         )
                     }
@@ -3848,14 +3850,14 @@ fun WellbeingScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Box(Modifier.background(Brand.PlumDeep)) {
+                Box(Modifier.background(palette.PlumDeep)) {
                     Column(Modifier.padding(Space.Card)) {
                         Text("“${affirmation.text}”", style = MaterialTheme.typography.headlineMedium)
                         Spacer(Modifier.height(Space.Md))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape)
-                                    .background(Brand.PlumInk.copy(alpha = 0.45f))
+                                    .background(palette.CardScrim.copy(alpha = 0.45f))
                                     .clickable {
                                         scope.launch { repo.setAffirmationLiked(affirmation.id, !isLiked) }
                                     }
@@ -3869,13 +3871,13 @@ fun WellbeingScreen(
                                 Icon(
                                     if (isLiked) SelvaneIcons.Heart else SelvaneIcons.HeartOutline,
                                     contentDescription = null,
-                                    tint = Brand.RoseSoft, modifier = Modifier.size(SelvaneIcons.IconSize),
+                                    tint = accentContentColor(), modifier = Modifier.size(SelvaneIcons.IconSize),
                                 )
                             }
                             Spacer(Modifier.size(Space.Xs))
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape)
-                                    .background(Brand.PlumInk.copy(alpha = 0.45f))
+                                    .background(palette.CardScrim.copy(alpha = 0.45f))
                                     .clickable { affirmationIndex++ }
                                     .semantics(mergeDescendants = true) {
                                         contentDescription = "New affirmation"
@@ -3885,7 +3887,7 @@ fun WellbeingScreen(
                             ) {
                                 Icon(
                                     SelvaneIcons.Refresh, contentDescription = null,
-                                    tint = Brand.RoseGold, modifier = Modifier.size(SelvaneIcons.IconSize),
+                                    tint = roseGoldContentColor(), modifier = Modifier.size(SelvaneIcons.IconSize),
                                 )
                             }
                             Spacer(Modifier.weight(1f))
@@ -3904,7 +3906,7 @@ fun WellbeingScreen(
                                             "Theme · All themes"
                                         else -> "Theme · $selectedAffCategory"
                                     },
-                                    color = Brand.RoseSoft,
+                                    color = accentContentColor(),
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
@@ -3921,7 +3923,7 @@ fun WellbeingScreen(
                 Spacer(Modifier.height(Space.Xxs))
                 Text(
                     "In 4 · hold 4 · out 6",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
                 Spacer(Modifier.height(Space.Md))
@@ -3929,17 +3931,17 @@ fun WellbeingScreen(
                     Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawCircle(
-                                Brand.PlumDeep.copy(alpha = 0.5f),
+                                palette.PlumDeep.copy(alpha = 0.5f),
                                 radius = size.width / 2 * 0.72f * breathScale,
                             )
                             drawCircle(
-                                Brand.RoseGold.copy(alpha = 0.55f),
+                                palette.RoseGold.copy(alpha = 0.55f),
                                 radius = size.width / 2 * 0.72f * breathScale,
                                 style = Stroke(1.5.dp.toPx()),
                             )
                         }
                         Text(
-                            breathPhase, color = Brand.RoseGold,
+                            breathPhase, color = roseGoldContentColor(),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                         )
@@ -3971,13 +3973,13 @@ fun WellbeingScreen(
                             color = if (breathing) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                secondaryContentColor()
                             },
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             if (breathSoundOn) "On" else "Off",
-                            color = Brand.RoseSoft,
+                            color = accentContentColor(),
                             style = if (breathing) {
                                 MaterialTheme.typography.bodyLarge
                             } else {
@@ -3994,7 +3996,7 @@ fun WellbeingScreen(
             if (habits.isEmpty()) {
                 Text(
                     "No habits yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(Space.Xs))
@@ -4032,23 +4034,23 @@ fun WellbeingScreen(
                   ) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape)
-                            .background(if (done) Brand.RoseGold else androidx.compose.ui.graphics.Color.Transparent)
+                            .background(if (done) palette.RoseGold else androidx.compose.ui.graphics.Color.Transparent)
                             .border(
                                 1.4.dp,
-                                if (done) Brand.RoseGold else Brand.MutedPlum, CircleShape,
+                                if (done) palette.RoseGold else mutedContentColor(), CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (done) Icon(
                             SelvaneIcons.Check, contentDescription = null,
-                            tint = Brand.PlumInk, modifier = Modifier.size(SelvaneIcons.IconSize),
+                            tint = palette.CardScrim, modifier = Modifier.size(SelvaneIcons.IconSize),
                         )
                     }
                     Spacer(Modifier.size(Space.Md))
                     Text(
                         habit.name, style = MaterialTheme.typography.bodyLarge,
                         color = if (done) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        else secondaryContentColor(),
                         modifier = Modifier.weight(1f),
                     )
                   }
@@ -4133,7 +4135,7 @@ fun WellbeingScreen(
                         if (selectedAffCategory == value) {
                             Icon(
                                 SelvaneIcons.Check, contentDescription = "Selected",
-                                tint = Brand.RoseGold,
+                                tint = roseGoldContentColor(),
                                 modifier = Modifier.size(SelvaneIcons.IconSize),
                             )
                         }
@@ -4158,7 +4160,7 @@ fun WellbeingScreen(
                         Text(
                             "All themes",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Brand.RoseSoft,
+                            color = accentContentColor(),
                             modifier = Modifier.weight(1f),
                         )
                         ChevronRight()
@@ -4252,6 +4254,7 @@ fun WellbeingScreen(
     editingHabit?.let { (habitId, habitName) ->
         var draft by remember(habitId) { mutableStateOf(habitName) }
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { editingHabit = null },
             title = { Text("Edit habit") },
             text = {
@@ -4283,6 +4286,7 @@ fun WellbeingScreen(
     }
     deletingHabit?.let { (habitId, habitName) ->
         AlertDialog(
+            containerColor = palette.ReaderSurface, titleContentColor = palette.OnGround, textContentColor = palette.OnGroundDim,
             onDismissRequest = { deletingHabit = null },
             title = { Text("Delete this habit?") },
             text = {
@@ -4374,7 +4378,7 @@ private fun YogaUnitsPanel(settings: Settings, onBack: () -> Unit) {
             Text(
                 "Stop with pain, dizziness, bleeding, fluid loss or reduced " +
                     "baby movements — and contact a clinician.",
-                color = Brand.Apricot,
+                color = apricotContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(Space.Md))
@@ -4396,7 +4400,7 @@ private fun YogaUnitsPanel(settings: Settings, onBack: () -> Unit) {
                 )
                 Text(
                     "Change",
-                    color = Brand.RoseSoft,
+                    color = accentContentColor(),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -4470,7 +4474,7 @@ private fun YogaUnitsPanel(settings: Settings, onBack: () -> Unit) {
                         if (tag == t) {
                             Icon(
                                 SelvaneIcons.Check, contentDescription = "Selected",
-                                tint = Brand.RoseGold,
+                                tint = roseGoldContentColor(),
                                 modifier = Modifier.size(SelvaneIcons.IconSize),
                             )
                         }
@@ -4518,7 +4522,7 @@ private fun YogaUnitRow(
                 Spacer(Modifier.height(Space.Xxs))
                 Text(
                     "${unit.minutes} min · ${unit.poses.size} poses",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodySmall.tabular(),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -4529,7 +4533,7 @@ private fun YogaUnitRow(
                 Icon(
                     SelvaneIcons.ChevronDown,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = secondaryContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize).rotate(180f),
                 )
             } else {
@@ -4541,7 +4545,7 @@ private fun YogaUnitRow(
             Spacer(Modifier.height(Space.Sm))
             Text(
                 "Pose ${poseIndex + 1} of ${unit.poses.size}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodySmall.tabular(),
             )
             Spacer(Modifier.height(Space.Xs))
@@ -4551,7 +4555,7 @@ private fun YogaUnitRow(
             Spacer(Modifier.height(Space.Sm))
             Text(
                 "Caution: ${pose.caution}",
-                color = Brand.Apricot,
+                color = apricotContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(Space.Md))
@@ -4599,13 +4603,13 @@ private fun YogaUnitRow(
                 Text(
                     "All poses",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Brand.RoseSoft,
+                    color = accentContentColor(),
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
                     SelvaneIcons.ChevronDown,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = secondaryContentColor(),
                     modifier = Modifier.size(SelvaneIcons.IconSize)
                         .rotate(if (allPosesOpen) 180f else 0f),
                 )
@@ -4626,13 +4630,13 @@ private fun YogaUnitRow(
                         Text(
                             "${index + 1}. ${p.name}",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = if (index == poseIndex) Brand.RoseSoft
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (index == poseIndex) accentContentColor()
+                            else secondaryContentColor(),
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             "${p.seconds}s",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                         )
                     }
@@ -4686,7 +4690,7 @@ private fun SoundscapesPanel(
                 Spacer(Modifier.height(Space.Xs))
                 Text(
                     cdnStatus,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -4739,7 +4743,7 @@ private fun SoundscapesPanel(
                 Spacer(Modifier.height(Space.Lg))
                 Text(
                     "Studio tracks will appear here when downloads are available.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -4781,7 +4785,7 @@ private fun SoundscapesPanel(
                         .filterNotNull()
                         .filter { it.isNotBlank() }
                         .joinToString(" · "),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
                 Spacer(Modifier.height(Space.Sm))
@@ -4824,7 +4828,7 @@ private fun SoundscapeRow(
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (playing) Brand.RoseSoft else MaterialTheme.colorScheme.onSurface,
+                color = if (playing) accentContentColor() else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -4833,7 +4837,7 @@ private fun SoundscapeRow(
                 Text(
                     meta,
                     style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -4842,7 +4846,7 @@ private fun SoundscapeRow(
         if (busy) {
             Text(
                 "Getting…",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.size(Space.Sm))
@@ -4860,7 +4864,7 @@ private fun SoundscapeRow(
             Icon(
                 if (playing) SelvaneIcons.Pause else SelvaneIcons.Play,
                 contentDescription = null,
-                tint = if (playing) Brand.RoseGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (playing) palette.RoseGold else secondaryContentColor(),
                 modifier = Modifier.size(SelvaneIcons.IconSize),
             )
         }

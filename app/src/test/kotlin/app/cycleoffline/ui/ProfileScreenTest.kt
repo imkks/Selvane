@@ -109,18 +109,22 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun profileToggleRowWholeRowToggles() {
-        renderProfile(Settings(onboarded = true, darkTheme = true))
-        compose.onNodeWithContentDescription("Dark theme")
+    fun profileThemeSelectorPinsLight() {
+        renderProfile(Settings(onboarded = true, themeMode = ThemeMode.DARK))
+        compose.onNodeWithText("Light")
             .performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(false, captured?.darkTheme)
+        assertEquals(ThemeMode.LIGHT, captured?.themeMode)
     }
 
     @Test
     fun profileValuesShareRightEdgeAndRowHeight() {
         renderProfile()
         val period = compose.onNodeWithText("Period", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        // Capture row height before scrolling: afterwards the row is
+        // partly offscreen and its bounds are clipped, not its height.
+        val row = compose.onNodeWithContentDescription("Tracking mode, Period")
             .fetchSemanticsNode().boundsInRoot
         compose.onNodeWithText("kg, cm", useUnmergedTree = true).performScrollTo()
         compose.waitForIdle()
@@ -132,8 +136,6 @@ class ProfileScreenTest {
             "value right edges differ: ${period.right} vs ${units.right}",
             abs(period.right - units.right) < 3f,
         )
-        val row = compose.onNodeWithContentDescription("Tracking mode, Period")
-            .fetchSemanticsNode().boundsInRoot
         assertTrue(
             "row height ${row.height}px under 48dp",
             row.height / compose.density.density >= 48f,

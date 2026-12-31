@@ -122,7 +122,7 @@ fun HeroBackground(id: String, modifier: Modifier = Modifier, artId: String? = n
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(Modifier.fillMaxSize().background(Brand.PlumInk.copy(alpha = if (art != null) 0.64f else 0.84f)))
+            Box(Modifier.fillMaxSize().background(palette.CardScrim.copy(alpha = if (art != null) 0.64f else 0.84f)))
         }
     }
 }
@@ -143,13 +143,13 @@ fun AvatarLoop(modifier: Modifier = Modifier, avatarId: String = DEFAULT_AVATAR_
     }
     if (file == null) {
         Box(
-            modifier.clip(CircleShape).background(Brand.PlumDeep),
+            modifier.clip(CircleShape).background(palette.PlumDeep),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
             Icon(
                 SelvaneIcons.Moon,
                 contentDescription = null,
-                tint = Brand.RoseGold,
+                tint = roseGoldContentColor(),
                 modifier = Modifier.size(24.dp),
             )
         }

@@ -3,10 +3,14 @@ package app.cycleoffline.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -159,6 +163,121 @@ object Brand {
     val ContainerLightHighest = Color(0xFFE6D5C6)
 }
 
+
+/** Theme choice (v0.7.3): System follows the phone; Light/Dark pin it. */
+enum class ThemeMode(val key: String, val label: String) {
+    SYSTEM("system", "System"), LIGHT("light", "Light"), DARK("dark", "Dark");
+    companion object {
+        fun fromKey(key: String?): ThemeMode? = entries.firstOrNull { it.key == key }
+        /** Migration: explicit new key wins; legacy darkTheme Boolean pins
+         *  Dark/Light so existing users keep their look; neither -> System. */
+        fun migrate(key: String?, legacyDark: Boolean?): ThemeMode =
+            fromKey(key) ?: when (legacyDark) {
+                true -> DARK; false -> LIGHT; null -> SYSTEM
+            }
+    }
+}
+fun ThemeMode.resolveDark(systemDark: Boolean): Boolean = when (this) {
+    ThemeMode.SYSTEM -> systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true
+}
+
+/**
+ * Semantic palette (v0.7.3 equal light theme; v0.7.4 variant B).
+ * Light B (Keshav's pick): ivory ground, plum cards — dark asset art
+ * melts edge-to-edge into plum card surfaces with ivory text, no ivory
+ * veil; plum text and deepened rose live on the ivory ground; long
+ * reading stays on a warm-white surface. Screens read [palette], never
+ * raw Brand colours. Historic field names keep their dark-theme jobs
+ * (RaisedPlum = card, Ivory = on-card text); the explicit Ground/Card
+ * fields name the two contexts variant B separates, and the
+ * *ContentColor helpers resolve accent/secondary text against the
+ * surface she is actually reading on (LocalContentColor).
+ */
+data class SelvanePalette(
+    val dark: Boolean,
+    val PlumInk: Color, val RaisedPlum: Color, val PlumDeep: Color,
+    val RoseGold: Color, val RoseSoft: Color, val Violet: Color,
+    val Apricot: Color, val Ivory: Color, val IvoryDim: Color,
+    val MutedPlum: Color, val IconDim: Color,
+    val Period: Color, val Fertile: Color, val Ovulation: Color,
+    val PregnancyAccent: Color, val Today: Color, val Cta: Color,
+    val OnCta: Color, val Selected: Color, val Danger: Color,
+    val Success: Color, val Hairline: Color,
+    val Ground: Color, val OnGround: Color, val OnGroundDim: Color,
+    val GroundAccent: Color, val Card: Color, val OnCard: Color,
+    val OnCardDim: Color, val CardAccent: Color, val CardScrim: Color,
+    val ReaderSurface: Color,
+)
+val DarkPalette = SelvanePalette(
+    dark = true,
+    PlumInk = Brand.PlumInk, RaisedPlum = Brand.RaisedPlum, PlumDeep = Brand.PlumDeep,
+    RoseGold = Brand.RoseGold, RoseSoft = Brand.RoseSoft, Violet = Brand.Violet,
+    Apricot = Brand.Apricot, Ivory = Brand.Ivory, IvoryDim = Brand.IvoryDim,
+    MutedPlum = Brand.MutedPlum, IconDim = Brand.IconDim,
+    Period = Brand.Period, Fertile = Brand.Fertile, Ovulation = Brand.Ovulation,
+    PregnancyAccent = Brand.PregnancyAccent, Today = Brand.Today, Cta = Brand.Cta,
+    OnCta = Brand.OnCta, Selected = Brand.Selected, Danger = Brand.Danger,
+    Success = Brand.Success, Hairline = Brand.HairlineDark,
+    Ground = Brand.PlumInk, OnGround = Brand.Ivory, OnGroundDim = Brand.IvoryDim,
+    GroundAccent = Brand.RoseGold, Card = Brand.RaisedPlum, OnCard = Brand.Ivory,
+    OnCardDim = Brand.IvoryDim, CardAccent = Brand.RoseGold,
+    CardScrim = Brand.PlumInk, ReaderSurface = Brand.PlumInk,
+)
+val LightPalette = SelvanePalette(
+    dark = false,
+    // Variant B: PlumInk field is the ivory ground role; cards stay plum
+    // so heroes/backgrounds/status art sit edge-to-edge with ivory text.
+    PlumInk = Brand.Ivory, RaisedPlum = Brand.RaisedPlum, PlumDeep = Brand.PlumDeep,
+    RoseGold = Brand.RoseGold, RoseSoft = Brand.RoseSoft, Violet = Brand.Violet,
+    Apricot = Brand.Apricot, Ivory = Brand.Ivory, IvoryDim = Brand.IvoryDim,
+    MutedPlum = Brand.MutedPlum, IconDim = Brand.IvoryDim,
+    Period = Brand.Period, Fertile = Brand.Fertile, Ovulation = Brand.Ovulation,
+    PregnancyAccent = Brand.PregnancyAccent, Today = Brand.Today,
+    Cta = Brand.CtaOnLight, OnCta = Color.White,
+    Selected = Brand.RoseGold, Danger = Brand.DangerOnLight,
+    Success = Color(0xFF7A5A1E), Hairline = Brand.HairlineLight,
+    Ground = Brand.Ivory, OnGround = Brand.PlumInk,
+    OnGroundDim = Color(0xFF5C4A63), GroundAccent = Brand.RoseDeep,
+    Card = Brand.RaisedPlum, OnCard = Brand.Ivory, OnCardDim = Brand.IvoryDim,
+    CardAccent = Brand.RoseGold, CardScrim = Brand.PlumInk,
+    ReaderSurface = Brand.LightCard,
+)
+/**
+ * Current semantic palette, backed by snapshot state so Canvas draw
+ * lambdas and plain helper functions can read it too (a CompositionLocal
+ * cannot be read there). AppTheme sets it before composing children;
+ * readers recompose when it flips. Defaults to dark for previews/tests.
+ */
+private var currentPalette by mutableStateOf(DarkPalette)
+val palette: SelvanePalette get() = currentPalette
+
+/** True when the inherited content colour is the light on-card ivory. */
+@Composable
+private fun onCardSurface(): Boolean {
+    val c = LocalContentColor.current
+    return palette.dark || c == Brand.Ivory || c == Brand.IvoryDim
+}
+/** Secondary text for the surface in context: ivory-dim on plum cards,
+ *  plum-dim on the ivory ground / warm reader. Both >=4.5:1. */
+@Composable fun secondaryContentColor(): Color =
+    if (onCardSurface()) palette.OnCardDim else palette.OnGroundDim
+/** Rose accent text/icons in context: rose-soft on plum, rose-deep on ivory. */
+@Composable fun accentContentColor(): Color =
+    if (onCardSurface()) Brand.RoseSoft else Brand.RoseDeep
+@Composable fun roseGoldContentColor(): Color =
+    if (onCardSurface()) Brand.RoseGold else Brand.RoseDeep
+@Composable fun apricotContentColor(): Color =
+    if (onCardSurface()) Brand.Apricot else Brand.PregnancyOnLight
+@Composable fun violetContentColor(): Color =
+    if (onCardSurface()) Brand.Violet else Brand.VioletDeep
+@Composable fun dangerContentColor(): Color =
+    if (onCardSurface()) Brand.Danger else Brand.DangerOnLight
+@Composable fun successContentColor(): Color =
+    if (onCardSurface()) Brand.Success else Color(0xFF7A5A1E)
+@Composable fun iconContentColor(): Color = secondaryContentColor()
+@Composable fun mutedContentColor(): Color =
+    if (onCardSurface()) Brand.MutedPlum else Brand.OutlineOnLight
+
 /**
  * Spacing tokens — everything on the 4dp grid (unslop pass 1).
  * Page edge 24, card padding 20, group gap 16, related gap 8, section 32.
@@ -242,29 +361,33 @@ private val DarkScheme = darkColorScheme(
 )
 
 private val LightScheme = lightColorScheme(
+    // Variant B: ivory ground, plum card surfaces, ivory on-card text.
+    // Dialogs/menus take the plum container ladder so Material text
+    // roles stay correct; sheets set containerColor = background
+    // (ivory) explicitly at their call sites.
     primary = Brand.CtaOnLight,
     onPrimary = Color.White,
-    primaryContainer = Brand.LightVariant,
-    onPrimaryContainer = Brand.PlumInk,
+    primaryContainer = Brand.PlumDeep,
+    onPrimaryContainer = Brand.Ivory,
     secondary = Brand.VioletDeep,
     onSecondary = Color.White,
-    secondaryContainer = Brand.LightVariant,
-    onSecondaryContainer = Brand.PlumInk,
+    secondaryContainer = Brand.PlumDeep,
+    onSecondaryContainer = Brand.Ivory,
     tertiary = Brand.PregnancyOnLight,
     onTertiary = Color.White,
     error = Brand.DangerOnLight,
     onError = Color.White,
     background = Brand.Ivory,
     onBackground = Brand.PlumInk,
-    surface = Brand.LightCard,
-    onSurface = Brand.PlumInk,
-    surfaceVariant = Brand.LightVariant,
-    onSurfaceVariant = Color(0xFF5C4A63),
-    surfaceContainerLowest = Brand.ContainerLightLowest,
-    surfaceContainerLow = Brand.LightCard,
-    surfaceContainer = Brand.ContainerLight,
-    surfaceContainerHigh = Brand.LightVariant,
-    surfaceContainerHighest = Brand.ContainerLightHighest,
+    surface = Brand.RaisedPlum,
+    onSurface = Brand.Ivory,
+    surfaceVariant = Brand.PlumDeep,
+    onSurfaceVariant = Brand.IvoryDim,
+    surfaceContainerLowest = Brand.ContainerDarkLowest,
+    surfaceContainerLow = Brand.ContainerDarkLow,
+    surfaceContainer = Brand.RaisedPlum,
+    surfaceContainerHigh = Brand.ContainerDarkHigh,
+    surfaceContainerHighest = Brand.ContainerDarkHighest,
     outline = Brand.OutlineOnLight,
     outlineVariant = Brand.HairlineLight,
 )
@@ -390,6 +513,7 @@ private val AppShapes = Shapes(
 
 @Composable
 fun AppTheme(dark: Boolean = true, content: @Composable () -> Unit) {
+    currentPalette = if (dark) DarkPalette else LightPalette
     MaterialTheme(
         colorScheme = if (dark) DarkScheme else LightScheme,
         typography = AppTypography,

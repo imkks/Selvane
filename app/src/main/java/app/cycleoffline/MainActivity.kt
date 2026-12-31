@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,9 @@ import app.cycleoffline.ui.AppTheme
 import app.cycleoffline.ui.Brand
 import app.cycleoffline.ui.Mode
 import app.cycleoffline.ui.Settings
+import app.cycleoffline.ui.ThemeMode
+import app.cycleoffline.ui.palette
+import app.cycleoffline.ui.resolveDark
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -118,7 +122,19 @@ class MainActivity : FragmentActivity() {
                     )
                 }
             }
-            AppTheme(dark = settings.darkTheme) {
+            val dark = settings.themeMode.resolveDark(isSystemInDarkTheme())
+            // System bars suit the resolved theme, not just the phone's:
+            // dark icons on ivory, light icons on plum.
+            val view = androidx.compose.ui.platform.LocalView.current
+            LaunchedEffect(dark) {
+                runCatching {
+                    val controller = androidx.core.view.WindowCompat
+                        .getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !dark
+                    controller.isAppearanceLightNavigationBars = !dark
+                }
+            }
+            AppTheme(dark = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     when {
                         repo == null -> StartupErrorScreen { recreate() }
@@ -182,7 +198,10 @@ class MainActivity : FragmentActivity() {
             heightCm = p.getFloat("heightCm", 165f).toDouble().coerceIn(80.0, 250.0),
             prePregnancyWeightKg = p.getFloat("preWeight", 60f).toDouble().coerceIn(20.0, 350.0),
             onboarded = p.getBoolean("onboarded", false),
-            darkTheme = p.getBoolean("darkTheme", true),
+            themeMode = ThemeMode.migrate(
+                p.getString("themeMode", null),
+                if (p.contains("darkTheme")) p.getBoolean("darkTheme", true) else null,
+            ),
             smartCalculate = p.getBoolean("smartCalculate", true),
             remindPeriod = p.getBoolean("remindPeriod", false),
             remindFertile = p.getBoolean("remindFertile", false),
@@ -210,7 +229,8 @@ class MainActivity : FragmentActivity() {
                 .putFloat("heightCm", s.heightCm.toFloat())
                 .putFloat("preWeight", s.prePregnancyWeightKg.toFloat())
                 .putBoolean("onboarded", s.onboarded)
-                .putBoolean("darkTheme", s.darkTheme)
+                .putString("themeMode", s.themeMode.key)
+                .putBoolean("darkTheme", s.themeMode != ThemeMode.LIGHT)
                 .putBoolean("smartCalculate", s.smartCalculate)
                 .putBoolean("remindPeriod", s.remindPeriod)
                 .putBoolean("remindFertile", s.remindFertile)
@@ -241,11 +261,11 @@ private fun BrandedLoadingScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = palette.Apricot, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(24.dp))
-        CircularProgressIndicator(color = Brand.RoseGold)
+        CircularProgressIndicator(color = palette.RoseGold)
         Spacer(Modifier.height(16.dp))
         Text(
             "Opening your garden…",
@@ -261,7 +281,7 @@ private fun StartupErrorScreen(onRetry: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = palette.Apricot, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(16.dp))
@@ -352,7 +372,7 @@ private fun PinLockScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = Brand.Apricot, modifier = Modifier.size(48.dp))
+        androidx.compose.material3.Icon(app.cycleoffline.ui.SelvaneIcons.Moon, contentDescription = null, tint = palette.Apricot, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text(Brand.AppName, style = MaterialTheme.typography.displayLarge)
         Spacer(Modifier.height(8.dp))

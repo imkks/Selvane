@@ -238,7 +238,7 @@ fun HomeScreen(
             Text(
                 today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) +
                     if (settings.userName.isNotBlank()) " · ${settings.userName}" else "",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -250,7 +250,7 @@ fun HomeScreen(
                 Text(
                     "Leaning toward: " + personalAnswers.focus
                         .joinToString(" · ") { focusLabel(it) },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -260,11 +260,11 @@ fun HomeScreen(
             if (exploreMode) {
                 // Sample data must never pass for her record: say so at
                 // the top of Home, with the way out beside it.
-                QuietCard(accent = Brand.Apricot) {
+                QuietCard(accent = palette.Apricot) {
                     Text(
                         "Sample record",
                         style = MaterialTheme.typography.titleLarge,
-                        color = Brand.Apricot,
+                        color = apricotContentColor(),
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -278,7 +278,7 @@ fun HomeScreen(
                         Text(
                             "That tap didn't log anything. Exit the sample " +
                                 "to start your own record, then log for real.",
-                            color = Brand.Apricot,
+                            color = apricotContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -351,7 +351,7 @@ fun HomeScreen(
                                 Modifier.fillMaxWidth().padding(top = 8.dp),
                                 horizontalArrangement = Arrangement.Center,
                             ) {
-                                LegendDot(Brand.Violet, "Fertile window")
+                                LegendDot(palette.Violet, "Fertile window")
                             }
                         }
                     }
@@ -376,7 +376,7 @@ fun HomeScreen(
                 } else if (hasCycles && prediction.isDueOrLate && lateDismissed && !startedToday) {
                     Text(
                         "No rush. The estimate stays here whenever you're ready.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor(),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -529,7 +529,7 @@ fun HomeScreen(
 
                 testAck?.let { ack ->
                     Spacer(Modifier.height(12.dp))
-                    QuietCard(accent = Brand.Apricot) {
+                    QuietCard(accent = palette.Apricot) {
                         Text(ack, style = MaterialTheme.typography.bodyLarge)
                         TextButton(
                             onClick = { testAck = null },
@@ -579,7 +579,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             "Estimate only",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -687,7 +687,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Reading for what you logged",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 ArticleRow(article = symptomArticle, onClick = { openArticle = symptomArticle })
@@ -735,7 +735,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         dailyNote.body,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.OnCardDim,
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = if (insightExpanded || noteHasSafetyClause) {
                             Int.MAX_VALUE
@@ -748,14 +748,14 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             dailyNote.tip,
-                            color = Brand.Apricot,
+                            color = palette.Apricot,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (insightExpanded) "Read less" else "Read more",
-                        color = Brand.RoseSoft,
+                        color = palette.RoseSoft,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -781,7 +781,7 @@ fun HomeScreen(
                 Icon(
                     SelvaneIcons.Book,
                     contentDescription = null,
-                    tint = Brand.RoseSoft,
+                    tint = palette.RoseSoft,
                     modifier = Modifier.size(SelvaneIcons.IconSize),
                 )
                 Spacer(Modifier.size(12.dp))
@@ -789,7 +789,7 @@ fun HomeScreen(
                     Text(
                         "Read today",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = palette.OnCardDim,
                     )
                     Text(
                         todaysRead.title,
@@ -802,7 +802,7 @@ fun HomeScreen(
                 Text(
                     "${todaysRead.minutes} min",
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                 )
                 ChevronRight()
             }
@@ -817,7 +817,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             "If your pregnancy has ended, or your baby has arrived…",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColor(),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                         )
@@ -954,8 +954,8 @@ private fun PrimaryLogActions(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = Radius.Pill,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Brand.RoseGold,
-                contentColor = Brand.PlumInk,
+                containerColor = palette.RoseGold,
+                contentColor = palette.CardScrim,
             ),
         ) {
             Text(
@@ -1048,7 +1048,7 @@ private fun QuietExpandRow(label: String, expanded: Boolean, onToggle: () -> Uni
         )
         Text(
             if (expanded) "Hide" else "Show",
-            color = Brand.RoseSoft,
+            color = accentContentColor(),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1056,7 +1056,7 @@ private fun QuietExpandRow(label: String, expanded: Boolean, onToggle: () -> Uni
         Icon(
             SelvaneIcons.ChevronDown,
             contentDescription = null,
-            tint = Brand.IconDim,
+            tint = iconContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize)
                 .rotate(if (expanded) 180f else 0f),
         )
@@ -1088,7 +1088,7 @@ private fun PatternsRow(expanded: Boolean, onToggle: () -> Unit) {
         )
         Text(
             if (expanded) "Hide" else "Show",
-            color = Brand.RoseSoft,
+            color = accentContentColor(),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1096,7 +1096,7 @@ private fun PatternsRow(expanded: Boolean, onToggle: () -> Unit) {
         Icon(
             SelvaneIcons.ChevronDown,
             contentDescription = null,
-            tint = Brand.IconDim,
+            tint = iconContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize)
                 .rotate(if (expanded) 180f else 0f),
         )
@@ -1119,7 +1119,7 @@ private fun EveningCheckInRow(onClick: () -> Unit) {
         Icon(
             SelvaneIcons.Moon,
             contentDescription = null,
-            tint = Brand.Apricot,
+            tint = apricotContentColor(),
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.size(12.dp))
@@ -1133,7 +1133,7 @@ private fun EveningCheckInRow(onClick: () -> Unit) {
         Icon(
             SelvaneIcons.ArrowForward,
             contentDescription = null,
-            tint = Brand.IconDim,
+            tint = iconContentColor(),
             modifier = Modifier.size(SelvaneIcons.IconSize),
         )
     }
@@ -1141,13 +1141,13 @@ private fun EveningCheckInRow(onClick: () -> Unit) {
 
 @Composable
 private fun EmptyCycleCard() {
-    QuietCard(accent = Brand.RoseGold) {
+    QuietCard(accent = palette.RoseGold) {
         Text("No cycles logged yet", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
             "Tap Period started when it begins — Selvane learns from there. " +
                 "Until then there are no dates to show, and none are invented.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyLarge,
         )
     }
@@ -1176,8 +1176,8 @@ private fun LatePeriodCard(
             "(${rangeLabel(prediction)}). Cycles shift for ordinary reasons — " +
             "stress, travel, illness. Nothing here is an alarm."
     }
-    QuietCard(accent = Brand.Apricot) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Brand.Apricot)
+    QuietCard(accent = palette.Apricot) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = apricotContentColor())
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
@@ -1190,8 +1190,8 @@ private fun LatePeriodCard(
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = Radius.Pill,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Brand.RoseGold,
-                    contentColor = Brand.PlumInk,
+                    containerColor = palette.RoseGold,
+                    contentColor = palette.CardScrim,
                 ),
             ) {
                 Text(
@@ -1239,7 +1239,7 @@ private fun PeriodLoggedCard(
     onUndo: () -> Unit,
     onDone: () -> Unit,
 ) {
-    QuietCard(accent = Brand.RoseGold) {
+    QuietCard(accent = palette.RoseGold) {
         Text(
             if (loggedDate == today) "Day 1, logged. Rest where you can."
             else "Logged as starting ${loggedDate.format(shortFmt)}. Rest where you can.",
@@ -1248,7 +1248,7 @@ private fun PeriodLoggedCard(
         Spacer(Modifier.height(12.dp))
         Text(
             if (loggedDate == today) "Flow today" else "Flow on the first day",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
@@ -1298,7 +1298,7 @@ private fun PeriodLoggedCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TtcNewCycleCard(onKeepTrying: () -> Unit, onTakeBreak: () -> Unit) {
-    QuietCard(accent = Brand.Violet) {
+    QuietCard(accent = palette.Violet) {
         Text("A new cycle", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -1342,11 +1342,11 @@ private fun FertileHeroCard(prediction: CyclePrediction) {
         2 -> "Chance is higher these days"
         else -> "The window is opening"
     }
-    QuietCard(accent = Brand.Violet) {
+    QuietCard(accent = palette.Violet) {
         Text(
             "Fertile window · day $dayOfWindow",
             style = MaterialTheme.typography.titleLarge,
-            color = Brand.Violet,
+            color = violetContentColor(),
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -1367,11 +1367,11 @@ private fun TwoWeekWaitCard(prediction: CyclePrediction) {
             "${prediction.mostLikelyNextPeriod.format(shortFmt)} is clearest."
         else -> "A test from today should be reliable with first morning urine."
     }
-    QuietCard(accent = Brand.Violet) {
+    QuietCard(accent = palette.Violet) {
         Text(
             "Two-week wait · day $dso",
             style = MaterialTheme.typography.titleLarge,
-            color = Brand.Violet,
+            color = violetContentColor(),
         )
         Spacer(Modifier.height(8.dp))
         Text(guidance, style = MaterialTheme.typography.bodyLarge)
@@ -1416,7 +1416,7 @@ private fun PregnancySummaryCard(
                         append(" · estimated due date ${dueDate.format(dateFmt)}")
                     append(". A steady day is a good day.")
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge.tabular(),
             )
             if (appointment != null) {
@@ -1424,14 +1424,14 @@ private fun PregnancySummaryCard(
                 Text(
                     "Appointment ${appointment.toLocalDate().format(dateFmt)} at " +
                         "%02d:%02d".format(appointment.hour, appointment.minute),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
             }
             Spacer(Modifier.height(12.dp))
             Text(
                 "Baby and you ›",
-                color = Brand.RoseSoft,
+                color = accentContentColor(),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1443,7 +1443,7 @@ private fun PregnancySummaryCard(
         ) {
             Text(
                 "Change due date",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1466,7 +1466,7 @@ private fun LegendDot(color: Color, label: String) {
         Spacer(Modifier.size(8.dp))
         Text(
             label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondaryContentColor(),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1506,7 +1506,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     else -> basisLabel(prediction) +
                         " The window is your own usual range, not a guess dressed as a date."
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (prediction.excludedCycleCount > 0) {
@@ -1520,7 +1520,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                         "everything — but the window above is widened because of " +
                         (if (prediction.excludedCycleCount == 1) "it." else "them.") +
                         " Nothing is hidden from you.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -1531,7 +1531,7 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                     PredictionConfidence.MEDIUM -> "medium — a pattern is forming."
                     PredictionConfidence.LOW -> "low for now — more logged cycles will sharpen it."
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(12.dp))
@@ -1539,14 +1539,14 @@ private fun WhyThisDateSheet(settings: Settings, prediction: CyclePrediction, on
                 "Fertile window ${prediction.fertileStart.format(shortFmt)} – " +
                     "${prediction.fertileEnd.format(shortFmt)}, ovulation est. " +
                     "${prediction.ovulationDay.format(shortFmt)} (estimate only).",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 "All dates are estimates from your logged history on this phone. " +
                     "They are not contraception or medical advice.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(20.dp))
@@ -1576,7 +1576,7 @@ private fun FlowSheet(
                 if (startedToday) "Day 1 of your period. How is the flow?"
                 else "This logs flow for today only. If your period has started, " +
                     "use Period started so predictions learn from it.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(16.dp))
@@ -1639,7 +1639,7 @@ private fun PregnancyTestSheet(
             Spacer(Modifier.height(8.dp))
             Text(
                 "Whatever it said stays only on this phone, in today's note.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(20.dp))
@@ -1677,8 +1677,8 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
     val fertileSpan = (ChronoUnit.DAYS.between(prediction.fertileStart, prediction.fertileEnd) + 1).toFloat()
     val todayFracTarget = (prediction.cycleDay - 1).toFloat() / cycle
     val todayFrac by rememberRingSweep(todayFracTarget)
-    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val trackColor = palette.OnCardDim.copy(alpha = 0.35f)
+    val dotColor = palette.OnCardDim
     val description = when {
         prediction.daysLate > 0 ->
             "Cycle day ${prediction.cycleDay}. Period ${prediction.daysLate} days late. " +
@@ -1704,13 +1704,13 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                 drawArc(trackColor, -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
                 // Period arc (rose, solid)
                 drawArc(
-                    Brand.RoseGold, -90f,
+                    palette.RoseGold, -90f,
                     360f * settings.periodLength.coerceIn(1, 15) / cycle, false,
                     topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                 )
                 // Fertile arc (violet, dashed — readable without colour)
                 drawArc(
-                    Brand.Violet, -90f + 360f * fertileOffset / cycle,
+                    palette.Violet, -90f + 360f * fertileOffset / cycle,
                     360f * fertileSpan / cycle, false, topLeft, arcSize,
                     style = Stroke(
                         4.dp.toPx(), cap = StrokeCap.Round,
@@ -1720,7 +1720,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                 // Late arc (apricot): the stretch past the expected start.
                 if (prediction.daysLate > 0) {
                     drawArc(
-                        Brand.Apricot, -90f,
+                        palette.Apricot, -90f,
                         360f * minOf(prediction.daysLate, cycle) / cycle, false,
                         topLeft, arcSize, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
                     )
@@ -1740,9 +1740,9 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     center.x + (radius * cos(angle)).toFloat(),
                     center.y + (radius * sin(angle)).toFloat(),
                 )
-                drawCircle(Brand.Apricot, radius = 8.dp.toPx(), center = todayPos)
+                drawCircle(palette.Apricot, radius = 8.dp.toPx(), center = todayPos)
                 drawCircle(
-                    Brand.PlumInk.copy(alpha = 0.35f), radius = 4.dp.toPx(),
+                    palette.CardScrim.copy(alpha = 0.35f), radius = 4.dp.toPx(),
                     center = todayPos + Offset(4.dp.toPx(), -2.dp.toPx()),
                 )
             }
@@ -1763,7 +1763,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                 Text(
                     if (prediction.isDueOrLate) "Day ${prediction.cycleDay} · waiting"
                     else phaseLabel(prediction.phase) + " phase",
-                    color = if (prediction.isLate) Brand.Apricot else Brand.RoseGold,
+                    color = if (prediction.isLate) palette.Apricot else palette.RoseGold,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -1773,7 +1773,7 @@ fun OrbitalRing(settings: Settings, prediction: CyclePrediction) {
                     if (prediction.isDueOrLate)
                         "Expected ${prediction.mostLikelyNextPeriod.format(shortFmt)}"
                     else "Next period ${rangeLabel(prediction)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryContentColor(),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                 )
